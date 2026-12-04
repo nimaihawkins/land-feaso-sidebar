@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Land Feaso — Glass Box Sidebar</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- HEADER -->
+    <header class="hdr">
+      <div class="hdr-left">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div>
+          <div class="brand-title">LAND FEASO</div>
+          <div id="project-subtitle" class="brand-sub">Connecting to workbook…</div>
+        </div>
+      </div>
+      <button id="btn-refresh" class="icon-btn" title="Refresh KPIs & Checks" aria-label="Refresh">↻</button>
+    </header>
+
+    <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
+    <div id="preview-banner" class="banner hidden">
+      <strong>Browser Preview Mode</strong> — Hosted cleanly. Open this add-in inside Excel via <em>Home → Add-ins → Developer Add-ins</em> to connect live.
+    </div>
+
+    <!-- 1. ALWAYS-ON MODEL HEALTH BAR -->
+    <section class="card">
+      <button id="health-toggle" class="health-bar" type="button" aria-expanded="false">
+        <div class="health-left">
+          <span id="health-dot" class="dot dot-muted"></span>
+          <span class="section-label">MODEL HEALTH</span>
+        </div>
+        <div class="health-right">
+          <span id="health-badge" class="badge badge-muted">—</span>
+          <span id="health-chevron" class="chev">▾</span>
+        </div>
+      </button>
+      <div id="health-list" class="health-list hidden"></div>
+    </section>
+
+    <!-- 2. LIVE KPI STRIP -->
+    <section class="card">
+      <div class="card-hdr">
+        <span class="section-label">KEY METRICS</span>
+        <span id="meta-pills" class="meta-text">—</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-lbl">Net Profit</div>
+          <div id="kpi-profit" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Dev Margin</div>
+          <div id="kpi-margin" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Equity IRR</div>
+          <div id="kpi-irr" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">RLV</div>
+          <div id="kpi-rlv" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Peak Equity</div>
+          <div id="kpi-equity" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Peak Debt</div>
+          <div id="kpi-debt" class="kpi-val mono">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DEAL JSON (EXPORT / DRAG-AND-DROP IMPORT) -->
+    <section class="card">
+      <div class="card-hdr">
+        <span class="section-label">DEAL DATA (JSON v1.0)</span>
+        <span class="meta-text">Portable Save</span>
+      </div>
+
+      <button id="btn-export" class="btn btn-primary" type="button">
+        Export Deal JSON
+      </button>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Deal JSON">
+        <input id="file-input" type="file" accept=".json,application/json" hidden />
+        <div class="dz-title">Import Deal JSON</div>
+        <div class="dz-sub">Drop a <code>.json</code> file here or click to browse</div>
+      </div>
+
+      <!-- Import confirmation / progress bar -->
+      <div id="import-confirm" class="confirm-box hidden">
+        <div id="import-summary" class="confirm-text"></div>
+        <div class="confirm-actions">
+          <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
+          <button id="btn-cancel-import" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <div id="status-bar" class="status hidden">
+        <span id="status-text"></span>
+      </div>
+    </section>
+
+    <!-- 4. STRUCTURE & LAYOUT SYNC -->
+    <section class="card">
+      <div class="card-hdr">
+        <span class="section-label">STRUCTURE &amp; LAYOUT</span>
+        <span class="meta-text">Macro-Free</span>
+      </div>
+      <div class="struct-grid">
+        <label class="field">
+          <span class="field-lbl">Stages</span>
+          <input id="in-stages" type="number" min="1" max="50" step="1" class="input mono" />
+        </label>
+        <label class="field">
+          <span class="field-lbl">Loans</span>
+          <input id="in-loans" type="number" min="0" max="20" step="1" class="input mono" />
+        </label>
+        <div class="field">
+          <span class="field-lbl">Horizon</span>
+          <div class="seg">
+            <button id="btn-h120" class="seg-btn" type="button" data-h="120">120m</button>
+            <button id="btn-h240" class="seg-btn" type="button" data-h="240">240m</button>
+          </div>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button id="btn-apply-struct" class="btn btn-secondary btn-sm" type="button">Apply &amp; Sync Rows</button>
+        <button id="btn-sync-layout" class="btn btn-ghost btn-sm" type="button">Sync Layout Only</button>
+      </div>
+    </section>
+
+    <!-- 5. QUICK TAB NAVIGATION -->
+    <section class="card">
+      <div class="card-hdr">
+        <span class="section-label">JUMP TO TAB</span>
+      </div>
+      <div id="nav-grid" class="nav-grid">
+        <button class="nav-btn" data-sheet="Summary" type="button">Summary</button>
+        <button class="nav-btn" data-sheet="Setup" type="button">Setup</button>
+        <button class="nav-btn" data-sheet="Costs" type="button">Costs</button>
+        <button class="nav-btn" data-sheet="Revenue" type="button">Revenue</button>
+        <button class="nav-btn" data-sheet="Critical Path" type="button">Critical Path</button>
+        <button class="nav-btn" data-sheet="Loans" type="button">Loans</button>
+        <button class="nav-btn" data-sheet="Lots" type="button">Lots</button>
+        <button class="nav-btn" data-sheet="Stage Summary" type="button">Stage Summary</button>
+        <button class="nav-btn" data-sheet="Cashflow" type="button">Cashflow</button>
+        <button class="nav-btn" data-sheet="Sensitivity" type="button">Sensitivity</button>
+      </div>
+    </section>
+
+    <footer class="ftr">
+      <span>v0.1 Prototype</span>
+      <span>•</span>
+      <span>Schema v1.0</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
