@@ -131,7 +131,7 @@ html, body {
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 .btn-ghost:hover:not(:disabled) { border-color: var(--ink); }
 .btn-sm { padding: 6px 8px; font-size: 11px; }
-.btn-xs { padding: 2px 8px; font-size: 13px; width: auto; min-width: 28px; height: 25px; line-height: 1; }
+.btn-xs { padding: 0 7px; font-size: 14px; width: 26px; height: 26px; line-height: 1; flex-shrink: 0; display: grid; place-items: center; }
 
 /* Dropzone */
 .dropzone {
@@ -169,19 +169,28 @@ html, body {
 .status.ok { border-color: #bbf7d0; background: var(--ok-bg); color: var(--ok); }
 .status.err { border-color: #fecaca; background: var(--warn-bg); color: var(--warn); }
 
-/* Steppers */
+/* Typeable Steppers */
 .cost-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .stepper {
   background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
-  padding: 6px 8px; display: flex; flex-direction: column; gap: 5px;
+  padding: 6px 7px; display: flex; flex-direction: column; gap: 5px;
 }
 .stepper.disabled { opacity: 0.4; pointer-events: none; }
 .stepper-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.stepper-btns { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.stepper-val { font-size: 13px; font-weight: 700; }
+.stepper-btns { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.stepper-input {
+  width: 100%; min-width: 36px; height: 26px; text-align: center;
+  border: 1px solid var(--line); border-radius: 4px; background: #fff;
+  color: var(--ink); font-size: 13px; font-weight: 700; padding: 0 4px;
+}
+.stepper-input:focus { outline: none; border-color: var(--ink); }
+/* Hide native spinner arrows inside compact stepper inputs */
+.stepper-input::-webkit-outer-spin-button,
+.stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper-input[type=number] { -moz-appearance: textfield; }
 
 /* Structure controls */
-.struct-grid { display: grid; grid-template-columns: 0.85fr 1.15fr 1.15fr; gap: 6px; }
+.toggle-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 6px; }
 .field { display: flex; flex-direction: column; gap: 3px; }
 .field-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .input {
@@ -191,9 +200,9 @@ html, body {
 .input:focus { outline: none; border-color: var(--ink); background: #fff; }
 
 .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; height: 29px; }
-.seg-btn { border: none; background: var(--bg); color: var(--muted); font-size: 10.5px; font-weight: 600; cursor: pointer; }
+.seg-btn { border: none; background: var(--bg); color: var(--muted); font-size: 10.5px; font-weight: 600; cursor: pointer; padding: 0 4px; }
 .seg-btn.active { background: var(--ink); color: #fff; }
-.row-actions { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6px; }
+.row-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6px; }
 
 /* Nav Grid */
 .nav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
