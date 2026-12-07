@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support — Land Feaso</title>
+  <style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:#f6f6f5;color:#111;line-height:1.6;padding:32px 16px;font-size:14px}
+  main{max-width:720px;margin:0 auto;background:#fff;border:1px solid #e2e2df;border-radius:8px;padding:32px}
+  h1{font-size:20px;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:18px}
+  h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;margin:22px 0 8px}
+  p,li{margin-bottom:10px;color:#222}
+  ul{padding-left:20px}
+  code{font-family:ui-monospace,Consolas,monospace;background:#f2f2ef;padding:1px 5px;border-radius:4px;font-size:12px}
+  .meta{font-size:12px;color:#666;margin-bottom:20px}
+  .nav{margin-top:28px;padding-top:14px;border-top:1px solid #e2e2df;display:flex;gap:16px;font-size:12px}
+  a{color:#111;font-weight:600}
+</style>
+</head>
+<body>
+  <main>
+    <h1>Support — Land Feaso</h1>
+    <p class="meta">Version 0.2 · Compatible with AU_Land_Feaso_Template_v19.xlsx &amp; v18.xlsm</p>
+
+    <h2>Quick Start</h2>
+    <ul>
+      <li>Open <code>AU_Land_Feaso_Template_v19.xlsx</code> in Excel (Windows, Mac, or Excel for the web).</li>
+      <li>Open the sidebar via <strong>Home &rarr; Land Feaso &rarr; Open Sidebar</strong>.</li>
+      <li>Use <strong>Export Deal JSON</strong> to save a portable ~185 KB snapshot of your deal inputs, or drag a <code>.json</code> file onto the dropzone to inspect a Pre-Import Diff and hydrate the workbook.</li>
+      <li>Use the <strong>Cost Line Manager</strong> to add/remove Global or Per-Stage rows without macros, and click <strong>Solve RLV</strong> to run the secant solver directly from the sidebar.</li>
+    </ul>
+
+    <h2>Troubleshooting</h2>
+    <ul>
+      <li><strong>Add-ins button greyed out?</strong> Ensure you are using Template v19 (which unlocks sheet objects), or click <em>Review &rarr; Unprotect Sheet</em> on older v18 files.</li>
+      <li><strong>KPIs showing stale values?</strong> Click the <code>&#8635;</code> refresh icon at the top-right of the sidebar or press <code>F9</code> in Excel.</li>
+      <li><strong>AI OPC Workflow:</strong> Provide <code>DEAL_JSON_SPEC.md</code>, your exported <code>deal.json</code>, and your QS OPC PDF to your AI chat assistant, then drop the returned JSON onto the sidebar to audit the diff before loading.</li>
+    </ul>
+
+    <div class="nav">
+      <a href="index.html">Sidebar Preview</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms of Use</a>
+    </div>
+  </main>
+</body>
+</html>

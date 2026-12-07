@@ -16,16 +16,16 @@
           <span></span><span></span><span></span>
         </div>
         <div>
-          <div class="brand-title">LAND FEASO</div>
-          <div id="project-subtitle" class="brand-sub">Connecting to workbook…</div>
+          <div class="brand-title">LAND FEASO <span id="tpl-ver" class="ver-tag">v0.2</span></div>
+          <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
         </div>
       </div>
-      <button id="btn-refresh" class="icon-btn" title="Refresh KPIs & Checks" aria-label="Refresh">↻</button>
+      <button id="btn-refresh" class="icon-btn" title="Refresh KPIs & Checks" aria-label="Refresh">&#8635;</button>
     </header>
 
     <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
     <div id="preview-banner" class="banner hidden">
-      <strong>Browser Preview Mode</strong> — Hosted cleanly. Open this add-in inside Excel via <em>Home → Add-ins → Developer Add-ins</em> to connect live.
+      <strong>Browser Preview Mode</strong> — Static files are live. Open this add-in inside Excel via <em>Home &rarr; Add-ins &rarr; Developer Add-ins</em> to connect to your workbook.
     </div>
 
     <!-- 1. ALWAYS-ON MODEL HEALTH BAR -->
@@ -37,13 +37,13 @@
         </div>
         <div class="health-right">
           <span id="health-badge" class="badge badge-muted">—</span>
-          <span id="health-chevron" class="chev">▾</span>
+          <span id="health-chevron" class="chev">&#9662;</span>
         </div>
       </button>
       <div id="health-list" class="health-list hidden"></div>
     </section>
 
-    <!-- 2. LIVE KPI STRIP -->
+    <!-- 2. LIVE KPI STRIP + ONE-CLICK RLV SOLVER -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">KEY METRICS</span>
@@ -63,7 +63,7 @@
           <div id="kpi-irr" class="kpi-val mono">—</div>
         </div>
         <div class="kpi">
-          <div class="kpi-lbl">RLV</div>
+          <div class="kpi-lbl">RLV <span id="rlv-flag" class="mini-flag"></span></div>
           <div id="kpi-rlv" class="kpi-val mono">—</div>
         </div>
         <div class="kpi">
@@ -75,13 +75,16 @@
           <div id="kpi-debt" class="kpi-val mono">—</div>
         </div>
       </div>
+      <button id="btn-solve-rlv" class="btn btn-secondary btn-sm" type="button">
+        Solve Residual Land Value (RLV)
+      </button>
     </section>
 
-    <!-- 3. DEAL JSON (EXPORT / DRAG-AND-DROP IMPORT) -->
+    <!-- 3. DEAL DATA (JSON v1.0) + PRE-IMPORT AI DIFF GUARDRAIL -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">DEAL DATA (JSON v1.0)</span>
-        <span class="meta-text">Portable Save</span>
+        <span class="meta-text">AI-Ready</span>
       </div>
 
       <button id="btn-export" class="btn btn-primary" type="button">
@@ -90,13 +93,14 @@
 
       <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Deal JSON">
         <input id="file-input" type="file" accept=".json,application/json" hidden />
-        <div class="dz-title">Import Deal JSON</div>
-        <div class="dz-sub">Drop a <code>.json</code> file here or click to browse</div>
+        <div class="dz-title">Import Deal JSON (With Diff Check)</div>
+        <div class="dz-sub">Drop an AI-updated <code>.json</code> here or click to browse</div>
       </div>
 
-      <!-- Import confirmation / progress bar -->
+      <!-- Pre-Import Diff & Confirmation Box -->
       <div id="import-confirm" class="confirm-box hidden">
         <div id="import-summary" class="confirm-text"></div>
+        <div id="diff-box" class="diff-box hidden"></div>
         <div class="confirm-actions">
           <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
           <button id="btn-cancel-import" class="btn btn-ghost btn-sm" type="button">Cancel</button>
@@ -108,7 +112,47 @@
       </div>
     </section>
 
-    <!-- 4. STRUCTURE & LAYOUT SYNC -->
+    <!-- 4. COST LINE MANAGER (MACRO-FREE) -->
+    <section class="card">
+      <div class="card-hdr">
+        <span class="section-label">COST LINE MANAGER</span>
+        <span id="cost-sec-meta" class="meta-text">—</span>
+      </div>
+      <div class="cost-mgr-row">
+        <select id="sel-cost-sec" class="input">
+          <option value="prof">Professional Fees</option>
+          <option value="civil">Civil &amp; Landscaping</option>
+          <option value="stat">Statutory Fees</option>
+          <option value="bond">Bonds</option>
+          <option value="acq">Acquisition Costs</option>
+          <option value="mkt">Marketing &amp; Selling</option>
+          <option value="hold">Land Holding</option>
+        </select>
+      </div>
+      <div class="cost-btn-grid">
+        <div class="stepper">
+          <span class="stepper-lbl">Global</span>
+          <div class="stepper-btns">
+            <button id="btn-g-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+            <span id="val-g-cnt" class="mono stepper-val">—</span>
+            <button id="btn-g-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+          </div>
+        </div>
+        <div id="stage-stepper" class="stepper">
+          <span class="stepper-lbl">Per Stage</span>
+          <div class="stepper-btns">
+            <button id="btn-r-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+            <span id="val-r-cnt" class="mono stepper-val">—</span>
+            <button id="btn-r-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+          </div>
+        </div>
+      </div>
+      <button id="btn-sync-qty" class="btn btn-ghost btn-sm" type="button">
+        Sync "Per Lot" Qty Formulas
+      </button>
+    </section>
+
+    <!-- 5. STRUCTURE & LAYOUT SYNC -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">STRUCTURE &amp; LAYOUT</span>
@@ -137,7 +181,7 @@
       </div>
     </section>
 
-    <!-- 5. QUICK TAB NAVIGATION -->
+    <!-- 6. QUICK TAB NAVIGATION -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">JUMP TO TAB</span>
@@ -157,9 +201,11 @@
     </section>
 
     <footer class="ftr">
-      <span>v0.1 Prototype</span>
-      <span>•</span>
-      <span>Schema v1.0</span>
+      <span>Land Feaso v0.2</span>
+      <span>&middot;</span>
+      <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+      <span>&middot;</span>
+      <a href="support.html" target="_blank" rel="noopener">Support</a>
     </footer>
   </div>
 
