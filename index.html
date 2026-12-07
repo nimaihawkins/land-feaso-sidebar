@@ -5,18 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Land Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=0.3" />
 </head>
 <body>
   <div class="app">
-    <!-- HEADER -->
+    <!-- PINNED TOP: HEADER -->
     <header class="hdr">
       <div class="hdr-left">
         <div class="brand-mark" aria-hidden="true">
           <span></span><span></span><span></span>
         </div>
         <div>
-          <div class="brand-title">LAND FEASO <span id="tpl-ver" class="ver-tag">v0.2</span></div>
+          <div class="brand-title">
+            LAND FEASO
+            <span id="tpl-ver" class="ver-tag">v20</span>
+            <span id="active-tab-pill" class="tab-pill">Setup</span>
+          </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
         </div>
       </div>
@@ -25,10 +29,10 @@
 
     <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
     <div id="preview-banner" class="banner hidden">
-      <strong>Browser Preview Mode</strong> — Static files are live. Open this add-in inside Excel via <em>Home &rarr; Add-ins &rarr; Developer Add-ins</em> to connect to your workbook.
+      <strong>Browser Preview Mode</strong> — Click tabs in <em>Jump To Tab</em> below to preview each contextual panel. Open inside Excel to connect live.
     </div>
 
-    <!-- 1. ALWAYS-ON MODEL HEALTH BAR -->
+    <!-- PINNED TOP: 1. MODEL HEALTH BAR -->
     <section class="card">
       <button id="health-toggle" class="health-bar" type="button" aria-expanded="false">
         <div class="health-left">
@@ -43,7 +47,7 @@
       <div id="health-list" class="health-list hidden"></div>
     </section>
 
-    <!-- 2. LIVE KPI STRIP + ONE-CLICK RLV SOLVER -->
+    <!-- PINNED TOP: 2. LIVE KPI STRIP -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">KEY METRICS</span>
@@ -75,113 +79,251 @@
           <div id="kpi-debt" class="kpi-val mono">—</div>
         </div>
       </div>
-      <button id="btn-solve-rlv" class="btn btn-secondary btn-sm" type="button">
-        Solve Residual Land Value (RLV)
-      </button>
     </section>
 
-    <!-- 3. DEAL DATA (JSON v1.0) + PRE-IMPORT AI DIFF GUARDRAIL -->
-    <section class="card">
-      <div class="card-hdr">
-        <span class="section-label">DEAL DATA (JSON v1.0)</span>
-        <span class="meta-text">AI-Ready</span>
-      </div>
+    <!-- GLOBAL STATUS BAR (stays visible across tab switches) -->
+    <div id="status-bar" class="status hidden">
+      <span id="status-text"></span>
+    </div>
 
-      <button id="btn-export" class="btn btn-primary" type="button">
-        Export Deal JSON
-      </button>
+    <!-- =================================================================== -->
+    <!-- CONTEXTUAL MIDDLE ZONE (SWAPS AUTOMATICALLY BY ACTIVE EXCEL TAB)    -->
+    <!-- =================================================================== -->
 
-      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Deal JSON">
-        <input id="file-input" type="file" accept=".json,application/json" hidden />
-        <div class="dz-title">Import Deal JSON (With Diff Check)</div>
-        <div class="dz-sub">Drop an AI-updated <code>.json</code> here or click to browse</div>
-      </div>
-
-      <!-- Pre-Import Diff & Confirmation Box -->
-      <div id="import-confirm" class="confirm-box hidden">
-        <div id="import-summary" class="confirm-text"></div>
-        <div id="diff-box" class="diff-box hidden"></div>
-        <div class="confirm-actions">
-          <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
-          <button id="btn-cancel-import" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+    <!-- CONTEXT: SETUP -->
+    <div id="ctx-setup" class="ctx-panel">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">DEAL DATA (JSON v1.0)</span>
+          <span class="meta-text">AI-Ready</span>
         </div>
-      </div>
 
-      <div id="status-bar" class="status hidden">
-        <span id="status-text"></span>
-      </div>
-    </section>
+        <button id="btn-export" class="btn btn-primary" type="button">
+          Export Deal JSON
+        </button>
 
-    <!-- 4. COST LINE MANAGER (MACRO-FREE) -->
-    <section class="card">
-      <div class="card-hdr">
-        <span class="section-label">COST LINE MANAGER</span>
-        <span id="cost-sec-meta" class="meta-text">—</span>
-      </div>
-      <div class="cost-mgr-row">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Deal JSON">
+          <input id="file-input" type="file" accept=".json,application/json" hidden />
+          <div class="dz-title">Import Deal JSON (With Diff Check)</div>
+          <div class="dz-sub">Drop an AI-updated <code>.json</code> here or click to browse</div>
+        </div>
+
+        <div id="import-confirm" class="confirm-box hidden">
+          <div id="import-summary" class="confirm-text"></div>
+          <div id="diff-box" class="diff-box hidden"></div>
+          <div class="confirm-actions">
+            <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
+            <button id="btn-cancel-import" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">STRUCTURE &amp; LAYOUT</span>
+          <span class="meta-text">Setup</span>
+        </div>
+        <div class="struct-grid">
+          <label class="field">
+            <span class="field-lbl">Stages</span>
+            <input id="in-stages" type="number" min="1" max="50" step="1" class="input mono" />
+          </label>
+          <div class="field">
+            <span class="field-lbl">Horizon</span>
+            <div class="seg">
+              <button id="btn-h120" class="seg-btn" type="button">120m</button>
+              <button id="btn-h240" class="seg-btn" type="button">240m</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-lbl">Mode</span>
+            <div class="seg">
+              <button id="btn-mode-feas" class="seg-btn" type="button">Feas</button>
+              <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
+            </div>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="btn-apply-struct" class="btn btn-secondary btn-sm" type="button">Apply &amp; Sync Rows</button>
+          <button id="btn-solve-rlv-setup" class="btn btn-primary btn-sm" type="button">Solve RLV</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- CONTEXT: COSTS -->
+    <div id="ctx-costs" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">COST LINE MANAGER</span>
+          <span id="cost-sec-meta" class="meta-text">—</span>
+        </div>
         <select id="sel-cost-sec" class="input">
           <option value="prof">Professional Fees</option>
           <option value="civil">Civil &amp; Landscaping</option>
           <option value="stat">Statutory Fees</option>
           <option value="bond">Bonds</option>
+          <option value="land">Land Purchase Tranches</option>
           <option value="acq">Acquisition Costs</option>
           <option value="mkt">Marketing &amp; Selling</option>
           <option value="hold">Land Holding</option>
         </select>
-      </div>
-      <div class="cost-btn-grid">
+        <div class="cost-btn-grid">
+          <div class="stepper">
+            <span id="lbl-g-stepper" class="stepper-lbl">Global</span>
+            <div class="stepper-btns">
+              <button id="btn-g-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+              <span id="val-g-cnt" class="mono stepper-val">—</span>
+              <button id="btn-g-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+            </div>
+          </div>
+          <div id="stage-stepper" class="stepper">
+            <span class="stepper-lbl">Per Stage</span>
+            <div class="stepper-btns">
+              <button id="btn-r-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+              <span id="val-r-cnt" class="mono stepper-val">—</span>
+              <button id="btn-r-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">CRITICAL PATH TIMING</span>
+          <span class="meta-text">Sales-Rate Driven</span>
+        </div>
+        <p class="hint-text">Link Start &amp; Span of active Prof, Civil &amp; Statutory rows (plus Revenue pre-sale / settle) to the Critical Path tab.</p>
+        <button id="btn-timing-costs" class="btn btn-primary btn-sm" type="button">
+          Link Timing from Critical Path
+        </button>
+        <div id="confirm-timing-costs" class="confirm-box hidden">
+          <div class="confirm-text">Replace Start/Span on active Prof, Civil, Statutory &amp; Revenue rows with live Critical Path links? (Individual cells can still be overtyped later.)</div>
+          <div class="confirm-actions">
+            <button id="btn-timing-costs-yes" class="btn btn-primary btn-sm" type="button">Yes, Link Timing</button>
+            <button id="btn-timing-costs-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+        <button id="btn-sync-costs" class="btn btn-ghost btn-sm" type="button">Sync Costs Row Visibility</button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: CRITICAL PATH -->
+    <div id="ctx-cp" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">CRITICAL PATH LINKS</span>
+          <span class="meta-text">Sales-Rate Engine</span>
+        </div>
+        <p class="hint-text">Drive cashflow timing directly from your sales rate, presale threshold, and stage durations above.</p>
+        <button id="btn-timing-cp" class="btn btn-primary btn-sm" type="button">
+          Link Costs &amp; Revenue to Critical Path
+        </button>
+        <div id="confirm-timing-cp" class="confirm-box hidden">
+          <div class="confirm-text">Replace Start/Span on active Prof, Civil, Statutory &amp; Revenue rows with live Critical Path formulas?</div>
+          <div class="confirm-actions">
+            <button id="btn-timing-cp-yes" class="btn btn-primary btn-sm" type="button">Yes, Link Timing</button>
+            <button id="btn-timing-cp-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+        <button id="btn-sync-cp" class="btn btn-ghost btn-sm" type="button">Sync Critical Path Rows</button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: REVENUE -->
+    <div id="ctx-revenue" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">REVENUE MANAGER</span>
+          <span class="meta-text">Superlots &amp; Sync</span>
+        </div>
         <div class="stepper">
-          <span class="stepper-lbl">Global</span>
+          <span class="stepper-lbl">No. of Superlots (0&ndash;50)</span>
           <div class="stepper-btns">
-            <button id="btn-g-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
-            <span id="val-g-cnt" class="mono stepper-val">—</span>
-            <button id="btn-g-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+            <button id="btn-sup-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+            <span id="val-sup-cnt" class="mono stepper-val">—</span>
+            <button id="btn-sup-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
         </div>
-        <div id="stage-stepper" class="stepper">
-          <span class="stepper-lbl">Per Stage</span>
+        <p class="hint-text">Stage lot counts link automatically from <strong>Setup</strong>. Use the button below to pull counts, sizes &amp; net prices from the Lots schedule.</p>
+        <button id="btn-pop-rev-lots" class="btn btn-secondary btn-sm" type="button">
+          Populate Revenue from Lots
+        </button>
+        <button id="btn-timing-rev" class="btn btn-ghost btn-sm" type="button">
+          Link Revenue Timing to Critical Path
+        </button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: LOANS -->
+    <div id="ctx-loans" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">FACILITY MANAGER</span>
+          <span class="meta-text">Loans</span>
+        </div>
+        <div class="stepper">
+          <span class="stepper-lbl">No. of Debt Facilities (0&ndash;20)</span>
           <div class="stepper-btns">
-            <button id="btn-r-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
-            <span id="val-r-cnt" class="mono stepper-val">—</span>
-            <button id="btn-r-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+            <button id="btn-ln-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+            <span id="val-ln-cnt" class="mono stepper-val">—</span>
+            <button id="btn-ln-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
         </div>
-      </div>
-      <button id="btn-sync-qty" class="btn btn-ghost btn-sm" type="button">
-        Sync "Per Lot" Qty Formulas
-      </button>
-    </section>
+        <button id="btn-sync-loans" class="btn btn-ghost btn-sm" type="button">
+          Sync Loan Rows &amp; Active Months
+        </button>
+      </section>
+    </div>
 
-    <!-- 5. STRUCTURE & LAYOUT SYNC -->
-    <section class="card">
-      <div class="card-hdr">
-        <span class="section-label">STRUCTURE &amp; LAYOUT</span>
-        <span class="meta-text">Macro-Free</span>
-      </div>
-      <div class="struct-grid">
-        <label class="field">
-          <span class="field-lbl">Stages</span>
-          <input id="in-stages" type="number" min="1" max="50" step="1" class="input mono" />
-        </label>
-        <label class="field">
-          <span class="field-lbl">Loans</span>
-          <input id="in-loans" type="number" min="0" max="20" step="1" class="input mono" />
-        </label>
-        <div class="field">
-          <span class="field-lbl">Horizon</span>
-          <div class="seg">
-            <button id="btn-h120" class="seg-btn" type="button" data-h="120">120m</button>
-            <button id="btn-h240" class="seg-btn" type="button" data-h="240">240m</button>
-          </div>
+    <!-- CONTEXT: LOTS -->
+    <div id="ctx-lots" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">LOT REGISTER TOOLS</span>
+          <span class="meta-text">Native Filter</span>
         </div>
-      </div>
-      <div class="row-actions">
-        <button id="btn-apply-struct" class="btn btn-secondary btn-sm" type="button">Apply &amp; Sync Rows</button>
-        <button id="btn-sync-layout" class="btn btn-ghost btn-sm" type="button">Sync Layout Only</button>
-      </div>
-    </section>
+        <p class="hint-text">Use Excel's native filter arrows on row 9 headers (<strong>Stage</strong>, <strong>Sub Stage</strong>, <strong>Status</strong>) to filter lots instantly without macros.</p>
+        <button id="btn-clear-lots-filter" class="btn btn-secondary btn-sm" type="button">
+          Clear All Lot Filters
+        </button>
+        <button id="btn-pop-rev-from-lots-tab" class="btn btn-primary btn-sm" type="button">
+          Push Lots Summary to Setup &amp; Revenue
+        </button>
+      </section>
+    </div>
 
-    <!-- 6. QUICK TAB NAVIGATION -->
+    <!-- CONTEXT: ACTUALS -->
+    <div id="ctx-actuals" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">ACTUALS LEDGER TOOLS</span>
+          <span class="meta-text">Native Filter</span>
+        </div>
+        <p class="hint-text">Use Excel's native filter arrows on row 7 headers (<strong>GL code</strong>, <strong>Stage</strong>, <strong>Supplier</strong>) to filter transactions.</p>
+        <button id="btn-clear-act-filter" class="btn btn-secondary btn-sm" type="button">
+          Clear All Actuals Filters
+        </button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: DEFAULT (Summary, Cashflow, Stage Summary, Gantt, Sensitivity, etc.) -->
+    <div id="ctx-default" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">MODEL ACTIONS</span>
+          <span id="ctx-default-sheet" class="meta-text">Overview</span>
+        </div>
+        <button id="btn-solve-rlv-def" class="btn btn-primary btn-sm" type="button">
+          Solve Residual Land Value (RLV)
+        </button>
+        <div class="row-actions">
+          <button id="btn-sync-layout-def" class="btn btn-secondary btn-sm" type="button">Sync Full Layout</button>
+          <button id="btn-goto-setup" class="btn btn-ghost btn-sm" type="button">JSON Export / Import &rarr;</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- PINNED BOTTOM: QUICK TAB NAVIGATION -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">JUMP TO TAB</span>
@@ -201,7 +343,7 @@
     </section>
 
     <footer class="ftr">
-      <span>Land Feaso v0.2</span>
+      <span>Land Feaso v0.3</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -209,6 +351,6 @@
     </footer>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=0.3"></script>
 </body>
 </html>
