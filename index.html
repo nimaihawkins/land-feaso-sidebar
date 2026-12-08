@@ -3,22 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Land Feaso — Glass Box Sidebar</title>
+  <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.4" />
+  <link rel="stylesheet" href="styles.css?v=0.5" />
 </head>
 <body>
   <div class="app">
-    <!-- PINNED TOP: HEADER -->
+    <!-- PINNED TOP: HEADER (Monochrome Square NH Logo) -->
     <header class="hdr">
       <div class="hdr-left">
-        <div class="brand-mark" aria-hidden="true">
-          <span></span><span></span><span></span>
-        </div>
+        <div class="brand-mark" aria-hidden="true">NH</div>
         <div>
           <div class="brand-title">
-            LAND FEASO
-            <span id="tpl-ver" class="ver-tag">v20</span>
+            NH FEASO
+            <span id="tpl-ver" class="ver-tag">v21</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -47,13 +45,21 @@
       <div id="health-list" class="health-list hidden"></div>
     </section>
 
-    <!-- PINNED TOP: 2. LIVE KPI STRIP -->
+    <!-- PINNED TOP: 2. KEY METRICS (ONLY 5 INDICATORS: NRV, Costs, Net Profit, Dev Margin, Equity IRR) -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">KEY METRICS</span>
         <span id="meta-pills" class="meta-text">—</span>
       </div>
       <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-lbl">NRV</div>
+          <div id="kpi-nrv" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-lbl">Costs</div>
+          <div id="kpi-costs" class="kpi-val mono">—</div>
+        </div>
         <div class="kpi">
           <div class="kpi-lbl">Net Profit</div>
           <div id="kpi-profit" class="kpi-val mono">—</div>
@@ -62,28 +68,26 @@
           <div class="kpi-lbl">Dev Margin</div>
           <div id="kpi-margin" class="kpi-val mono">—</div>
         </div>
-        <div class="kpi">
-          <div class="kpi-lbl">Equity IRR</div>
-          <div id="kpi-irr" class="kpi-val mono">—</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">RLV <span id="rlv-flag" class="mini-flag"></span></div>
-          <div id="kpi-rlv" class="kpi-val mono">—</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">Peak Equity</div>
-          <div id="kpi-equity" class="kpi-val mono">—</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-lbl">Peak Debt</div>
-          <div id="kpi-debt" class="kpi-val mono">—</div>
-        </div>
+      </div>
+      <div class="kpi kpi-wide">
+        <span class="kpi-lbl">Equity IRR</span>
+        <span id="kpi-irr" class="kpi-val mono">—</span>
       </div>
     </section>
 
     <!-- GLOBAL STATUS BAR -->
     <div id="status-bar" class="status hidden">
       <span id="status-text"></span>
+    </div>
+
+    <!-- GLOBAL LOT-DELETION WARNING MODAL (fires from Setup OR Lots when reducing stage lots with data) -->
+    <div id="lot-del-warn" class="warn-box hidden">
+      <div class="warn-title">Warning: Lot Data Will Be Deleted</div>
+      <div id="lot-del-msg" class="confirm-text"></div>
+      <div class="confirm-actions">
+        <button id="btn-lot-del-confirm" class="btn btn-danger btn-sm" type="button">Delete Lot Rows</button>
+        <button id="btn-lot-del-cancel" class="btn btn-ghost btn-sm" type="button">Cancel &amp; Revert</button>
+      </div>
     </div>
 
     <!-- =================================================================== -->
@@ -106,17 +110,18 @@
             <button id="btn-stg-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
         </div>
+        <button id="btn-apply-stages" class="btn btn-primary btn-sm" type="button">Apply Stages</button>
 
         <div class="toggle-grid">
           <div class="field">
-            <span class="field-lbl">Horizon</span>
+            <span class="field-lbl">Horizon (Instant)</span>
             <div class="seg">
               <button id="btn-h120" class="seg-btn" type="button">120m</button>
               <button id="btn-h240" class="seg-btn" type="button">240m</button>
             </div>
           </div>
           <div class="field">
-            <span class="field-lbl">Project Mode</span>
+            <span class="field-lbl">Project Mode (Instant)</span>
             <div class="seg">
               <button id="btn-mode-feas" class="seg-btn" type="button">Feasibility</button>
               <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
@@ -135,10 +140,9 @@
           </select>
         </label>
 
-        <div class="row-actions">
-          <button id="btn-apply-struct" class="btn btn-primary btn-sm" type="button">Apply Setup Changes</button>
-          <button id="btn-solve-rlv-setup" class="btn btn-secondary btn-sm" type="button">Solve RLV</button>
-        </div>
+        <button id="btn-solve-rlv-setup" class="btn btn-secondary btn-sm" type="button">
+          Solve Residual Land Value (RLV)
+        </button>
       </section>
 
       <section class="card">
@@ -148,8 +152,20 @@
         </div>
 
         <button id="btn-export" class="btn btn-primary" type="button">
-          Export Deal JSON
+          Export Deal JSON...
         </button>
+
+        <!-- Fallback filename prompt if browser blocks Save As picker -->
+        <div id="export-fallback" class="confirm-box hidden">
+          <label class="field">
+            <span class="field-lbl">Save As Filename</span>
+            <input id="in-export-name" type="text" class="input mono" />
+          </label>
+          <div class="confirm-actions">
+            <button id="btn-export-fb-ok" class="btn btn-primary btn-sm" type="button">Download JSON</button>
+            <button id="btn-export-fb-cancel" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
 
         <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Deal JSON">
           <input id="file-input" type="file" accept=".json,application/json" hidden />
@@ -168,7 +184,7 @@
       </section>
     </div>
 
-    <!-- CONTEXT: COSTS -->
+    <!-- CONTEXT: COSTS (Exact Costs Tab Section Order!) -->
     <div id="ctx-costs" class="ctx-panel hidden">
       <section class="card">
         <div class="card-hdr">
@@ -176,14 +192,14 @@
           <span id="cost-sec-meta" class="meta-text">—</span>
         </div>
         <select id="sel-cost-sec" class="input">
-          <option value="prof">Professional Fees</option>
-          <option value="civil">Civil &amp; Landscaping</option>
-          <option value="stat">Statutory Fees</option>
-          <option value="bond">Bonds</option>
-          <option value="land">Land Purchase Tranches</option>
-          <option value="acq">Acquisition Costs</option>
-          <option value="mkt">Marketing &amp; Selling</option>
-          <option value="hold">Land Holding</option>
+          <option value="land">1. Land Purchase</option>
+          <option value="acq">2. Land Acquisition Costs</option>
+          <option value="prof">4. Professional Fees</option>
+          <option value="civil">5. Civil &amp; Landscaping</option>
+          <option value="stat">6. Statutory Fees</option>
+          <option value="mkt">7. Marketing &amp; Selling</option>
+          <option value="hold">8. Land Holding</option>
+          <option value="bond">9. Bonds</option>
         </select>
         <div class="cost-btn-grid">
           <div class="stepper">
@@ -298,18 +314,19 @@
       </section>
     </div>
 
-    <!-- CONTEXT: LOTS -->
+    <!-- CONTEXT: LOTS (Row-8 Dropdown Filtering + Incremental Sync + Rapid Initial Setup) -->
     <div id="ctx-lots" class="ctx-panel hidden">
       <section class="card">
         <div class="card-hdr">
           <span class="section-label">LOT SCHEDULE TOOLS</span>
-          <span class="meta-text">Native Filter</span>
+          <span class="meta-text">Row 8 Filters</span>
         </div>
-        <p class="hint-text">Use Excel's native filter arrows on row 9 headers (<strong>Stage</strong>, <strong>Sub Stage</strong>, <strong>Status</strong>) to filter lots instantly.</p>
-        <button id="btn-clear-lots-filter" class="btn btn-secondary btn-sm" type="button">
-          Clear All Lot Filters
-        </button>
-        <button id="btn-pop-lots-rev" class="btn btn-primary btn-sm" type="button">
+        <p class="hint-text">Use the <strong>Stage</strong> (B8), <strong>Sub Stage</strong> (C8), and <strong>Status</strong> (J8) dropdowns above the headers to filter lots. Changing lot counts on Setup automatically adds/trims rows in stage order while preserving existing lot data.</p>
+        <div class="row-actions">
+          <button id="btn-reset-lots-filter" class="btn btn-secondary btn-sm" type="button">Reset Lot Filters</button>
+          <button id="btn-sync-lots-setup" class="btn btn-secondary btn-sm" type="button">Sync with Setup</button>
+        </div>
+        <button id="btn-pop-lots-rev" class="btn btn-ghost btn-sm" type="button">
           Populate Lots from Revenue (only for initial rapid setup)
         </button>
         <div id="confirm-pop-lots" class="confirm-box hidden">
@@ -327,7 +344,7 @@
       <section class="card">
         <div class="card-hdr">
           <span class="section-label">ACTUALS LEDGER TOOLS</span>
-          <span class="meta-text">Native Filter</span>
+          <span class="meta-text">Live Mode</span>
         </div>
         <p class="hint-text">Use Excel's native filter arrows on row 7 headers (<strong>GL code</strong>, <strong>Stage</strong>, <strong>Supplier</strong>) to filter transactions.</p>
         <button id="btn-clear-act-filter" class="btn btn-secondary btn-sm" type="button">
@@ -369,11 +386,13 @@
         <button class="nav-btn" data-sheet="Stage Summary" type="button">Stage Summary</button>
         <button class="nav-btn" data-sheet="Cashflow" type="button">Cashflow</button>
         <button class="nav-btn" data-sheet="Sensitivity" type="button">Sensitivity</button>
+        <button id="nav-actuals" class="nav-btn hidden" data-sheet="Actuals" type="button">Actuals</button>
+        <button id="nav-costrep" class="nav-btn hidden" data-sheet="Cost Report" type="button">Cost Report</button>
       </div>
     </section>
 
     <footer class="ftr">
-      <span>Land Feaso v0.4</span>
+      <span>NH Feaso v0.5</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -381,6 +400,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.4"></script>
+  <script src="app.js?v=0.5"></script>
 </body>
 </html>

@@ -1,7 +1,11 @@
 /* ============================================================================
- * Land Feaso — Context-Sensitive Office.js Sidebar (v0.4)
- * Fast (<1-2s) deterministic updates, instant bottom-tab auto-switching,
- * typeable steppers, Populate Lots from Revenue, and full Setup controls.
+ * NH Feaso — Context-Sensitive Office.js Sidebar (v0.5)
+ * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
+ * - Instant Horizon (120m/240m), Project Mode (Feasibility/Live) & Contingency
+ * - Cost Line Manager in exact Costs tab order (1. Land -> 9. Bonds)
+ * - Save-As dialog for Export Deal JSON (File System Access API + fallback)
+ * - Lots Row-8 dropdown filtering (Stage, Sub Stage, Status) + Sub-Stage sync
+ * - Smart incremental Lot syncing when Setup stage lot counts change (with warning)
  * ============================================================================ */
 
 let inExcel = false;
@@ -11,9 +15,13 @@ let activeSheetName = "Setup";
 let sheetIdToName = new Map();
 let pendingDeal = null;
 let pendingFileName = "";
+let pendingExportText = "";
+let pendingLotSyncPlan = null;
 let selectedHorizon = 120;
 let selectedMode = "FEASIBILITY";
 let calcTimer = null;
+let setupLotsTimer = null;
+let lotsFilterTimer = null;
 let busy = false;
 let currentSelectors = {};
 let currentNStages = 10;
@@ -22,15 +30,16 @@ let currentNLoans = 0;
 
 const $ = (id) => document.getElementById(id);
 
+// Exact top-to-bottom order of the Costs tab
 const COST_SECTIONS = {
-  prof:  { label: "Professional", gCell: "C68",   rCell: "C69",   rStart: 71,   maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V", fundCol: "Q", gKey: "prof_g",  rKey: "prof_r",  gLbl: "Global" },
-  civil: { label: "Civil",        gCell: "C375",  rCell: "C376",  rStart: 378,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V", fundCol: "Q", gKey: "civil_g", rKey: "civil_r", gLbl: "Global" },
-  stat:  { label: "Statutory",    gCell: "C682",  rCell: "C683",  rStart: 685,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V", fundCol: "Q", gKey: "stat_g",  rKey: "stat_r",  gLbl: "Global" },
-  bond:  { label: "Bonds",        gCell: "C1062", rCell: "C1063", rStart: 1065, maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V", fundCol: "Q", gKey: "bond_g",  rKey: "bond_r",  gLbl: "Global" },
-  land:  { label: "Land Tranches",gCell: "C8",    rCell: null,    rStart: 10,   maxRows: 20,  multiStage: false, minG: 1, maxG: 20,  notesCol: null,fundCol: null,gKey: "land",    rKey: null,      gLbl: "Tranches" },
-  acq:   { label: "Acquisition",  gCell: "C35",   rCell: null,    rStart: 37,   maxRows: 20,  multiStage: false, minG: 2, maxG: 20,  notesCol: "Q", fundCol: null,gKey: "acq",     rKey: null,      gLbl: "Rows" },
-  mkt:   { label: "Marketing",    gCell: "C989",  rCell: null,    rStart: 991,  maxRows: 30,  multiStage: false, minG: 2, maxG: 30,  notesCol: "V", fundCol: "Q", gKey: "mkt",     rKey: null,      gLbl: "Rows" },
-  hold:  { label: "Holding",      gCell: "C1025", rCell: null,    rStart: 1027, maxRows: 30,  multiStage: false, minG: 4, maxG: 30,  notesCol: "V", fundCol: "Q", gKey: "hold",    rKey: null,      gLbl: "Rows" },
+  land:  { label: "1. Land Purchase",        gCell: "C8",    rCell: null,    rStart: 10,   maxRows: 20,  multiStage: false, minG: 1, maxG: 20,  notesCol: null, fundCol: null, gKey: "land",    rKey: null,      gLbl: "Tranches" },
+  acq:   { label: "2. Land Acquisition",     gCell: "C35",   rCell: null,    rStart: 37,   maxRows: 20,  multiStage: false, minG: 2, maxG: 20,  notesCol: "Q",  fundCol: null, gKey: "acq",     rKey: null,      gLbl: "Rows" },
+  prof:  { label: "4. Professional Fees",    gCell: "C68",   rCell: "C69",   rStart: 71,   maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V",  fundCol: "Q",  gKey: "prof_g",  rKey: "prof_r",  gLbl: "Global" },
+  civil: { label: "5. Civil & Landscaping",  gCell: "C375",  rCell: "C376",  rStart: 378,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V",  fundCol: "Q",  gKey: "civil_g", rKey: "civil_r", gLbl: "Global" },
+  stat:  { label: "6. Statutory Fees",       gCell: "C682",  rCell: "C683",  rStart: 685,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V",  fundCol: "Q",  gKey: "stat_g",  rKey: "stat_r",  gLbl: "Global" },
+  mkt:   { label: "7. Marketing & Selling",  gCell: "C989",  rCell: null,    rStart: 991,  maxRows: 30,  multiStage: false, minG: 2, maxG: 30,  notesCol: "V",  fundCol: "Q",  gKey: "mkt",     rKey: null,      gLbl: "Rows" },
+  hold:  { label: "8. Land Holding",         gCell: "C1025", rCell: null,    rStart: 1027, maxRows: 30,  multiStage: false, minG: 4, maxG: 30,  notesCol: "V",  fundCol: "Q",  gKey: "hold",    rKey: null,      gLbl: "Rows" },
+  bond:  { label: "9. Bonds",                gCell: "C1062", rCell: "C1063", rStart: 1065, maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  notesCol: "V",  fundCol: "Q",  gKey: "bond_g",  rKey: "bond_r",  gLbl: "Global" },
 };
 
 // ---------- Boot Initialization ----------
@@ -63,8 +72,28 @@ function wireUI() {
     $("health-chevron").classList.toggle("open", open);
   });
 
-  // Setup: Export / Import JSON
+  // Global Lot-Deletion Confirmation Modal
+  $("btn-lot-del-confirm").addEventListener("click", () => {
+    if (pendingLotSyncPlan) commitLotSyncPlan(pendingLotSyncPlan);
+  });
+  $("btn-lot-del-cancel").addEventListener("click", () => cancelAndRevertLotSync());
+
+  // Setup: Export (Save As) / Import JSON
   $("btn-export").addEventListener("click", () => exportDealJSON());
+  $("btn-export-fb-ok").addEventListener("click", () => {
+    if (!pendingExportText) return;
+    let fn = String($("in-export-name").value || "Deal.json").trim();
+    if (!fn.toLowerCase().endsWith(".json")) fn += ".json";
+    triggerDownload(fn, pendingExportText);
+    pendingExportText = "";
+    $("export-fallback").classList.add("hidden");
+    setStatus(`Exported ${fn}`, "ok");
+  });
+  $("btn-export-fb-cancel").addEventListener("click", () => {
+    pendingExportText = "";
+    $("export-fallback").classList.add("hidden");
+    setStatus("Export cancelled.");
+  });
 
   const dz = $("dropzone");
   const fi = $("file-input");
@@ -86,9 +115,7 @@ function wireUI() {
     }
   });
 
-  $("btn-confirm-import").addEventListener("click", () => {
-    if (pendingDeal) importDealJSON(pendingDeal);
-  });
+  $("btn-confirm-import").addEventListener("click", () => { if (pendingDeal) importDealJSON(pendingDeal); });
   $("btn-cancel-import").addEventListener("click", () => {
     pendingDeal = null;
     pendingFileName = "";
@@ -96,17 +123,19 @@ function wireUI() {
     $("diff-box").classList.add("hidden");
   });
 
-  // Setup: Structure, Mode & Contingency
-  $("btn-stg-minus").addEventListener("click", () => nudgeInput("in-stages", -1, 1, 50));
-  $("btn-stg-plus").addEventListener("click", () => nudgeInput("in-stages", +1, 1, 50));
-  $("in-stages").addEventListener("keydown", (e) => { if (e.key === "Enter") applyStructure(); });
-  $("btn-h120").addEventListener("click", () => setHorizonToggle(120));
-  $("btn-h240").addEventListener("click", () => setHorizonToggle(240));
-  $("btn-mode-feas").addEventListener("click", () => setModeToggle("FEASIBILITY"));
-  $("btn-mode-live").addEventListener("click", () => setModeToggle("LIVE"));
-  $("btn-apply-struct").addEventListener("click", () => applyStructure());
+  // Setup: Stages + Instant Horizon + Instant Project Mode + Instant Contingency
+  $("btn-stg-minus").addEventListener("click", () => { nudgeInput("in-stages", -1, 1, 50); applyStagesCount(); });
+  $("btn-stg-plus").addEventListener("click", () => { nudgeInput("in-stages", +1, 1, 50); applyStagesCount(); });
+  $("in-stages").addEventListener("keydown", (e) => { if (e.key === "Enter") applyStagesCount(); });
+  $("btn-apply-stages").addEventListener("click", () => applyStagesCount());
 
-  // Costs: Cost Line Manager (typeable inputs + -/+ buttons + Apply)
+  $("btn-h120").addEventListener("click", () => applyHorizon(120));
+  $("btn-h240").addEventListener("click", () => applyHorizon(240));
+  $("btn-mode-feas").addEventListener("click", () => applyProjectMode("FEASIBILITY"));
+  $("btn-mode-live").addEventListener("click", () => applyProjectMode("LIVE"));
+  $("sel-cont-meth").addEventListener("change", () => applyContingencyMethod($("sel-cont-meth").value));
+
+  // Costs: Cost Line Manager (exact sheet order, typeable + -/+ + Apply)
   $("sel-cost-sec").addEventListener("change", () => renderCostMgrState());
   $("btn-g-minus").addEventListener("click", () => {
     const sp = COST_SECTIONS[$("sel-cost-sec").value];
@@ -150,7 +179,7 @@ function wireUI() {
   });
   $("btn-sync-cp").addEventListener("click", () => syncSingleSheet("Critical Path"));
 
-  // Revenue Tab (typeable Superlots + -/+ + Apply)
+  // Revenue Tab
   $("btn-sup-minus").addEventListener("click", () => { nudgeInput("in-sup-cnt", -1, 0, 50); applySuperlots($("in-sup-cnt").value); });
   $("btn-sup-plus").addEventListener("click", () => { nudgeInput("in-sup-cnt", +1, 0, 50); applySuperlots($("in-sup-cnt").value); });
   $("in-sup-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applySuperlots($("in-sup-cnt").value); });
@@ -158,15 +187,16 @@ function wireUI() {
   $("btn-pop-rev-lots").addEventListener("click", () => populateRevenueFromLots());
   $("btn-timing-rev").addEventListener("click", () => linkTimingFromCriticalPath("revenue"));
 
-  // Loans Tab (typeable Facilities + -/+ + Apply)
+  // Loans Tab
   $("btn-ln-minus").addEventListener("click", () => { nudgeInput("in-ln-cnt", -1, 0, 20); applyLoans($("in-ln-cnt").value); });
   $("btn-ln-plus").addEventListener("click", () => { nudgeInput("in-ln-cnt", +1, 0, 20); applyLoans($("in-ln-cnt").value); });
   $("in-ln-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applyLoans($("in-ln-cnt").value); });
   $("btn-apply-ln").addEventListener("click", () => applyLoans($("in-ln-cnt").value));
   $("btn-sync-loans").addEventListener("click", () => syncLayoutOnly());
 
-  // Lots Tab (Native Filter Reset + Populate Lots from Revenue)
-  $("btn-clear-lots-filter").addEventListener("click", () => clearSheetAutoFilter("Lots"));
+  // Lots Tab (Row-8 Filter Reset + Incremental Setup Sync + Populate Lots from Revenue)
+  $("btn-reset-lots-filter").addEventListener("click", () => resetLotsRow8Filters());
+  $("btn-sync-lots-setup").addEventListener("click", () => syncLotsWithSetup(false));
   $("btn-pop-lots-rev").addEventListener("click", () => $("confirm-pop-lots").classList.toggle("hidden"));
   $("btn-pop-lots-no").addEventListener("click", () => $("confirm-pop-lots").classList.add("hidden"));
   $("btn-pop-lots-yes").addEventListener("click", () => {
@@ -197,10 +227,33 @@ function nudgeInput(id, delta, minV, maxV) {
   return next;
 }
 
-// ---------- FIXED: RELIABLE BOTTOM-TAB AUTO-SWITCHING ----------
+// ---------- WORKBOOK EVENT LISTENERS (TAB SWITCH, LOTS FILTER, SETUP LOTS SYNC) ----------
+
+function addressIntersectsRange(addr, targetCol, rMin, rMax) {
+  if (!addr) return false;
+  const clean = String(addr).replace(/\$/g, "").split("!").pop();
+  const parts = clean.split(":");
+  const parseRef = (ref) => {
+    const m = /^([A-Z]+)(\d+)$/i.exec(ref.trim());
+    return m ? { col: m[1].toUpperCase(), row: parseInt(m[2], 10) } : null;
+  };
+  const p1 = parseRef(parts[0]);
+  const p2 = parts[1] ? parseRef(parts[1]) : p1;
+  if (!p1 || !p2) return false;
+  const c1 = colToIdx(p1.col), c2 = colToIdx(p2.col), tc = colToIdx(targetCol);
+  const colHit = tc >= Math.min(c1, c2) && tc <= Math.max(c1, c2);
+  const rowHit = Math.max(p1.row, p2.row) >= rMin && Math.min(p1.row, p2.row) <= rMax;
+  return colHit && rowHit;
+}
+
+function colToIdx(col) {
+  let n = 0;
+  for (const ch of String(col).toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
 
 async function attachWorkbookListeners() {
-  // 1. Register worksheets.onActivated in its OWN isolated block so nothing can block it!
+  // 1. Tab switching (isolated so nothing can block it)
   try {
     await Excel.run(async (ctx) => {
       const sheets = ctx.workbook.worksheets;
@@ -212,13 +265,51 @@ async function attachWorkbookListeners() {
     });
   } catch (_) {}
 
-  // 2. Register worksheets.onCalculated (on WorksheetCollection, NOT Workbook!) in its own block
+  // 2. Live KPI refresh on workbook recalculation
   try {
     await Excel.run(async (ctx) => {
       ctx.workbook.worksheets.onCalculated.add(() => {
         if (busy) return;
         clearTimeout(calcTimer);
         calcTimer = setTimeout(() => refreshKpisOnly(), 700);
+      });
+      await ctx.sync();
+    });
+  } catch (_) {}
+
+  // 3. Lots tab Row-8 dropdown filter watcher (B8 Stage, C8 Sub Stage, J8 Status) + C10:C1509 Sub Stage list rebuild
+  try {
+    await Excel.run(async (ctx) => {
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+      wsLo.onChanged.add((evt) => {
+        if (busy || !evt || !evt.address) return;
+        const hitFilter =
+          addressIntersectsRange(evt.address, "B", 8, 8) ||
+          addressIntersectsRange(evt.address, "C", 8, 8) ||
+          addressIntersectsRange(evt.address, "J", 8, 8);
+        const hitSubCol = addressIntersectsRange(evt.address, "C", 10, 1509);
+        if (hitFilter) {
+          clearTimeout(lotsFilterTimer);
+          lotsFilterTimer = setTimeout(() => applyLotsRow8Filter(), 120);
+        } else if (hitSubCol) {
+          clearTimeout(lotsFilterTimer);
+          lotsFilterTimer = setTimeout(() => rebuildSubStageList(), 350);
+        }
+      });
+      await ctx.sync();
+    });
+  } catch (_) {}
+
+  // 4. Setup!L22:L71 stage lot count watcher -> incremental Lots sync (preserving existing lot data + delete warning)
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      wsSet.onChanged.add((evt) => {
+        if (busy || !evt || !evt.address) return;
+        if (addressIntersectsRange(evt.address, "L", 22, 71)) {
+          clearTimeout(setupLotsTimer);
+          setupLotsTimer = setTimeout(() => syncLotsWithSetup(true), 250);
+        }
       });
       await ctx.sync();
     });
@@ -399,6 +490,9 @@ function setModeToggle(m) {
   selectedMode = String(m || "FEASIBILITY").toUpperCase() === "LIVE" ? "LIVE" : "FEASIBILITY";
   $("btn-mode-feas").classList.toggle("active", selectedMode === "FEASIBILITY");
   $("btn-mode-live").classList.toggle("active", selectedMode === "LIVE");
+  const isLive = selectedMode === "LIVE";
+  $("nav-actuals").classList.toggle("hidden", !isLive);
+  $("nav-costrep").classList.toggle("hidden", !isLive);
 }
 
 function safeSuspend(app) {
@@ -407,13 +501,13 @@ function safeSuspend(app) {
 }
 
 function protectOptsFor(sheetName) {
-  const isFilter = sheetName === "Lots" || sheetName === "Actuals";
+  const isActuals = sheetName === "Actuals";
   return {
     allowFormatColumns: true,
     allowFormatRows: true,
     allowEditObjects: true,
-    allowAutoFilter: isFilter,
-    allowSort: isFilter,
+    allowAutoFilter: isActuals,
+    allowSort: isActuals,
   };
 }
 
@@ -447,14 +541,13 @@ async function reprotectSheets(ctx, sheets) {
   await ctx.sync();
 }
 
-// Fast deterministic row-hiding helper (avoids forcing calc & reading U2:U1376!)
 function hideBlockRange(ws, rStart, activeCount, capacity) {
   const act = Math.max(0, Math.min(capacity, activeCount));
   if (act > 0) ws.getRange(`${rStart}:${rStart + act - 1}`).rowHidden = false;
   if (act < capacity) ws.getRange(`${rStart + act}:${rStart + capacity - 1}`).rowHidden = true;
 }
 
-// ---------- 1. LIVE DASHBOARD & ULTRA-LIGHT KPI REFRESH ----------
+// ---------- 1. LIVE DASHBOARD & 5-METRIC KPI REFRESH ----------
 
 async function refreshKpisOnly() {
   if (!inExcel || busy) return;
@@ -462,23 +555,22 @@ async function refreshKpisOnly() {
     await Excel.run(async (ctx) => {
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const wsSum = ctx.workbook.worksheets.getItem("Summary");
-      const wsRLV = ctx.workbook.worksheets.getItem("RLV");
 
       const rChecksLbl = wsSet.getRange("F5:F14").load("values");
       const rChecksVal = wsSet.getRange("L5:L15").load("values");
       const rLots = wsSum.getRange("E19").load("values");
+      const rNrv = wsSum.getRange("H24").load("values");
+      const rCosts = wsSum.getRange("H38").load("values");
       const rKpiMain = wsSum.getRange("H41:H44").load("values");
-      const rPeakEq = wsSum.getRange("I48").load("values");
-      const rPeakDebt = wsSum.getRange("I52").load("values");
-      const rRlvStatus = wsRLV.getRange("E15").load("values");
       await ctx.sync();
 
       renderKpisAndChecks(
         Number(rLots.values[0][0]) || 0,
-        rKpiMain.values,
-        rPeakEq.values[0][0],
-        rPeakDebt.values[0][0],
-        String(rRlvStatus.values[0][0] || ""),
+        rNrv.values[0][0],
+        rCosts.values[0][0],
+        rKpiMain.values[0][0],
+        rKpiMain.values[1][0],
+        rKpiMain.values[3][0],
         rChecksLbl.values,
         rChecksVal.values
       );
@@ -486,20 +578,13 @@ async function refreshKpisOnly() {
   } catch (_) {}
 }
 
-function renderKpisAndChecks(lots, kpiMain, peakEq, peakDebt, rlvSt, checksLbl, checksVal) {
+function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, checksVal) {
   $("meta-pills").textContent = `${lots.toLocaleString("en-AU")} lots · ${currentNStages} stg · ${selectedHorizon}m`;
-  $("kpi-profit").textContent = fmtCurrency(kpiMain[0][0]);
-  $("kpi-margin").textContent = fmtPercent(kpiMain[1][0]);
-  $("kpi-rlv").textContent = fmtCurrency(kpiMain[2][0]);
-  $("kpi-irr").textContent = fmtPercent(kpiMain[3][0]);
-  $("kpi-equity").textContent = fmtCurrency(peakEq);
-  $("kpi-debt").textContent = fmtCurrency(peakDebt);
-
-  $("rlv-flag").textContent = rlvSt.toLowerCase().includes("out of date")
-    ? "STALE"
-    : rlvSt.toLowerCase().includes("not solved")
-      ? "UNSOLVED"
-      : "";
+  $("kpi-nrv").textContent = fmtCurrency(nrv);
+  $("kpi-costs").textContent = fmtCurrency(costs);
+  $("kpi-profit").textContent = fmtCurrency(profit);
+  $("kpi-margin").textContent = fmtPercent(margin);
+  $("kpi-irr").textContent = fmtPercent(irr);
 
   let passed = 0;
   const items = [];
@@ -541,7 +626,6 @@ async function refreshDashboard(silent = false) {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
       const wsLn = ctx.workbook.worksheets.getItem("Loans");
-      const wsRLV = ctx.workbook.worksheets.getItem("RLV");
 
       const rProbeC = wsC.getRange("S121").load("formulas");
       const rProbeR = wsR.getRange("E7").load("formulas");
@@ -556,10 +640,9 @@ async function refreshDashboard(silent = false) {
       const rSuper = wsR.getRange("F60").load("values");
       const rLoans = wsLn.getRange("D4").load("values");
       const rLots = wsSum.getRange("E19").load("values");
+      const rNrv = wsSum.getRange("H24").load("values");
+      const rCosts = wsSum.getRange("H38").load("values");
       const rKpiMain = wsSum.getRange("H41:H44").load("values");
-      const rPeakEq = wsSum.getRange("I48").load("values");
-      const rPeakDebt = wsSum.getRange("I52").load("values");
-      const rRlvStatus = wsRLV.getRange("E15").load("values");
 
       const selCells = {
         land: wsC.getRange("C8").load("values"),
@@ -585,7 +668,7 @@ async function refreshDashboard(silent = false) {
       const fE7 = String(rProbeR.formulas[0][0] || "");
       isV19Decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
       isV20LinkedLots = fE7.startsWith("=") && fE7.toUpperCase().includes("SETUP!L22");
-      $("tpl-ver").textContent = isV20LinkedLots ? "v20" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
 
       const projName = String(rName.values[0][0] || "").trim();
       const nStages = Number(rStages.values[0][0]) || 10;
@@ -615,10 +698,11 @@ async function refreshDashboard(silent = false) {
 
       renderKpisAndChecks(
         Number(rLots.values[0][0]) || 0,
-        rKpiMain.values,
-        rPeakEq.values[0][0],
-        rPeakDebt.values[0][0],
-        String(rRlvStatus.values[0][0] || ""),
+        rNrv.values[0][0],
+        rCosts.values[0][0],
+        rKpiMain.values[0][0],
+        rKpiMain.values[1][0],
+        rKpiMain.values[3][0],
         rChecksLbl.values,
         rChecksVal.values
       );
@@ -647,8 +731,7 @@ function renderCostMgrState() {
     inR.value = String(rVal);
     inR.disabled = false;
     $("stage-stepper").classList.remove("disabled");
-    const used = gVal + currentNStages * rVal;
-    $("cost-sec-meta").textContent = `${used}/300 rows`;
+    $("cost-sec-meta").textContent = `${gVal + currentNStages * rVal}/300 rows`;
   } else {
     inR.value = "";
     inR.placeholder = "—";
@@ -659,17 +742,16 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v20";
+  $("tpl-ver").textContent = "v21";
   $("health-dot").className = "dot dot-ok";
   $("health-badge").className = "badge badge-ok";
   $("health-badge").textContent = "10/10 OK";
   $("meta-pills").textContent = "Preview · 10 stg · 120m";
+  $("kpi-nrv").textContent = "$0";
+  $("kpi-costs").textContent = "$0";
   $("kpi-profit").textContent = "$0";
   $("kpi-margin").textContent = "0.0%";
   $("kpi-irr").textContent = "n/a";
-  $("kpi-rlv").textContent = "Not solved";
-  $("kpi-equity").textContent = "$0";
-  $("kpi-debt").textContent = "$0";
   $("in-stages").value = "10";
   currentSelectors = { land: 2, acq: 5, prof_g: 10, prof_r: 6, civil_g: 6, civil_r: 5, stat_g: 0, stat_r: 6, mkt: 6, hold: 6, bond_g: 2, bond_r: 2 };
   currentNStages = 10;
@@ -682,7 +764,609 @@ function renderPreviewSample() {
   setModeToggle("FEASIBILITY");
 }
 
-// ---------- 2. FAST (<1-2s) COST LINE MANAGER ----------
+// ---------- 2. INSTANT HORIZON, PROJECT MODE, CONTINGENCY & STAGES ----------
+
+async function applyHorizon(h) {
+  const targetH = Number(h) >= 240 ? 240 : 120;
+  setHorizonToggle(targetH);
+  if (!inExcel || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(`Switching model horizon to ${targetH} months...`);
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const monthSheets = [
+        { ws: ctx.workbook.worksheets.getItem("Calc"), nm: "Calc", firstCol: 11 },
+        { ws: ctx.workbook.worksheets.getItem("Funding"), nm: "Funding", firstCol: 11 },
+        { ws: ctx.workbook.worksheets.getItem("Cashflow"), nm: "Cashflow", firstCol: 11 },
+        { ws: ctx.workbook.worksheets.getItem("Loans"), nm: "Loans", firstCol: 11 },
+        { ws: ctx.workbook.worksheets.getItem("Gantt"), nm: "Gantt", firstCol: 8 },
+      ];
+
+      safeSuspend(app);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      for (const ms of monthSheets) { try { ms.ws.protection.unprotect(); } catch (_) {} }
+
+      wsSet.getRange("C17").values = [[targetH]];
+      for (const ms of monthSheets) {
+        ms.ws.getRange(`${idxToCol(ms.firstCol)}:${idxToCol(ms.firstCol + targetH - 1)}`).columnHidden = false;
+        if (targetH < 240) {
+          ms.ws.getRange(`${idxToCol(ms.firstCol + targetH)}:${idxToCol(ms.firstCol + 239)}`).columnHidden = true;
+        }
+      }
+
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      for (const ms of monthSheets) { try { ms.ws.protection.protect(protectOptsFor(ms.nm)); } catch (_) {} }
+      await ctx.sync();
+
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+
+    setStatus(`Horizon set to ${targetH} months in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Horizon update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyProjectMode(mode) {
+  const targetMode = String(mode).toUpperCase() === "LIVE" ? "LIVE" : "FEASIBILITY";
+  const isLive = targetMode === "LIVE";
+  setModeToggle(targetMode);
+  if (!inExcel || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(`Switching Project Mode to ${targetMode}...`);
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsAct = ctx.workbook.worksheets.getItem("Actuals");
+      const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
+
+      safeSuspend(app);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      try { wsC.protection.unprotect(); } catch (_) {}
+
+      wsSet.getRange("C20").values = [[targetMode]];
+      wsC.getRange("O:P").columnHidden = !isLive;
+      wsAct.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
+      wsCR.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
+
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+      await ctx.sync();
+
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+
+    setStatus(
+      isLive
+        ? `Live mode enabled (Actuals, Cost Report & Costs O:P shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        : `Feasibility mode enabled (Actuals, Cost Report & Costs O:P hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
+      "ok"
+    );
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Project Mode update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyContingencyMethod(contMeth) {
+  if (!inExcel || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  const isManual = contMeth === "Manual";
+  setStatus(`Setting Contingency to ${contMeth}...`);
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const rCont = wsC.getRange("G64").load(["values", "formulas"]);
+      await ctx.sync();
+
+      safeSuspend(app);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      try { wsC.protection.unprotect(); } catch (_) {}
+
+      wsSet.getRange("C38").values = [[contMeth]];
+      const g64 = wsC.getRange("G64");
+      const curF = String(rCont.formulas[0][0] || "");
+      if (isManual) {
+        if (curF.startsWith("=")) g64.values = [[Number(rCont.values[0][0]) || 0]];
+        g64.format.protection.locked = false;
+      } else {
+        if (!curF.startsWith("=")) g64.formulas = [["=Cont_Auto"]];
+        g64.format.protection.locked = true;
+      }
+
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+      await ctx.sync();
+
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+
+    setStatus(`Contingency updated in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Contingency update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyStagesCount() {
+  if (!inExcel || busy) return;
+  const nStages = parseInt($("in-stages").value, 10);
+  if (!Number.isFinite(nStages) || nStages < 1 || nStages > 50) {
+    setStatus("No. of stages must be between 1 and 50.", "err");
+    return;
+  }
+
+  busy = true;
+  const t0 = performance.now();
+  setStatus(`Setting active stages to ${nStages}...`);
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const wsSS = ctx.workbook.worksheets.getItem("Stage Summary");
+
+      const rSel = [
+        wsC.getRange("C69").load("values"),
+        wsC.getRange("C376").load("values"),
+        wsC.getRange("C683").load("values"),
+        wsC.getRange("C1063").load("values"),
+      ];
+      await ctx.sync();
+
+      const pr = Number(rSel[0].values[0][0]) || 0;
+      const cr = Number(rSel[1].values[0][0]) || 0;
+      const sr = Number(rSel[2].values[0][0]) || 0;
+      const br = Number(rSel[3].values[0][0]) || 0;
+      for (const [nm, rVal] of [["Professional", pr], ["Civil", cr], ["Statutory", sr], ["Bonds", br]]) {
+        if (nStages * rVal > 250) {
+          throw new Error(`${nm} rows/stage (${rVal}) × ${nStages} stages exceeds 250 capacity. Reduce ${nm} per-stage rows on Costs first.`);
+        }
+      }
+
+      safeSuspend(app);
+      for (const s of [wsSet, wsC, wsR, wsCP, wsSS]) { try { s.protection.unprotect(); } catch (_) {} }
+
+      wsSet.getRange("H20").values = [[nStages]];
+      if (isV19Decoupled) {
+        hideBlockRange(wsC, 121, nStages * pr, 250);
+        hideBlockRange(wsC, 428, nStages * cr, 250);
+        hideBlockRange(wsC, 735, nStages * sr, 250);
+        hideBlockRange(wsC, 1115, nStages * br, 250);
+      }
+      hideBlockRange(wsR, 7, nStages, 50);
+      hideBlockRange(wsCP, 19, nStages, 50);
+      hideBlockRange(wsSS, 6, Math.min(12, nStages), 12);
+
+      for (const [s, nm] of [[wsSet, "Setup"], [wsC, "Costs"], [wsR, "Revenue"], [wsCP, "Critical Path"], [wsSS, "Stage Summary"]]) {
+        try { s.protection.protect(protectOptsFor(nm)); } catch (_) {}
+      }
+      await ctx.sync();
+
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+
+    currentNStages = nStages;
+    setStatus(`Active stages set to ${nStages} in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Stage update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- 3. LOTS ROW-8 DROPDOWN FILTERING & SUB-STAGE LIST ----------
+
+async function applyLotsRow8Filter() {
+  if (!inExcel || busy) return;
+  busy = true;
+  const t0 = performance.now();
+
+  try {
+    let visibleCnt = 0;
+    let totalUsed = 0;
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+
+      const rStgF = wsLo.getRange("B8").load("values");
+      const rSubF = wsLo.getRange("C8").load("values");
+      const rStatF = wsLo.getRange("J8").load("values");
+      const rBlk = wsLo.getRange("B10:J1509").load("values");
+      await ctx.sync();
+
+      const sF = String(rStgF.values[0][0] || "All Stages").trim();
+      const uF = String(rSubF.values[0][0] || "All Sub Stages").trim();
+      const tF = String(rStatF.values[0][0] || "All Statuses").trim();
+
+      const allMode =
+        (sF === "" || sF.toLowerCase() === "all stages") &&
+        (uF === "" || uF.toLowerCase() === "all sub stages") &&
+        (tF === "" || tF.toLowerCase() === "all statuses");
+
+      safeSuspend(app);
+      try { wsLo.protection.unprotect(); } catch (_) {}
+
+      if (allMode) {
+        wsLo.getRange("10:1509").rowHidden = false;
+      } else {
+        const vals = rBlk.values; // B=0 (Stage), C=1 (Sub Stage), J=8 (Status)
+        const sLow = sF.toLowerCase(), uLow = uF.toLowerCase(), tLow = tF.toLowerCase();
+        const useS = sF !== "" && sLow !== "all stages";
+        const useU = uF !== "" && uLow !== "all sub stages";
+        const useT = tF !== "" && tLow !== "all statuses";
+
+        // Build contiguous show/hide runs
+        let runStart = 0;
+        let runHide = null;
+        const flush = (endIdx) => {
+          if (runHide === null) return;
+          wsLo.getRange(`${10 + runStart}:${10 + endIdx}`).rowHidden = runHide;
+        };
+
+        for (let i = 0; i < vals.length; i++) {
+          const row = vals[i];
+          const bVal = String(row[0] || "").trim();
+          const cVal = String(row[1] || "").trim();
+          const jVal = String(row[8] || "").trim();
+          if (bVal || cVal || !isBlank(row[2])) totalUsed++;
+
+          let show = true;
+          if (useS) show = bVal.toLowerCase() === sLow;
+          if (show && useU) show = cVal.toLowerCase() === uLow;
+          if (show && useT) show = jVal.toLowerCase() === tLow;
+          if (show && (bVal || !isBlank(row[2]))) visibleCnt++;
+
+          const wantHide = !show;
+          if (wantHide !== runHide) {
+            flush(i - 1);
+            runStart = i;
+            runHide = wantHide;
+          }
+        }
+        flush(vals.length - 1);
+      }
+
+      try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+      await ctx.sync();
+    });
+
+    const sec = ((performance.now() - t0) / 1000).toFixed(1);
+    setStatus(totalUsed > 0 ? `Filtered Lots: ${visibleCnt} of ${totalUsed} shown (${sec}s)` : `Lots filter updated (${sec}s)`, "ok");
+  } catch (err) {
+    setStatus(`Lot filter failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function resetLotsRow8Filters() {
+  if (!inExcel || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+      safeSuspend(app);
+      try { wsLo.protection.unprotect(); } catch (_) {}
+      wsLo.getRange("B8").values = [["All Stages"]];
+      wsLo.getRange("C8").values = [["All Sub Stages"]];
+      wsLo.getRange("J8").values = [["All Statuses"]];
+      wsLo.getRange("10:1509").rowHidden = false;
+      try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+      await ctx.sync();
+    });
+    setStatus("All Lot filters reset.", "ok");
+  } catch (err) {
+    setStatus(`Reset filters failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function rebuildSubStageListInContext(ctx) {
+  const wsLo = ctx.workbook.worksheets.getItem("Lots");
+  const wsList = ctx.workbook.worksheets.getItem("Lists");
+  const rSub = wsLo.getRange("C10:C1509").load("values");
+  const rCurF = wsLo.getRange("C8").load("values");
+  await ctx.sync();
+
+  const seen = new Map();
+  for (const r of rSub.values) {
+    const s = String(r[0] || "").trim();
+    if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
+  }
+  const items = Array.from(seen.values()).sort((a, b) => {
+    const na = Number(a), nb = Number(b);
+    if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+    if (Number.isFinite(na)) return -1;
+    if (Number.isFinite(nb)) return 1;
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  });
+
+  const out = Array.from({ length: 1500 }, (_, i) => [i < items.length ? items[i] : ""]);
+  try { wsList.protection.unprotect(); } catch (_) {}
+  wsList.getRange("AG5:AG1504").values = out;
+  try { wsList.protection.protect(protectOptsFor("Lists")); } catch (_) {}
+
+  const curF = String(rCurF.values[0][0] || "All Sub Stages").trim();
+  if (curF && curF.toLowerCase() !== "all sub stages" && !seen.has(curF.toLowerCase())) {
+    try { wsLo.protection.unprotect(); } catch (_) {}
+    wsLo.getRange("C8").values = [["All Sub Stages"]];
+    try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+  }
+  await ctx.sync();
+}
+
+async function rebuildSubStageList() {
+  if (!inExcel || busy) return;
+  busy = true;
+  try {
+    await Excel.run((ctx) => rebuildSubStageListInContext(ctx));
+  } catch (_) {
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- 4. SMART INCREMENTAL LOTS SYNC (PRESERVES ALL EXISTING LOT DATA!) ----------
+
+function lotRowHasUserData(rowArr) {
+  // rowArr = [B:stage, C:sub, D:lotNo, E:area, F:price, H:rebates, J:status, K:comments]
+  for (let i = 1; i < rowArr.length; i++) {
+    if (!isBlank(rowArr[i])) return true;
+  }
+  return false;
+}
+
+async function syncLotsWithSetup(autoFromSetup = false) {
+  if (!inExcel || busy) return;
+  busy = true;
+  const t0 = performance.now();
+
+  try {
+    let plan = null;
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+
+      const rNStg = wsSet.getRange("H20").load("values");
+      const rNames = wsSet.getRange("H22:H71").load("values");
+      const rTgtLots = wsSet.getRange("L22:L71").load("values");
+      const rLots = wsLo.getRange("B10:K1509").load("values");
+      await ctx.sync();
+
+      const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
+      const stageNames = [];
+      const stageNameMap = new Map(); // lower -> 0-based stage idx
+      const targets = [];
+      for (let s = 0; s < nStages; s++) {
+        const nm = String(rNames.values[s][0] || `Stage ${s + 1}`).trim();
+        stageNames.push(nm);
+        stageNameMap.set(nm.toLowerCase(), s);
+        targets.push(Math.max(0, Math.round(Number(rTgtLots.values[s][0]) || 0)));
+      }
+
+      // Parse all existing lot rows grouped by stage (preserving exact row order within each stage)
+      const byStage = Array.from({ length: nStages }, () => []);
+      const otherRows = [];
+      let existingTotal = 0;
+
+      for (const r of rLots.values) {
+        // B=0, C=1, D=2, E=3, F=4, H=6, J=8, K=9
+        const rec = [r[0], r[1], r[2], r[3], r[4], r[6], r[8], r[9]];
+        if (rec.every((x) => isBlank(x))) continue;
+        existingTotal++;
+        const stgKey = String(rec[0] || "").trim().toLowerCase();
+        if (stageNameMap.has(stgKey)) {
+          byStage[stageNameMap.get(stgKey)].push(rec);
+        } else {
+          otherRows.push(rec);
+        }
+      }
+
+      // Check deltas per stage
+      let addedTotal = 0;
+      let removedTotal = 0;
+      let dataRowsDeleted = 0;
+      const deletionsSummary = [];
+      const revertMap = []; // { stageIdx0, oldCount }
+
+      for (let s = 0; s < nStages; s++) {
+        const curArr = byStage[s];
+        const cur = curArr.length;
+        const tgt = targets[s];
+        if (tgt > cur) {
+          addedTotal += (tgt - cur);
+        } else if (tgt < cur) {
+          const dropCnt = cur - tgt;
+          removedTotal += dropCnt;
+          let stageDataDrops = 0;
+          for (let i = tgt; i < cur; i++) {
+            if (lotRowHasUserData(curArr[i])) stageDataDrops++;
+          }
+          if (stageDataDrops > 0) {
+            dataRowsDeleted += stageDataDrops;
+            deletionsSummary.push(`${stageNames[s]}: ${cur} → ${tgt} (${stageDataDrops} with data)`);
+            revertMap.push({ stageIdx0: s, oldCount: cur });
+          }
+        }
+      }
+
+      if (addedTotal === 0 && removedTotal === 0) {
+        plan = { noOp: true };
+        return;
+      }
+
+      // Build new stage-ordered output array (1-row blank separator between non-empty stages)
+      const finalRows = [];
+      for (let s = 0; s < nStages; s++) {
+        const curArr = byStage[s];
+        const tgt = targets[s];
+        const outStage = curArr.slice(0, Math.min(curArr.length, tgt));
+        for (let add = outStage.length; add < tgt; add++) {
+          // ONLY Stage column (Col B) pre-populated; all other columns blank for user input!
+          outStage.push([stageNames[s], "", "", "", "", "", "", ""]);
+        }
+        if (outStage.length > 0) {
+          if (finalRows.length > 0) finalRows.push(["", "", "", "", "", "", "", ""]);
+          for (const rec of outStage) finalRows.push(rec);
+        }
+      }
+      if (otherRows.length > 0) {
+        if (finalRows.length > 0) finalRows.push(["", "", "", "", "", "", "", ""]);
+        for (const rec of otherRows) finalRows.push(rec);
+      }
+
+      if (finalRows.length > 1500) {
+        throw new Error(`Needs ${finalRows.length} rows on Lots tab, exceeding 1,500 row limit.`);
+      }
+
+      plan = {
+        noOp: false,
+        addedTotal,
+        removedTotal,
+        dataRowsDeleted,
+        deletionsSummary,
+        revertMap,
+        finalRows,
+        t0,
+      };
+    });
+
+    if (!plan || plan.noOp) {
+      if (!autoFromSetup) setStatus("Lots tab already matches Setup stage counts.", "ok");
+      busy = false;
+      return;
+    }
+
+    // If reducing lots would delete populated lot data -> STOP and show prominent confirmation warning!
+    if (plan.dataRowsDeleted > 0) {
+      pendingLotSyncPlan = plan;
+      $("lot-del-msg").innerHTML =
+        `Reducing lot counts will permanently delete <strong>${plan.dataRowsDeleted} populated lot row${plan.dataRowsDeleted === 1 ? "" : "s"}</strong>:<br>` +
+        plan.deletionsSummary.map((s) => `&bull; ${escapeHtml(s)}`).join("<br>");
+      $("lot-del-warn").classList.remove("hidden");
+      setStatus("Confirmation needed before deleting populated lot rows.", "err");
+      busy = false;
+      return;
+    }
+
+    // Zero data loss -> commit immediately!
+    busy = false;
+    await commitLotSyncPlan(plan);
+  } catch (err) {
+    setStatus(`Lots sync failed: ${friendlyErr(err)}`, "err");
+    busy = false;
+  }
+}
+
+async function commitLotSyncPlan(plan) {
+  if (!inExcel || busy) return;
+  busy = true;
+  pendingLotSyncPlan = null;
+  $("lot-del-warn").classList.add("hidden");
+  const t0 = performance.now();
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+
+      const aBF = Array.from({ length: 1500 }, () => ["", "", "", "", ""]);
+      const aH = Array.from({ length: 1500 }, () => [""]);
+      const aJK = Array.from({ length: 1500 }, () => ["", ""]);
+
+      for (let i = 0; i < Math.min(1500, plan.finalRows.length); i++) {
+        const r = plan.finalRows[i];
+        aBF[i] = [r[0] ?? "", r[1] ?? "", r[2] ?? "", r[3] ?? "", r[4] ?? ""];
+        aH[i][0] = r[5] ?? "";
+        aJK[i] = [r[6] ?? "", r[7] ?? ""];
+      }
+
+      safeSuspend(app);
+      try { wsLo.protection.unprotect(); } catch (_) {}
+      wsLo.getRange("10:1509").rowHidden = false;
+      wsLo.getRange("B10:F1509").values = aBF;
+      wsLo.getRange("H10:H1509").values = aH;
+      wsLo.getRange("J10:K1509").values = aJK;
+      try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+      await ctx.sync();
+
+      await rebuildSubStageListInContext(ctx);
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+
+    const parts = [];
+    if (plan.addedTotal > 0) parts.push(`+${plan.addedTotal} blank stage row${plan.addedTotal === 1 ? "" : "s"}`);
+    if (plan.removedTotal > 0) parts.push(`-${plan.removedTotal} row${plan.removedTotal === 1 ? "" : "s"}`);
+    setStatus(`Lots synced (${parts.join(", ")}) in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    busy = false;
+    await applyLotsRow8Filter();
+  } catch (err) {
+    setStatus(`Lots commit failed: ${friendlyErr(err)}`, "err");
+    busy = false;
+  }
+}
+
+async function cancelAndRevertLotSync() {
+  const plan = pendingLotSyncPlan;
+  pendingLotSyncPlan = null;
+  $("lot-del-warn").classList.add("hidden");
+  if (!plan || !plan.revertMap || plan.revertMap.length === 0 || !inExcel) {
+    setStatus("Cancelled — Lots tab left unchanged.");
+    return;
+  }
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      for (const item of plan.revertMap) {
+        wsSet.getRange(`L${22 + item.stageIdx0}`).values = [[item.oldCount]];
+      }
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      await ctx.sync();
+      ctx.workbook.application.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+    setStatus("Cancelled — Setup lot counts reverted to match Lots tab.", "ok");
+  } catch (err) {
+    setStatus(`Revert warning: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- 5. COST LINE MANAGER (FAST <1-2s) ----------
 
 async function applyCostLinesFromInputs() {
   if (!inExcel) { setStatus("Open inside Excel to update cost rows.", "err"); return; }
@@ -712,10 +1396,9 @@ async function applyCostLinesFromInputs() {
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const wsC = ctx.workbook.worksheets.getItem("Costs");
 
-      // Fast Path A: non-staged section OR v19/v20 decoupled Global-only change -> 1 single sync, <0.5s!
-      const oldG = currentSelectors[spec.gKey] ?? 0;
       const oldR = spec.multiStage ? (currentSelectors[spec.rKey] ?? 0) : 0;
 
+      // Fast Path A: non-staged OR v19/v20/v21 decoupled Global-only edit
       if (!spec.multiStage || (isV19Decoupled && reqR === oldR)) {
         safeSuspend(app);
         try { wsC.protection.unprotect(); } catch (_) {}
@@ -725,14 +1408,12 @@ async function applyCostLinesFromInputs() {
         try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
         await ctx.sync();
 
-        // Incremental recalc of ONLY dirty dependents
         app.calculate(Excel.CalculationType.recalculate);
         await ctx.sync();
         return;
       }
 
-      // Fast Path B: Stage row count changed (or legacy v18 packed layout)
-      // Read ONLY the rows we actually need to shift!
+      // Fast Path B: Stage row count changed (remap ONLY active stage span)
       const rNStg = wsSet.getRange("H20").load("values");
       const rGCell = wsC.getRange(spec.gCell).load("values");
       const rRCell = wsC.getRange(spec.rCell).load("values");
@@ -747,7 +1428,6 @@ async function applyCostLinesFromInputs() {
       }
 
       const rStart = spec.rStart;
-      // On v19/v20 decoupled, NEVER read or overwrite Global rows (0..49)! Only touch Stage rows!
       const readStartOffset = isV19Decoupled ? 50 : 0;
       const oldSpan = isV19Decoupled ? (nStages * curR) : (curG + nStages * curR);
       const newSpan = isV19Decoupled ? (nStages * reqR) : (reqG + nStages * reqR);
@@ -832,7 +1512,6 @@ async function applyCostLinesFromInputs() {
         wsC.getRange(spec.rCell).values = [[reqR]];
       }
 
-      // Deterministic show/hide — zero U2:U1376 read!
       if (isV19Decoupled) {
         hideBlockRange(wsC, rStart, reqG, 50);
         hideBlockRange(wsC, rStart + 50, nStages * reqR, 250);
@@ -849,8 +1528,7 @@ async function applyCostLinesFromInputs() {
     currentSelectors[spec.gKey] = reqG;
     if (spec.multiStage) currentSelectors[spec.rKey] = reqR;
     renderCostMgrState();
-    const sec = ((performance.now() - t0) / 1000).toFixed(1);
-    setStatus(`${spec.label} updated (${spec.multiStage ? `${reqG}G / ${reqR} per stg` : `${reqG} rows`}) in ${sec}s`, "ok");
+    setStatus(`${spec.label} updated (${spec.multiStage ? `${reqG}G / ${reqR} per stg` : `${reqG} rows`}) in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
   } catch (err) {
     setStatus(`Cost update failed: ${friendlyErr(err)}`, "err");
   } finally {
@@ -858,11 +1536,10 @@ async function applyCostLinesFromInputs() {
   }
 }
 
-// ---------- 3. FAST (<1s) SUPERLOTS & LOANS MANAGERS ----------
+// ---------- 6. SUPERLOTS, LOANS & POPULATE LOTS / REVENUE ----------
 
 async function applySuperlots(rawVal) {
-  if (!inExcel) { setStatus("Open inside Excel to change Superlots.", "err"); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   const nextVal = parseInt(rawVal, 10);
   if (!Number.isFinite(nextVal) || nextVal < 0 || nextVal > 50) {
     setStatus("Superlots must be between 0 and 50.", "err");
@@ -895,8 +1572,7 @@ async function applySuperlots(rawVal) {
 }
 
 async function applyLoans(rawVal) {
-  if (!inExcel) { setStatus("Open inside Excel to change debt facilities.", "err"); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   const nextVal = parseInt(rawVal, 10);
   if (!Number.isFinite(nextVal) || nextVal < 0 || nextVal > 20) {
     setStatus("Debt facilities must be between 0 and 20.", "err");
@@ -928,11 +1604,8 @@ async function applyLoans(rawVal) {
   }
 }
 
-// ---------- 4. LOTS TAB: POPULATE LOTS FROM REVENUE (INITIAL RAPID SETUP) ----------
-
 async function populateLotsFromRevenue() {
-  if (!inExcel) { setStatus("Open inside Excel to populate Lots.", "err"); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   busy = true;
   const t0 = performance.now();
   setStatus("Populating Lots schedule from Revenue averages...");
@@ -952,23 +1625,18 @@ async function populateLotsFromRevenue() {
       await ctx.sync();
 
       const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
-      let rowsNeeded = 0;
-      let stagesWithLots = 0;
+      let rowsNeeded = 0, stagesWithLots = 0;
       const stageCounts = [];
       for (let s = 0; s < nStages; s++) {
         const cnt = Math.max(0, Math.round(Number(rRev.values[s][0]) || 0));
         stageCounts.push(cnt);
-        if (cnt > 0) {
-          rowsNeeded += cnt;
-          stagesWithLots++;
-        }
+        if (cnt > 0) { rowsNeeded += cnt; stagesWithLots++; }
       }
       if (rowsNeeded <= 0) throw new Error("Revenue / Setup has 0 residential lots. Enter stage lot counts first.");
       if (rowsNeeded + Math.max(0, stagesWithLots - 1) > 1500) {
-        throw new Error(`Needs ${rowsNeeded + stagesWithLots - 1} rows, but the Lots schedule holds 1,500 rows max.`);
+        throw new Error(`Needs ${rowsNeeded + stagesWithLots - 1} rows, exceeding 1,500 lot limit.`);
       }
 
-      // Build bulk 2D arrays matching OreanaModel.PopulateLots (blank separator row between stages)
       const aBF = Array.from({ length: 1500 }, () => ["", "", "", "", ""]);
       const aH = Array.from({ length: 1500 }, () => [""]);
       const aJK = Array.from({ length: 1500 }, () => ["", ""]);
@@ -982,23 +1650,19 @@ async function populateLotsFromRevenue() {
         const avgPrice = isBlank(rRev.values[s][2]) ? "" : rRev.values[s][2];
         stagesPop++;
         for (let i = 1; i <= cnt; i++) {
-          const lotNo = (s + 1) * 1000 + i;
-          aBF[p] = [stgName, "", lotNo, avgSize, avgPrice];
+          aBF[p] = [stgName, "", (s + 1) * 1000 + i, avgSize, avgPrice];
           aJK[p] = ["Unsold", ""];
           p++;
           totalCreated++;
         }
-        if (p < 1500) p++; // blank spacer row between stages
+        if (p < 1500) p++;
       }
 
       safeSuspend(app);
       try { wsLo.protection.unprotect(); } catch (_) {}
-      try {
-        wsLo.autoFilter.load("enabled");
-        await ctx.sync();
-        if (wsLo.autoFilter.enabled) wsLo.autoFilter.clearCriteria();
-      } catch (_) {}
-      safeSuspend(app);
+      wsLo.getRange("B8").values = [["All Stages"]];
+      wsLo.getRange("C8").values = [["All Sub Stages"]];
+      wsLo.getRange("J8").values = [["All Statuses"]];
       wsLo.getRange("10:1509").rowHidden = false;
       wsLo.getRange("B10:F1509").values = aBF;
       wsLo.getRange("H10:H1509").values = aH;
@@ -1006,12 +1670,12 @@ async function populateLotsFromRevenue() {
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
       await ctx.sync();
 
+      await rebuildSubStageListInContext(ctx);
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
     });
 
-    const sec = ((performance.now() - t0) / 1000).toFixed(1);
-    setStatus(`Populated ${totalCreated.toLocaleString("en-AU")} lots across ${stagesPop} stages in ${sec}s`, "ok");
+    setStatus(`Populated ${totalCreated.toLocaleString("en-AU")} lots across ${stagesPop} stages in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
     refreshKpisOnly();
   } catch (err) {
     setStatus(`Populate Lots failed: ${friendlyErr(err)}`, "err");
@@ -1021,15 +1685,13 @@ async function populateLotsFromRevenue() {
 }
 
 async function populateRevenueFromLots() {
-  if (!inExcel) { setStatus("Open inside Excel to populate from Lots.", "err"); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   busy = true;
   const t0 = performance.now();
   setStatus("Summarising Lots schedule into Setup & Revenue...");
 
   try {
-    let updatedStages = 0;
-    let totalLots = 0;
+    let updatedStages = 0, totalLots = 0;
     await Excel.run(async (ctx) => {
       const app = ctx.workbook.application;
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
@@ -1051,8 +1713,7 @@ async function populateRevenueFromLots() {
         if (!stats.has(stgName)) stats.set(stgName, { count: 0, areaSum: 0, areaN: 0, priceSum: 0, priceN: 0 });
         const st = stats.get(stgName);
         st.count++;
-        const area = Number(row[3]);
-        const net = Number(row[7]);
+        const area = Number(row[3]), net = Number(row[7]);
         if (Number.isFinite(area) && area > 0) { st.areaSum += area; st.areaN++; }
         if (Number.isFinite(net) && net > 0) { st.priceSum += net; st.priceN++; }
       }
@@ -1098,147 +1759,15 @@ async function populateRevenueFromLots() {
   }
 }
 
-// ---------- 5. COMPLETE SETUP STRUCTURE, LIVE MODE & CONTINGENCY APPLY ----------
-
-async function applyStructure() {
-  if (!inExcel || busy) return;
-  const nStages = parseInt($("in-stages").value, 10);
-  if (!Number.isFinite(nStages) || nStages < 1 || nStages > 50) {
-    setStatus("No. of stages must be between 1 and 50.", "err");
-    return;
-  }
-  const horizon = selectedHorizon;
-  const mode = selectedMode;
-  const contMeth = $("sel-cont-meth").value;
-  const isLive = mode === "LIVE";
-  const isManualCont = contMeth === "Manual";
-
-  busy = true;
-  const t0 = performance.now();
-  setStatus("Applying Setup changes & syncing sheets...");
-
-  try {
-    await Excel.run(async (ctx) => {
-      const app = ctx.workbook.application;
-      const wsSet = ctx.workbook.worksheets.getItem("Setup");
-      const wsC = ctx.workbook.worksheets.getItem("Costs");
-      const wsR = ctx.workbook.worksheets.getItem("Revenue");
-      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
-      const wsSS = ctx.workbook.worksheets.getItem("Stage Summary");
-      const wsAct = ctx.workbook.worksheets.getItem("Actuals");
-      const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
-
-      // Check staged cost capacity & read current Costs!G64 value for contingency mode toggle
-      const rSel = [
-        wsC.getRange("C68").load("values"), wsC.getRange("C69").load("values"),
-        wsC.getRange("C375").load("values"), wsC.getRange("C376").load("values"),
-        wsC.getRange("C682").load("values"), wsC.getRange("C683").load("values"),
-        wsC.getRange("C1062").load("values"), wsC.getRange("C1063").load("values"),
-      ];
-      const rContCell = wsC.getRange("G64").load(["values", "formulas"]);
-      await ctx.sync();
-
-      const sel = {
-        prof_g: Number(rSel[0].values[0][0]) || 0, prof_r: Number(rSel[1].values[0][0]) || 0,
-        civil_g: Number(rSel[2].values[0][0]) || 0, civil_r: Number(rSel[3].values[0][0]) || 0,
-        stat_g: Number(rSel[4].values[0][0]) || 0, stat_r: Number(rSel[5].values[0][0]) || 0,
-        bond_g: Number(rSel[6].values[0][0]) || 0, bond_r: Number(rSel[7].values[0][0]) || 0,
-      };
-      for (const [nm, rVal] of [["Professional", sel.prof_r], ["Civil", sel.civil_r], ["Statutory", sel.stat_r], ["Bonds", sel.bond_r]]) {
-        if (nStages * rVal > 250) {
-          throw new Error(`${nm} rows/stage (${rVal}) × ${nStages} stages exceeds 250 capacity. Reduce ${nm} per-stage rows on Costs first.`);
-        }
-      }
-
-      const monthSheets = [
-        { ws: ctx.workbook.worksheets.getItem("Calc"), nm: "Calc", firstCol: 11 },
-        { ws: ctx.workbook.worksheets.getItem("Funding"), nm: "Funding", firstCol: 11 },
-        { ws: ctx.workbook.worksheets.getItem("Cashflow"), nm: "Cashflow", firstCol: 11 },
-        { ws: ctx.workbook.worksheets.getItem("Loans"), nm: "Loans", firstCol: 11 },
-        { ws: ctx.workbook.worksheets.getItem("Gantt"), nm: "Gantt", firstCol: 8 },
-      ];
-
-      safeSuspend(app);
-      for (const s of [wsSet, wsC, wsR, wsCP, wsSS, ...monthSheets.map((m) => m.ws)]) {
-        try { s.protection.unprotect(); } catch (_) {}
-      }
-
-      // 1. Write Setup values
-      wsSet.getRange("H20").values = [[nStages]];
-      wsSet.getRange("C17").values = [[horizon]];
-      wsSet.getRange("C20").values = [[mode]];
-      wsSet.getRange("C38").values = [[contMeth]];
-
-      // 2. Toggle Live mode columns (Costs!O:P) & Actuals / Cost Report sheet visibility
-      wsC.getRange("O:P").columnHidden = !isLive;
-      wsAct.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
-      wsCR.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
-
-      // 3. Apply Contingency mode (Manual unlocks Costs!G64 as editable value; % restores =Cont_Auto)
-      const g64 = wsC.getRange("G64");
-      const curF = String(rContCell.formulas[0][0] || "");
-      if (isManualCont) {
-        if (curF.startsWith("=")) g64.values = [[Number(rContCell.values[0][0]) || 0]];
-        g64.format.protection.locked = false;
-      } else {
-        if (!curF.startsWith("=")) g64.formulas = [["=Cont_Auto"]];
-        g64.format.protection.locked = true;
-      }
-
-      // 4. Deterministically hide/show stage rows across Costs, Revenue, Critical Path, Stage Summary
-      if (isV19Decoupled) {
-        hideBlockRange(wsC, 121, nStages * sel.prof_r, 250);
-        hideBlockRange(wsC, 428, nStages * sel.civil_r, 250);
-        hideBlockRange(wsC, 735, nStages * sel.stat_r, 250);
-        hideBlockRange(wsC, 1115, nStages * sel.bond_r, 250);
-      }
-      hideBlockRange(wsR, 7, nStages, 50);
-      hideBlockRange(wsCP, 19, nStages, 50);
-      hideBlockRange(wsSS, 6, Math.min(12, nStages), 12);
-
-      // 5. Horizon columns (120m vs 240m)
-      const h = Math.max(1, Math.min(240, horizon));
-      for (const ms of monthSheets) {
-        ms.ws.getRange(`${idxToCol(ms.firstCol)}:${idxToCol(ms.firstCol + h - 1)}`).columnHidden = false;
-        if (h < 240) {
-          ms.ws.getRange(`${idxToCol(ms.firstCol + h)}:${idxToCol(ms.firstCol + 239)}`).columnHidden = true;
-        }
-      }
-
-      // Re-protect cleanly in the same batch
-      for (const [s, nm] of [
-        [wsSet, "Setup"], [wsC, "Costs"], [wsR, "Revenue"], [wsCP, "Critical Path"], [wsSS, "Stage Summary"],
-        ...monthSheets.map((m) => [m.ws, m.nm])
-      ]) {
-        try { s.protection.protect(protectOptsFor(nm)); } catch (_) {}
-      }
-      await ctx.sync();
-
-      app.calculate(Excel.CalculationType.recalculate);
-      await ctx.sync();
-    });
-
-    currentNStages = nStages;
-    const sec = ((performance.now() - t0) / 1000).toFixed(1);
-    setStatus(`Applied (${nStages} stg · ${horizon}m · ${mode}) in ${sec}s`, "ok");
-    refreshKpisOnly();
-  } catch (err) {
-    setStatus(`Setup update failed: ${friendlyErr(err)}`, "err");
-  } finally {
-    busy = false;
-  }
-}
-
-// ---------- 6. JS SECANT RLV SOLVER (INCREMENTAL RECALC) ----------
+// ---------- 7. JS SECANT RLV SOLVER ----------
 
 async function solveRLV() {
-  if (!inExcel) { setStatus("Open inside Excel to solve RLV.", "err"); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   busy = true;
   $("btn-solve-rlv-setup").disabled = true;
   $("btn-solve-rlv-def").disabled = true;
   const t0 = performance.now();
-  setStatus("Solving Residual Land Value (secant solver)...");
+  setStatus("Solving Residual Land Value...");
 
   try {
     let resultMsg = "";
@@ -1251,20 +1780,13 @@ async function solveRLV() {
 
       const reprot = await unprotectSheets(ctx, ["Costs", "RLV"]);
 
-      const rPx = wsC.getRange("C4");
-      const rPxEx = wsC.getRange("R4");
-      const rTgt = wsSet.getRange("C16");
-      const rSlope = wsRLV.getRange("E6");
-      const rGap = wsF.getRange("E20");
-      const rMargin = wsF.getRange("E19");
-      const rRev = wsF.getRange("E9");
-      const rDevCost = wsF.getRange("E14");
+      const rPx = wsC.getRange("C4"), rPxEx = wsC.getRange("R4");
+      const rTgt = wsSet.getRange("C16"), rSlope = wsRLV.getRange("E6");
+      const rGap = wsF.getRange("E20"), rMargin = wsF.getRange("E19");
+      const rRev = wsF.getRange("E9"), rDevCost = wsF.getRange("E14");
 
       rPx.load(["formulas", "values"]);
-      rPxEx.load("values");
-      rTgt.load("values");
-      rSlope.load("values");
-      rGap.load("values");
+      rPxEx.load("values"); rTgt.load("values"); rSlope.load("values"); rGap.load("values");
       await ctx.sync();
 
       const origFormula = rPx.formulas[0][0];
@@ -1274,8 +1796,7 @@ async function solveRLV() {
       const ratio = (p0 > 0 && origNum > 0) ? (origNum / p0) : 1;
 
       app.calculate(Excel.CalculationType.recalculate);
-      rGap.load("values");
-      rSlope.load("values");
+      rGap.load("values"); rSlope.load("values");
       await ctx.sync();
 
       let g0 = Number(rGap.values[0][0]) || 0;
@@ -1289,8 +1810,7 @@ async function solveRLV() {
       const evalPrice = async (priceEx) => {
         rPx.values = [[priceEx * ratio]];
         app.calculate(Excel.CalculationType.recalculate);
-        rGap.load("values");
-        rMargin.load("values");
+        rGap.load("values"); rMargin.load("values");
         await ctx.sync();
         runs++;
         return { gap: Number(rGap.values[0][0]) || 0, margin: Number(rMargin.values[0][0]) || 0 };
@@ -1298,41 +1818,30 @@ async function solveRLV() {
 
       try {
         let ev = await evalPrice(p1);
-        g1 = ev.gap;
-        let m = ev.margin;
-
+        g1 = ev.gap; let m = ev.margin;
         while (Math.abs(g1) >= 500 && runs < 12) {
           if (Math.abs(g1 - g0) < 1) break;
           const p2 = Math.max(0, p1 - g1 * (p1 - p0) / (g1 - g0));
           if (p1 === 0 && p2 === 0) break;
           p0 = p1; g0 = g1; p1 = p2;
           ev = await evalPrice(p1);
-          g1 = ev.gap;
-          m = ev.margin;
+          g1 = ev.gap; m = ev.margin;
         }
-
         let stText = "";
-        if (p1 <= 0 && m < tgt - 0.0005) {
-          stText = "Target margin not achievable even at nil land cost";
-        } else if (Math.abs(m - tgt) < 0.001) {
-          stText = "Converged (within 0.1% of target)";
-        } else {
-          stText = `Approximate - margin ${(m * 100).toFixed(1)}% vs target ${(tgt * 100).toFixed(1)}%`;
-        }
+        if (p1 <= 0 && m < tgt - 0.0005) stText = "Target margin not achievable even at nil land cost";
+        else if (Math.abs(m - tgt) < 0.001) stText = "Converged (within 0.1% of target)";
+        else stText = `Approximate - margin ${(m * 100).toFixed(1)}% vs target ${(tgt * 100).toFixed(1)}%`;
 
         wsRLV.getRange("E13").values = [[m]];
         wsRLV.getRange("E14").values = [[p1]];
         wsRLV.getRange("E18").values = [[stText]];
         wsRLV.getRange("E22").values = [[runs]];
-
         resultMsg = `RLV solved: ${fmtCurrency(p1)} ex GST (${runs} runs · ${((performance.now() - t0) / 1000).toFixed(1)}s)`;
       } finally {
         rPx.formulas = [[origFormula]];
         app.calculate(Excel.CalculationType.recalculate);
-        rRev.load("values");
-        rDevCost.load("values");
+        rRev.load("values"); rDevCost.load("values");
         await ctx.sync();
-
         wsRLV.getRange("E19").values = [[Number(rRev.values[0][0]) || 0]];
         wsRLV.getRange("E20").values = [[Number(rDevCost.values[0][0]) || 0]];
         wsRLV.getRange("E21").values = [[tgt]];
@@ -1353,18 +1862,16 @@ async function solveRLV() {
   }
 }
 
-// ---------- 7. LINK TIMING FROM CRITICAL PATH ----------
+// ---------- 8. CRITICAL PATH TIMING LINKS ----------
 
 async function linkTimingFromCriticalPath(scope = "all") {
-  if (!inExcel) { setStatus("Open inside Excel to link Critical Path timing.", "err"); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   busy = true;
   const t0 = performance.now();
   setStatus("Linking timing formulas to Critical Path...");
 
   try {
-    let costCnt = 0;
-    let revCnt = 0;
+    let costCnt = 0, revCnt = 0;
     await Excel.run(async (ctx) => {
       const app = ctx.workbook.application;
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
@@ -1375,9 +1882,9 @@ async function linkTimingFromCriticalPath(scope = "all") {
       let blocks = [];
       if (scope === "all") {
         blocks = [
-          { key: "PROF",  rStart: 71,  rEnd: 370 },
+          { key: "PROF", rStart: 71, rEnd: 370 },
           { key: "CIVIL", rStart: 378, rEnd: 677 },
-          { key: "STAT",  rStart: 685, rEnd: 984 },
+          { key: "STAT", rStart: 685, rEnd: 984 },
         ].map((b) => ({
           ...b,
           rgD: wsC.getRange(`D${b.rStart}:D${b.rEnd}`).load("values"),
@@ -1389,7 +1896,6 @@ async function linkTimingFromCriticalPath(scope = "all") {
       await ctx.sync();
 
       const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
-
       safeSuspend(app);
       if (scope === "all") { try { wsC.protection.unprotect(); } catch (_) {} }
       try { wsR.protection.unprotect(); } catch (_) {}
@@ -1405,21 +1911,15 @@ async function linkTimingFromCriticalPath(scope = "all") {
             if (!Number.isFinite(stg) || !hasContent) continue;
 
             if (stg >= 1) {
-              if (blk.key === "PROF") {
-                outIJ[i] = [`=N(INDEX(Prog_ProfStart,$S${rn}))`, `=N(INDEX(Prog_ProfSpan,$S${rn}))`];
-              } else if (blk.key === "CIVIL") {
-                outIJ[i] = [`=N(INDEX(Prog_CivStart,$S${rn}))`, `=N(INDEX(Prog_CivSpan,$S${rn}))`];
-              } else {
-                outIJ[i] = [`=N(INDEX(Prog_StatM,$S${rn}))`, 1];
-              }
-              dirty = true;
-              costCnt++;
+              if (blk.key === "PROF") outIJ[i] = [`=N(INDEX(Prog_ProfStart,$S${rn}))`, `=N(INDEX(Prog_ProfSpan,$S${rn}))`];
+              else if (blk.key === "CIVIL") outIJ[i] = [`=N(INDEX(Prog_CivStart,$S${rn}))`, `=N(INDEX(Prog_CivSpan,$S${rn}))`];
+              else outIJ[i] = [`=N(INDEX(Prog_StatM,$S${rn}))`, 1];
+              dirty = true; costCnt++;
             } else if (stg === 0 && (blk.key === "PROF" || blk.key === "CIVIL")) {
               outIJ[i] = blk.key === "PROF"
                 ? ["=INDEX(Prog_ProfStart,1)", "=INDEX(Prog_ProfSpan,1)"]
                 : ["=INDEX(Prog_CivStart,1)", "=INDEX(Prog_CivSpan,1)"];
-              dirty = true;
-              costCnt++;
+              dirty = true; costCnt++;
             }
           }
           if (dirty) wsC.getRange(`I${blk.rStart}:J${blk.rEnd}`).formulas = outIJ;
@@ -1439,18 +1939,12 @@ async function linkTimingFromCriticalPath(scope = "all") {
       if (scope === "all") { try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {} }
       try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
       await ctx.sync();
-
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
     });
 
     const sec = ((performance.now() - t0) / 1000).toFixed(1);
-    setStatus(
-      scope === "revenue"
-        ? `Linked ${revCnt} Revenue stages to Critical Path in ${sec}s`
-        : `Linked ${costCnt} cost rows & ${revCnt} Revenue stages in ${sec}s`,
-      "ok"
-    );
+    setStatus(scope === "revenue" ? `Linked ${revCnt} Revenue stages in ${sec}s` : `Linked ${costCnt} cost rows & ${revCnt} Revenue stages in ${sec}s`, "ok");
     refreshKpisOnly();
   } catch (err) {
     setStatus(`Critical Path link failed: ${friendlyErr(err)}`, "err");
@@ -1459,24 +1953,17 @@ async function linkTimingFromCriticalPath(scope = "all") {
   }
 }
 
-// ---------- 8. AUTOFILTER CLEAR ----------
-
 async function clearSheetAutoFilter(sheetName) {
-  if (!inExcel) { setStatus(`Preview: would clear AutoFilters on ${sheetName}.`); return; }
-  if (busy) return;
+  if (!inExcel || busy) return;
   busy = true;
-  setStatus(`Clearing filters on ${sheetName}...`);
   try {
     await Excel.run(async (ctx) => {
       const ws = ctx.workbook.worksheets.getItem(sheetName);
       try { ws.protection.unprotect(); } catch (_) {}
       ws.autoFilter.load("enabled");
       await ctx.sync();
-      if (ws.autoFilter.enabled) {
-        ws.autoFilter.clearCriteria();
-      } else {
-        ws.autoFilter.apply(ws.getRange(sheetName === "Lots" ? "B9:K1509" : "B7:P5007"));
-      }
+      if (ws.autoFilter.enabled) ws.autoFilter.clearCriteria();
+      else ws.autoFilter.apply(ws.getRange("B7:P5007"));
       try { ws.protection.protect(protectOptsFor(sheetName)); } catch (_) {}
       await ctx.sync();
     });
@@ -1488,7 +1975,7 @@ async function clearSheetAutoFilter(sheetName) {
   }
 }
 
-// ---------- 9. SHARED WORKBOOK READER (EXPORT & PRE-IMPORT DIFF) ----------
+// ---------- 9. WORKBOOK READER, SAVE-AS EXPORT & PRE-IMPORT DIFF / IMPORT ----------
 
 async function readWorkbookDeal(ctx) {
   const wsSet = ctx.workbook.worksheets.getItem("Setup");
@@ -1576,9 +2063,7 @@ async function readWorkbookDeal(ctx) {
     const lv = clean(sSetupStg.values[i][4]);
     if (lv !== null) item.lots = lv;
     const mFormula = sSetupStg.formulas[i][5];
-    if (!isBlank(mFormula) && !(typeof mFormula === "string" && mFormula.startsWith("="))) {
-      item.nda = mFormula;
-    }
+    if (!isBlank(mFormula) && !(typeof mFormula === "string" && mFormula.startsWith("="))) item.nda = mFormula;
     stagesSetup.push(item);
   }
 
@@ -1638,8 +2123,7 @@ async function readWorkbookDeal(ctx) {
   const revStages = [];
   for (let i = 0; i < nStages; i++) {
     const rn = 7 + i;
-    const rowF = rRevStg.formulas[i];
-    const rowV = rRevStg.values[i];
+    const rowF = rRevStg.formulas[i], rowV = rRevStg.values[i];
     const st = { idx: i + 1 };
     if (!isBlank(rowV[0])) st.lots = rowV[0];
     for (const [k, ci] of [
@@ -1671,9 +2155,8 @@ async function readWorkbookDeal(ctx) {
   for (const [k, ri] of [
     ["presale_m", 0], ["sales_rate", 1], ["presale_pct", 2], ["const_m", 3],
     ["da_m", 4], ["cs_m", 5], ["prof_pct", 7], ["stat_m_prior", 8], ["buf_m", 9]
-  ]) {
-    if (!isBlank(rCPAssump.formulas[ri][0])) cpAssump[k] = rCPAssump.formulas[ri][0];
-  }
+  ]) if (!isBlank(rCPAssump.formulas[ri][0])) cpAssump[k] = rCPAssump.formulas[ri][0];
+
   const cpOvrs = [];
   for (let i = 0; i < nStages; i++) {
     const da = rCPOvr.formulas[i][0], co = rCPOvr.formulas[i][1];
@@ -1712,9 +2195,7 @@ async function readWorkbookDeal(ctx) {
   const finOvrs = [];
   for (let m = 0; m < 240; m++) {
     const iv = rLnFinOvr.formulas[m][0], fv = rLnFinOvr.formulas[m][1];
-    if (!isBlank(iv) || !isBlank(fv)) {
-      finOvrs.push({ month: m + 1, interest: isBlank(iv) ? 0 : iv, fees: isBlank(fv) ? 0 : fv });
-    }
+    if (!isBlank(iv) || !isBlank(fv)) finOvrs.push({ month: m + 1, interest: isBlank(iv) ? 0 : iv, fees: isBlank(fv) ? 0 : fv });
   }
 
   const lots = [];
@@ -1788,8 +2269,7 @@ async function readWorkbookDeal(ctx) {
   };
 }
 
-// ---------- 10. EXPORT & PRE-IMPORT DIFF / IMPORT DEAL JSON ----------
-
+// Export with native Windows Save-As file picker (location + filename), falling back to inline filename prompt
 async function exportDealJSON() {
   if (!inExcel) { setStatus("Open inside Excel to export the active workbook.", "err"); return; }
   if (busy) return;
@@ -1800,9 +2280,33 @@ async function exportDealJSON() {
   try {
     const deal = await Excel.run((ctx) => readWorkbookDeal(ctx));
     const jsonText = JSON.stringify(deal, null, 2);
-    const fname = `${sanitizeFileName(deal.setup.project_name)}_Deal.json`;
-    triggerDownload(fname, jsonText);
-    setStatus(`Exported ${fname} (${(jsonText.length / 1024).toFixed(1)} KB · ${deal.setup.num_stages} stg · ${deal.lots.length} lots)`, "ok");
+    const suggestedName = `${sanitizeFileName(deal.setup.project_name)}_Deal.json`;
+    const kb = (jsonText.length / 1024).toFixed(1);
+
+    if (typeof window.showSaveFilePicker === "function") {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName,
+          types: [{ description: "NH Feaso Deal JSON", accept: { "application/json": [".json"] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(jsonText);
+        await writable.close();
+        setStatus(`Saved ${handle.name} (${kb} KB · ${deal.setup.num_stages} stg · ${deal.lots.length} lots)`, "ok");
+        return;
+      } catch (pickerErr) {
+        if (pickerErr && pickerErr.name === "AbortError") {
+          setStatus("Export cancelled.");
+          return;
+        }
+        // Host blocked showSaveFilePicker -> fall through to inline filename prompt
+      }
+    }
+
+    pendingExportText = jsonText;
+    $("in-export-name").value = suggestedName;
+    $("export-fallback").classList.remove("hidden");
+    setStatus(`Ready (${kb} KB) — enter filename and click Download JSON.`);
   } catch (err) {
     setStatus(`Export failed: ${friendlyErr(err)}`, "err");
   } finally {
@@ -1826,8 +2330,7 @@ function triggerDownload(filename, text) {
 function estimateCostBlockTotal(deal, rowsKey, gKey, rKey) {
   const rows = (deal.costs && deal.costs[rowsKey]) || [];
   const sel = (deal.costs && deal.costs.selectors) || {};
-  const gCnt = Number(sel[gKey]) || 0;
-  const rCnt = Number(sel[rKey]) || 0;
+  const gCnt = Number(sel[gKey]) || 0, rCnt = Number(sel[rKey]) || 0;
   const revStages = (deal.revenue && deal.revenue.stages) || [];
   const totLots = revStages.reduce((a, s) => a + (Number(s.lots) || 0), 0);
 
@@ -1840,12 +2343,8 @@ function estimateCostBlockTotal(deal, rowsKey, gKey, rKey) {
       if (gKey && rKey && Number(row.idx) > gCnt && rCnt > 0) {
         const stgIdx = Math.floor((Number(row.idx) - gCnt - 1) / rCnt);
         qty = Number((revStages[stgIdx] || {}).lots) || 0;
-      } else {
-        qty = totLots;
-      }
-    } else if (Number.isFinite(Number(row.qty))) {
-      qty = Number(row.qty);
-    }
+      } else qty = totLots;
+    } else if (Number.isFinite(Number(row.qty))) qty = Number(row.qty);
     total += qty * amt;
   }
   return total;
@@ -1876,13 +2375,10 @@ function computeDealDiff(curDeal, newDeal) {
 
   let setupChg = 0;
   const s1 = curDeal.setup || {}, s2 = newDeal.setup || {};
-  for (const k of new Set([...Object.keys(s1), ...Object.keys(s2)])) {
-    if (!sameJson(s1[k], s2[k])) setupChg++;
-  }
+  for (const k of new Set([...Object.keys(s1), ...Object.keys(s2)])) if (!sameJson(s1[k], s2[k])) setupChg++;
   rows.push({ sec: "Setup", changed: setupChg > 0, detail: setupChg ? `${setupChg} field${setupChg > 1 ? "s" : ""} changed` : "Unchanged" });
 
-  const lp1 = Number(curDeal.costs?.land_price_inc_gst) || 0;
-  const lp2 = Number(newDeal.costs?.land_price_inc_gst) || 0;
+  const lp1 = Number(curDeal.costs?.land_price_inc_gst) || 0, lp2 = Number(newDeal.costs?.land_price_inc_gst) || 0;
   const landSame = sameJson(curDeal.costs?.land_price_inc_gst, newDeal.costs?.land_price_inc_gst) &&
     sameJson(curDeal.costs?.land_tranches, newDeal.costs?.land_tranches) &&
     sameJson(curDeal.costs?.land_balance, newDeal.costs?.land_balance);
@@ -1914,17 +2410,13 @@ function computeDealDiff(curDeal, newDeal) {
 
   const revSame = sameJson(curDeal.revenue, newDeal.revenue);
   rows.push({ sec: "Revenue", changed: !revSame, detail: revSame ? "Unchanged" : `${(newDeal.revenue?.stages || []).length} stages updated` });
-
   const cpSame = sameJson(curDeal.critical_path, newDeal.critical_path);
   rows.push({ sec: "Critical Path", changed: !cpSame, detail: cpSame ? "Unchanged" : "Timing modified" });
-
   const lnSame = sameJson(curDeal.loans, newDeal.loans);
   rows.push({ sec: "Loans", changed: !lnSame, detail: lnSame ? "Unchanged" : `${newDeal.loans?.num_loans || 0} facilities` });
-
   const lotsSame = sameJson(curDeal.lots, newDeal.lots);
   const lotsDelta = (newDeal.lots || []).length - (curDeal.lots || []).length;
   rows.push({ sec: "Lots", changed: !lotsSame, detail: lotsSame ? "Unchanged" : `${(newDeal.lots || []).length} lots (${lotsDelta >= 0 ? "+" : ""}${lotsDelta})` });
-
   return rows;
 }
 
@@ -1934,7 +2426,7 @@ async function stageImportFile(file) {
     try {
       const parsed = JSON.parse(String(reader.result || ""));
       if (!parsed || !parsed.setup || !parsed.costs || !parsed.revenue) {
-        setStatus("Not a valid Land Feaso Deal JSON file (missing setup/costs/revenue).", "err");
+        setStatus("Not a valid NH Feaso Deal JSON file (missing setup/costs/revenue).", "err");
         return;
       }
       pendingDeal = parsed;
@@ -2119,9 +2611,7 @@ async function importDealJSON(deal) {
 
       const nSup = Number(rv.num_superlots) || 0;
       setOne(wsR, "F60", nSup);
-      for (const col of ["E", "G", "J", "L", "O"]) {
-        wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
-      }
+      for (const col of ["E", "G", "J", "L", "O"]) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
       for (const sl of rv.superlots || []) {
         const idx = Number(sl.idx);
         if (idx >= 1 && idx <= 50) {
@@ -2218,19 +2708,15 @@ async function importDealJSON(deal) {
 
       writeCostBlock(39, 18, cs.acq_rows, "Q", null);
       const cg = cs.contingency || {};
-      setOne(wsC, "I64", cg.start_m);
-      setOne(wsC, "J64", cg.span);
-      setOne(wsC, "K64", cg.scurve || "N");
-      setOne(wsC, "L64", cg.esc || "N");
-      setOne(wsC, "Q64", cg.notes);
+      setOne(wsC, "I64", cg.start_m); setOne(wsC, "J64", cg.span);
+      setOne(wsC, "K64", cg.scurve || "N"); setOne(wsC, "L64", cg.esc || "N"); setOne(wsC, "Q64", cg.notes);
 
       writeCostBlock(71, 300, cs.prof_rows, "V", "Q", Number(sel.prof_g) || 0);
       writeCostBlock(378, 300, cs.civil_rows, "V", "Q", Number(sel.civil_g) || 0);
       writeCostBlock(685, 300, cs.stat_rows, "V", "Q", Number(sel.stat_g) || 0);
       writeCostBlock(993, 28, cs.mkt_rows, "V", "Q");
       const ho = cs.hold_overrides || {};
-      setOne(wsC, "G1028", ho.lt_override);
-      setOne(wsC, "G1030", ho.cr_override);
+      setOne(wsC, "G1028", ho.lt_override); setOne(wsC, "G1030", ho.cr_override);
       writeCostBlock(1031, 26, cs.hold_rows, "V", "Q");
       writeCostBlock(1065, 300, cs.bond_rows, "V", "Q", Number(sel.bond_g) || 0);
       await ctx.sync();
@@ -2239,10 +2725,8 @@ async function importDealJSON(deal) {
       setStatus("4/6 Importing Loans...");
       const ln = deal.loans || {};
       const nLoans = Number(ln.num_loans) || 0;
-      setOne(wsL, "D4", nLoans);
-      setOne(wsL, "D5", ln.debt_preferred || "Y");
-      setOne(wsL, "D6", ln.default_base_rate ?? 0.0485);
-      setOne(wsL, "D174", ln.use_override || "N");
+      setOne(wsL, "D4", nLoans); setOne(wsL, "D5", ln.debt_preferred || "Y");
+      setOne(wsL, "D6", ln.default_base_rate ?? 0.0485); setOne(wsL, "D174", ln.use_override || "N");
 
       wsL.getRange("K9:IP9").formulas = [Array.from({ length: 240 }, (_, i) => {
         const ov = (ln.base_rate_overrides || {})[String(i + 1)];
@@ -2296,10 +2780,7 @@ async function importDealJSON(deal) {
       const finMat = Array.from({ length: 240 }, () => ["", ""]);
       for (const fo of ln.finance_overrides || []) {
         const m = Number(fo.month);
-        if (m >= 1 && m <= 240) {
-          finMat[m - 1][0] = fo.interest ?? "";
-          finMat[m - 1][1] = fo.fees ?? "";
-        }
+        if (m >= 1 && m <= 240) { finMat[m - 1][0] = fo.interest ?? ""; finMat[m - 1][1] = fo.fees ?? ""; }
       }
       wsL.getRange("D177:E416").formulas = finMat;
       await ctx.sync();
@@ -2316,6 +2797,10 @@ async function importDealJSON(deal) {
         aH[i][0] = r[5] ?? "";
         aJK[i] = [r[6] ?? "", r[7] ?? ""];
       }
+      wsLo.getRange("B8").values = [["All Stages"]];
+      wsLo.getRange("C8").values = [["All Sub Stages"]];
+      wsLo.getRange("J8").values = [["All Statuses"]];
+      wsLo.getRange("10:1509").rowHidden = false;
       wsLo.getRange("B10:F1509").values = aBF;
       wsLo.getRange("H10:H1509").values = aH;
       wsLo.getRange("J10:K1509").values = aJK;
@@ -2330,8 +2815,9 @@ async function importDealJSON(deal) {
       wsA.getRange("C8:I5007").values = aAct;
       await ctx.sync();
 
-      // 6. Recalc & Deterministic Visibility Sync
+      // 6. Rebuild Sub-Stage List, Recalc & Visibility Sync
       setStatus("6/6 Recalculating & syncing layout...");
+      await rebuildSubStageListInContext(ctx);
       try { app.calculationMode = prevCalcMode || Excel.CalculationMode.automatic; } catch (_) {}
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
@@ -2344,8 +2830,7 @@ async function importDealJSON(deal) {
     $("import-confirm").classList.add("hidden");
     $("diff-box").classList.add("hidden");
     await refreshDashboard(true);
-    const sec = ((performance.now() - t0) / 1000).toFixed(1);
-    setStatus(`Imported ${pendingFileName || "deal"} cleanly in ${sec}s`, "ok");
+    setStatus(`Imported ${pendingFileName || "deal"} cleanly in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
   } catch (err) {
     setStatus(`Import failed: ${friendlyErr(err)}`, "err");
   } finally {
@@ -2354,11 +2839,10 @@ async function importDealJSON(deal) {
   }
 }
 
-// ---------- 11. ROW & HORIZON VISIBILITY SYNC ----------
+// ---------- 10. ROW & HORIZON VISIBILITY SYNC ----------
 
 function applyHideRuns(ws, vals, startRow) {
-  let runStart = null;
-  let runHide = null;
+  let runStart = null, runHide = null;
   const flush = (endIdx) => {
     if (runStart === null || runHide === null) return;
     ws.getRange(`${startRow + runStart}:${startRow + endIdx}`).rowHidden = runHide;
@@ -2366,11 +2850,7 @@ function applyHideRuns(ws, vals, startRow) {
   for (let i = 0; i < vals.length; i++) {
     const flag = String(vals[i][0] || "").trim().toLowerCase();
     const want = flag === "hide" ? true : flag === "show" ? false : null;
-    if (want !== runHide) {
-      flush(i - 1);
-      runStart = want === null ? null : i;
-      runHide = want;
-    }
+    if (want !== runHide) { flush(i - 1); runStart = want === null ? null : i; runHide = want; }
   }
   flush(vals.length - 1);
 }
@@ -2445,9 +2925,7 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon) {
   for (const ms of monthSheets) {
     const ws = ctx.workbook.worksheets.getItem(ms.sheet);
     ws.getRange(`${idxToCol(ms.firstCol)}:${idxToCol(ms.firstCol + h - 1)}`).columnHidden = false;
-    if (h < 240) {
-      ws.getRange(`${idxToCol(ms.firstCol + h)}:${idxToCol(ms.firstCol + 239)}`).columnHidden = true;
-    }
+    if (h < 240) ws.getRange(`${idxToCol(ms.firstCol + h)}:${idxToCol(ms.firstCol + 239)}`).columnHidden = true;
   }
   await ctx.sync();
 }
@@ -2468,12 +2946,7 @@ async function syncLayoutOnly() {
 
       const targets = ["Costs", "Revenue", "Critical Path", "Cost Report", "Gantt", "Loans", "Stage Summary", "Calc", "Funding", "Cashflow"];
       const reprot = await unprotectSheets(ctx, targets);
-      await syncVisibilityInContext(
-        ctx,
-        Number(rS.values[0][0]) || 10,
-        Number(rN.values[0][0]) || 0,
-        Number(rH.values[0][0]) || 120
-      );
+      await syncVisibilityInContext(ctx, Number(rS.values[0][0]) || 10, Number(rN.values[0][0]) || 0, Number(rH.values[0][0]) || 120);
       await reprotectSheets(ctx, reprot);
     });
     setStatus(`Full layout synced in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
@@ -2485,7 +2958,7 @@ async function syncLayoutOnly() {
   }
 }
 
-// ---------- 12. QUICK TAB NAVIGATION ----------
+// ---------- 11. QUICK TAB NAVIGATION ----------
 
 async function jumpToSheet(sheetName) {
   if (!inExcel) {
@@ -2495,8 +2968,7 @@ async function jumpToSheet(sheetName) {
   }
   try {
     await Excel.run(async (ctx) => {
-      const ws = ctx.workbook.worksheets.getItem(sheetName);
-      ws.activate();
+      ctx.workbook.worksheets.getItem(sheetName).activate();
       await ctx.sync();
     });
     setActiveContext(sheetName);
