@@ -500,6 +500,10 @@ function safeSuspend(app) {
   try { app.suspendApiCalculationUntilNextSync(); } catch (_) {}
 }
 
+function safeSuspendScreenOnly(app) {
+  try { app.suspendScreenUpdatingUntilNextSync(); } catch (_) {}
+}
+
 function protectOptsFor(sheetName) {
   const isActuals = sheetName === "Actuals";
   return {
@@ -1019,7 +1023,7 @@ async function applyLotsRow8Filter() {
         (uF === "" || uF.toLowerCase() === "all sub stages") &&
         (tF === "" || tF.toLowerCase() === "all statuses");
 
-      safeSuspend(app);
+      safeSuspendScreenOnly(app);
       try { wsLo.protection.unprotect(); } catch (_) {}
 
       if (allMode) {
@@ -1063,6 +1067,7 @@ async function applyLotsRow8Filter() {
       }
 
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+      app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
     });
 
@@ -1082,13 +1087,14 @@ async function resetLotsRow8Filters() {
     await Excel.run(async (ctx) => {
       const app = ctx.workbook.application;
       const wsLo = ctx.workbook.worksheets.getItem("Lots");
-      safeSuspend(app);
+      safeSuspendScreenOnly(app);
       try { wsLo.protection.unprotect(); } catch (_) {}
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
       wsLo.getRange("10:1509").rowHidden = false;
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+      app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
     });
     setStatus("All Lot filters reset.", "ok");
@@ -2826,7 +2832,7 @@ async function importDealJSON(deal) {
       // 6. Rebuild Sub-Stage List, Recalc & Visibility Sync
       setStatus("6/6 Recalculating & syncing layout...");
       await rebuildSubStageListInContext(ctx, true);
-      app.calculationMode = prevCalcMode || Excel.CalculationMode.automatic;
+      app.calculationMode = Excel.CalculationMode.automatic;
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
 
@@ -2890,7 +2896,7 @@ async function syncSingleSheet(sheetName) {
       const ws = ctx.workbook.worksheets.getItem(sheetName);
       const rg = ws.getRange(sp.range).load("values");
       await ctx.sync();
-      safeSuspend(app);
+      safeSuspendScreenOnly(app);
       try { ws.protection.unprotect(); } catch (_) {}
       applyHideRuns(ws, rg.values, sp.startRow);
       try { ws.protection.protect(protectOptsFor(sheetName)); } catch (_) {}
@@ -2921,7 +2927,7 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon) {
   });
   await ctx.sync();
 
-  safeSuspend(app);
+  safeSuspendScreenOnly(app);
   for (const item of loaded) applyHideRuns(item.ws, item.rg.values, item.startRow);
 
   const wsL = ctx.workbook.worksheets.getItem("Loans");
