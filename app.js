@@ -531,14 +531,22 @@ async function unprotectSheets(ctx, sheetNames) {
 }
 
 async function reprotectSheets(ctx, sheets) {
-  for (const s of sheets) {
-    try {
-      s.protection.protect(protectOptsFor(s.name));
-    } catch (_) {
-      try { s.protection.protect({ allowFormatColumns: true, allowFormatRows: true }); } catch (__) {}
-    }
-  }
+  if (!sheets || sheets.length === 0) return;
+  for (const s of sheets) s.protection.load("protected");
   await ctx.sync();
+  const toLock = sheets.filter((s) => !s.protection.protected);
+  if (toLock.length === 0) return;
+  for (const s of toLock) {
+    s.protection.protect(protectOptsFor(s.name));
+  }
+  try {
+    await ctx.sync();
+  } catch (_) {
+    for (const s of toLock) {
+      s.protection.protect({ allowFormatColumns: true, allowFormatRows: true });
+    }
+    try { await ctx.sync(); } catch (__) {}
+  }
 }
 
 function hideBlockRange(ws, rStart, activeCount, capacity) {
@@ -1091,7 +1099,7 @@ async function resetLotsRow8Filters() {
   }
 }
 
-async function rebuildSubStageListInContext(ctx) {
+async function rebuildSubStageListInContext(ctx, skipProtect = false) {
   const wsLo = ctx.workbook.worksheets.getItem("Lots");
   const wsList = ctx.workbook.worksheets.getItem("Lists");
   const rSub = wsLo.getRange("C10:C1509").load("values");
@@ -1112,15 +1120,15 @@ async function rebuildSubStageListInContext(ctx) {
   });
 
   const out = Array.from({ length: 1500 }, (_, i) => [i < items.length ? items[i] : ""]);
-  try { wsList.protection.unprotect(); } catch (_) {}
+  if (!skipProtect) wsList.protection.unprotect();
   wsList.getRange("AG5:AG1504").values = out;
-  try { wsList.protection.protect(protectOptsFor("Lists")); } catch (_) {}
+  if (!skipProtect) wsList.protection.protect(protectOptsFor("Lists"));
 
   const curF = String(rCurF.values[0][0] || "All Sub Stages").trim();
   if (curF && curF.toLowerCase() !== "all sub stages" && !seen.has(curF.toLowerCase())) {
-    try { wsLo.protection.unprotect(); } catch (_) {}
+    if (!skipProtect) wsLo.protection.unprotect();
     wsLo.getRange("C8").values = [["All Sub Stages"]];
-    try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+    if (!skipProtect) wsLo.protection.protect(protectOptsFor("Lots"));
   }
   await ctx.sync();
 }
@@ -2817,8 +2825,8 @@ async function importDealJSON(deal) {
 
       // 6. Rebuild Sub-Stage List, Recalc & Visibility Sync
       setStatus("6/6 Recalculating & syncing layout...");
-      await rebuildSubStageListInContext(ctx);
-      try { app.calculationMode = prevCalcMode || Excel.CalculationMode.automatic; } catch (_) {}
+      await rebuildSubStageListInContext(ctx, true);
+      app.calculationMode = prevCalcMode || Excel.CalculationMode.automatic;
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
 
@@ -2832,7 +2840,15 @@ async function importDealJSON(deal) {
     await refreshDashboard(true);
     setStatus(`Imported ${pendingFileName || "deal"} cleanly in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
   } catch (err) {
+    try {
+      await Excel.run(async (c2) => {
+        c2.workbook.application.calculationMode = Excel.CalculationMode.automatic;
+        c2.workbook.application.calculate(Excel.CalculationType.recalculate);
+        await c2.sync();
+      });
+    } catch (_) {}
     setStatus(`Import failed: ${friendlyErr(err)}`, "err");
+    await refreshDashboard(true);
   } finally {
     busy = false;
     $("btn-confirm-import").disabled = false;
