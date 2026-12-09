@@ -11,6 +11,8 @@
 let inExcel = false;
 let isV19Decoupled = true;
 let isV20LinkedLots = true;
+let isV22OverrideCont = true;
+let isRevenueTiedToLots = false;
 let activeSheetName = "Setup";
 let sheetIdToName = new Map();
 let pendingDeal = null;
@@ -184,6 +186,8 @@ function wireUI() {
   $("btn-sup-plus").addEventListener("click", () => { nudgeInput("in-sup-cnt", +1, 0, 50); applySuperlots($("in-sup-cnt").value); });
   $("in-sup-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applySuperlots($("in-sup-cnt").value); });
   $("btn-apply-sup").addEventListener("click", () => applySuperlots($("in-sup-cnt").value));
+  $("btn-tie-off").addEventListener("click", () => setTieRevenueToLots(false));
+  $("btn-tie-on").addEventListener("click", () => setTieRevenueToLots(true));
   $("btn-pop-rev-lots").addEventListener("click", () => populateRevenueFromLots());
   $("btn-timing-rev").addEventListener("click", () => linkTimingFromCriticalPath("revenue"));
 
@@ -305,7 +309,7 @@ async function attachWorkbookListeners() {
     await Excel.run(async (ctx) => {
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       wsSet.onChanged.add((evt) => {
-        if (busy || !evt || !evt.address) return;
+        if (busy || isRevenueTiedToLots || !evt || !evt.address) return;
         if (addressIntersectsRange(evt.address, "L", 22, 71)) {
           clearTimeout(setupLotsTimer);
           setupLotsTimer = setTimeout(() => syncLotsWithSetup(true), 250);
@@ -495,6 +499,17 @@ function setModeToggle(m) {
   $("nav-costrep").classList.toggle("hidden", !isLive);
 }
 
+function setTieToggleUI(tied) {
+  isRevenueTiedToLots = Boolean(tied);
+  $("btn-tie-on").classList.toggle("active", isRevenueTiedToLots);
+  $("btn-tie-off").classList.toggle("active", !isRevenueTiedToLots);
+  $("tie-lots-meta").textContent = isRevenueTiedToLots ? "Live Sync" : "Manual";
+  $("btn-pop-rev-lots").classList.toggle("hidden", isRevenueTiedToLots);
+  $("tie-lots-hint").innerHTML = isRevenueTiedToLots
+    ? "<strong>Live-linked:</strong> Setup lots &amp; Revenue averages update automatically from the Lots tab."
+    : "When <strong>On</strong>, Lots, Avg Size &amp; Avg Price stay permanently live-linked (mint green) to the Lots tab.";
+}
+
 function safeSuspend(app) {
   try { app.suspendScreenUpdatingUntilNextSync(); } catch (_) {}
   try { app.suspendApiCalculationUntilNextSync(); } catch (_) {}
@@ -640,7 +655,10 @@ async function refreshDashboard(silent = false) {
       const wsLn = ctx.workbook.worksheets.getItem("Loans");
 
       const rProbeC = wsC.getRange("S121").load("formulas");
+      const rProbeG64 = wsC.getRange("G64").load("formulas");
       const rProbeR = wsR.getRange("E7").load("formulas");
+      const rProbeRF7 = wsR.getRange("F7").load("formulas");
+      const rTieBadge = wsR.getRange("D4").load("values");
       const rName = wsSet.getRange("C5").load("values");
       const rStages = wsSet.getRange("H20").load("values");
       const rHoriz = wsSet.getRange("C17").load("values");
@@ -677,10 +695,15 @@ async function refreshDashboard(silent = false) {
       setActiveContext(wsActive.name);
 
       const f121 = String(rProbeC.formulas[0][0] || "");
-      const fE7 = String(rProbeR.formulas[0][0] || "");
+      const fG64 = String(rProbeG64.formulas[0][0] || "").toUpperCase();
+      const fE7 = String(rProbeR.formulas[0][0] || "").toUpperCase();
+      const fF7 = String(rProbeRF7.formulas[0][0] || "").toUpperCase();
+      const tieVal = String(rTieBadge.values[0][0] || "").trim().toUpperCase();
       isV19Decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
-      isV20LinkedLots = fE7.startsWith("=") && fE7.toUpperCase().includes("SETUP!L22");
-      $("tpl-ver").textContent = isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      isV20LinkedLots = fE7.startsWith("=") && fE7.includes("SETUP!L22");
+      isV22OverrideCont = fG64.includes("G65");
+      $("tpl-ver").textContent = isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      setTieToggleUI(tieVal === "TIED TO LOTS" || fF7.includes("AVERAGEIFS(LOT_AREA"));
 
       const projName = String(rName.values[0][0] || "").trim();
       const nStages = Number(rStages.values[0][0]) || 10;
@@ -754,7 +777,8 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v21";
+  $("tpl-ver").textContent = "v22";
+  setTieToggleUI(false);
   $("health-dot").className = "dot dot-ok";
   $("health-badge").className = "badge badge-ok";
   $("health-badge").textContent = "10/10 OK";
@@ -890,33 +914,149 @@ async function applyContingencyMethod(contMeth) {
       const rCont = wsC.getRange("G64").load(["values", "formulas"]);
       await ctx.sync();
 
+      const curF = String(rCont.formulas[0][0] || "");
+      const hasV22Row65 = curF.toUpperCase().includes("G65");
+      isV22OverrideCont = hasV22Row65;
+
       safeSuspend(app);
       try { wsSet.protection.unprotect(); } catch (_) {}
-      try { wsC.protection.unprotect(); } catch (_) {}
+      if (!hasV22Row65) { try { wsC.protection.unprotect(); } catch (_) {} }
 
       wsSet.getRange("C38").values = [[contMeth]];
-      const g64 = wsC.getRange("G64");
-      const curF = String(rCont.formulas[0][0] || "");
-      if (isManual) {
-        if (curF.startsWith("=")) g64.values = [[Number(rCont.values[0][0]) || 0]];
-        g64.format.protection.locked = false;
-      } else {
-        if (!curF.startsWith("=")) g64.formulas = [["=Cont_Auto"]];
-        g64.format.protection.locked = true;
+
+      if (!hasV22Row65) {
+        // Legacy v20/v21 fallback
+        const g64 = wsC.getRange("G64");
+        if (isManual) {
+          if (curF.startsWith("=")) g64.values = [[Number(rCont.values[0][0]) || 0]];
+          g64.format.protection.locked = false;
+        } else {
+          if (!curF.startsWith("=")) g64.formulas = [["=Cont_Auto"]];
+          g64.format.protection.locked = true;
+        }
+        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
       }
 
       try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
-      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
       await ctx.sync();
 
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
     });
 
-    setStatus(`Contingency updated in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
+    const sec = ((performance.now() - t0) / 1000).toFixed(1);
+    setStatus(
+      isManual && isV22OverrideCont
+        ? `Manual Contingency active — type $ amount in Costs!G65 (Row 65) (${sec}s)`
+        : `Contingency updated (${sec}s)`,
+      "ok"
+    );
     refreshKpisOnly();
   } catch (err) {
     setStatus(`Contingency update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- PERMANENT "TIE REVENUE TO LOT TABLE" TOGGLE ----------
+
+async function setTieRevenueToLots(turnOn) {
+  if (!inExcel) {
+    setTieToggleUI(turnOn);
+    setStatus(`Preview: Tie Revenue to Lot Table ${turnOn ? "ON" : "OFF"}.`);
+    return;
+  }
+  if (busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(turnOn ? "Linking Revenue & Setup live to Lots schedule..." : "Switching Revenue & Setup to manual inputs...");
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+
+      const rNStg = wsSet.getRange("H20").load("values");
+      const rSetupL = wsSet.getRange("L22:L71").load("values");
+      const rRevFG = wsR.getRange("F7:G56").load("values");
+      const rLotStage = turnOn ? wsLo.getRange("B10:B1509").load("values") : null;
+      await ctx.sync();
+
+      const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
+
+      if (turnOn) {
+        const anyLots = rLotStage.values.some((r) => !isBlank(r[0]));
+        if (!anyLots) {
+          throw new Error("Lots tab is empty. Populate Lots first before turning on Live Sync.");
+        }
+      }
+
+      safeSuspend(app);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      try { wsR.protection.unprotect(); } catch (_) {}
+
+      const rgSetL = wsSet.getRange("L22:L71");
+      const rgRevE = wsR.getRange("E7:E56");
+      const rgRevFG = wsR.getRange("F7:G56");
+
+      if (turnOn) {
+        const setLFormulas = Array.from({ length: 50 }, (_, i) => [
+          `=IF(ROW()-21<=In_NStages,COUNTIF(Lot_Stage,H${22 + i}),"")`
+        ]);
+        const revEFormulas = Array.from({ length: 50 }, (_, i) => [
+          `=IF(Setup!L${22 + i}="","",Setup!L${22 + i})`
+        ]);
+        const revFGFormulas = Array.from({ length: 50 }, (_, i) => {
+          const rn = 7 + i;
+          return [
+            `=IF(D${rn}="Y",IFERROR(ROUND(AVERAGEIFS(Lot_Area,Lot_Stage,C${rn},Lot_Area,">0"),0),0),"")`,
+            `=IF(D${rn}="Y",IFERROR(ROUND(AVERAGEIFS(Lot_Net,Lot_Stage,C${rn},Lot_Net,">0"),0),0),"")`,
+          ];
+        });
+        rgSetL.formulas = setLFormulas;
+        rgRevE.formulas = revEFormulas;
+        rgRevFG.formulas = revFGFormulas;
+        rgSetL.format.protection.locked = true;
+        rgRevFG.format.protection.locked = true;
+        wsR.getRange("D4").values = [["TIED TO LOTS"]];
+      } else {
+        // Freeze evaluated numbers back as editable manual inputs
+        const setLVals = Array.from({ length: 50 }, (_, i) => [
+          i < nStages && !isBlank(rSetupL.values[i][0]) ? rSetupL.values[i][0] : ""
+        ]);
+        const revFGVals = Array.from({ length: 50 }, (_, i) => [
+          i < nStages && !isBlank(rRevFG.values[i][0]) ? rRevFG.values[i][0] : "",
+          i < nStages && !isBlank(rRevFG.values[i][1]) ? rRevFG.values[i][1] : "",
+        ]);
+        rgSetL.values = setLVals;
+        rgRevFG.values = revFGVals;
+        rgSetL.format.protection.locked = false;
+        rgRevFG.format.protection.locked = false;
+        wsR.getRange("D4").values = [["MANUAL"]];
+      }
+
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+      await ctx.sync();
+
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+    });
+
+    setTieToggleUI(turnOn);
+    const sec = ((performance.now() - t0) / 1000).toFixed(1);
+    setStatus(
+      turnOn
+        ? `Revenue & Setup are now live-tied to Lots (${sec}s)`
+        : `Revenue & Setup switched back to manual inputs (${sec}s)`,
+      "ok"
+    );
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Lot link toggle failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
   }
@@ -1162,6 +1302,10 @@ function lotRowHasUserData(rowArr) {
 
 async function syncLotsWithSetup(autoFromSetup = false) {
   if (!inExcel || busy) return;
+  if (isRevenueTiedToLots) {
+    if (!autoFromSetup) setStatus("Revenue is Tied to Lots — edit Lots directly or switch Tie OFF on Revenue.", "err");
+    return;
+  }
   busy = true;
   const t0 = performance.now();
 
@@ -2019,6 +2163,7 @@ async function readWorkbookDeal(ctx) {
   const cLand = wsC.getRange("B10:H30").load("formulas");
   const cAcq = wsC.getRange("B37:Q56").load("formulas");
   const cCont = wsC.getRange("I64:Q64").load("formulas");
+  const cContMan = wsC.getRange("G65").load("formulas");
   const cProf = wsC.getRange("B71:V370").load("formulas");
   const cCiv = wsC.getRange("B378:V677").load("formulas");
   const cStat = wsC.getRange("B685:V984").load("formulas");
@@ -2028,6 +2173,7 @@ async function readWorkbookDeal(ctx) {
   const cBond = wsC.getRange("B1065:V1364").load("formulas");
 
   const rRevStg = wsR.getRange("E7:R56").load(["formulas", "values"]);
+  const rTieD4 = wsR.getRange("D4").load("values");
   const rNSup = wsR.getRange("F60").load("values");
   const rRevSup = wsR.getRange("C62:R111").load("formulas");
 
@@ -2134,15 +2280,22 @@ async function readWorkbookDeal(ctx) {
   }
   const lbRow = cLand.formulas[20];
 
+  const revTied = String(rTieD4.values[0][0] || "").trim().toUpperCase() === "TIED TO LOTS";
   const revStages = [];
   for (let i = 0; i < nStages; i++) {
     const rn = 7 + i;
     const rowF = rRevStg.formulas[i], rowV = rRevStg.values[i];
     const st = { idx: i + 1 };
     if (!isBlank(rowV[0])) st.lots = rowV[0];
+    if (revTied) {
+      if (!isBlank(rowV[1])) st.avg_size = rowV[1];
+      if (!isBlank(rowV[2])) st.avg_price = rowV[2];
+    } else {
+      const vs = normRowFormula(rowF[1], rn); if (!isBlank(vs)) st.avg_size = vs;
+      const vp = normRowFormula(rowF[2], rn); if (!isBlank(vp)) st.avg_price = vp;
+    }
     for (const [k, ci] of [
-      ["avg_size", 1], ["avg_price", 2], ["presale_m", 5],
-      ["settle_m", 7], ["settle_span", 8], ["m1_settle_pct", 10], ["esc", 11], ["gl", 13]
+      ["presale_m", 5], ["settle_m", 7], ["settle_span", 8], ["m1_settle_pct", 10], ["esc", 11], ["gl", 13]
     ]) {
       const v = normRowFormula(rowF[ci], rn);
       if (!isBlank(v)) st[k] = v;
@@ -2260,6 +2413,7 @@ async function readWorkbookDeal(ctx) {
       },
       acq_rows: readSimpleCostRows(cAcq.formulas.slice(2), 39, Math.max(0, sel.acq - 2), false, 15),
       contingency: {
+        manual_override: clean(cContMan.formulas[0][0]),
         start_m: clean(cCont.formulas[0][0]), span: clean(cCont.formulas[0][1]),
         scurve: clean(cCont.formulas[0][2]), esc: clean(cCont.formulas[0][3]), notes: clean(cCont.formulas[0][8]),
       },
@@ -2271,7 +2425,7 @@ async function readWorkbookDeal(ctx) {
       hold_rows: readSimpleCostRows(cHold.formulas, 1031, Math.max(0, sel.hold - 4), true, 20),
       bond_rows: readMultiCostRows(cBond.formulas, 1065, sel.bond_g, sel.bond_r),
     },
-    revenue: { stages: revStages, num_superlots: nSuper, superlots: revSuperlots },
+    revenue: { tie_to_lots: revTied, stages: revStages, num_superlots: nSuper, superlots: revSuperlots },
     critical_path: { assumptions: cpAssump, overrides: cpOvrs },
     loans: {
       num_loans: nLoans, debt_preferred: clean(rLnHead.formulas[1][0]),
@@ -2620,8 +2774,27 @@ async function importDealJSON(deal) {
           if (s.gl !== undefined) setOne(wsR, `R${rn}`, s.gl, rn);
         }
       }
-      if (!linkedLots) wsR.getRange("E7:E56").formulas = rvE;
-      wsR.getRange("F7:G56").formulas = rvFG;
+      if (rv.tie_to_lots === true) {
+        const setLF = Array.from({ length: 50 }, (_, i) => [`=IF(ROW()-21<=In_NStages,COUNTIF(Lot_Stage,H${22 + i}),"")`]);
+        const revFGF = Array.from({ length: 50 }, (_, i) => {
+          const rn = 7 + i;
+          return [
+            `=IF(D${rn}="Y",IFERROR(ROUND(AVERAGEIFS(Lot_Area,Lot_Stage,C${rn},Lot_Area,">0"),0),0),"")`,
+            `=IF(D${rn}="Y",IFERROR(ROUND(AVERAGEIFS(Lot_Net,Lot_Stage,C${rn},Lot_Net,">0"),0),0),"")`,
+          ];
+        });
+        wsSet.getRange("L22:L71").formulas = setLF;
+        wsSet.getRange("L22:L71").format.protection.locked = true;
+        wsR.getRange("F7:G56").formulas = revFGF;
+        wsR.getRange("F7:G56").format.protection.locked = true;
+        wsR.getRange("D4").values = [["TIED TO LOTS"]];
+      } else {
+        wsSet.getRange("L22:L71").format.protection.locked = false;
+        if (!linkedLots) wsR.getRange("E7:E56").formulas = rvE;
+        wsR.getRange("F7:G56").formulas = rvFG;
+        wsR.getRange("F7:G56").format.protection.locked = false;
+        wsR.getRange("D4").values = [["MANUAL"]];
+      }
 
       const nSup = Number(rv.num_superlots) || 0;
       setOne(wsR, "F60", nSup);
@@ -2722,6 +2895,7 @@ async function importDealJSON(deal) {
 
       writeCostBlock(39, 18, cs.acq_rows, "Q", null);
       const cg = cs.contingency || {};
+      setOne(wsC, "G65", cg.manual_override);
       setOne(wsC, "I64", cg.start_m); setOne(wsC, "J64", cg.span);
       setOne(wsC, "K64", cg.scurve || "N"); setOne(wsC, "L64", cg.esc || "N"); setOne(wsC, "Q64", cg.notes);
 

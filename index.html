@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.5.2" />
+  <link rel="stylesheet" href="styles.css?v=0.6" />
 </head>
 <body>
   <div class="app">
@@ -16,7 +16,7 @@
         <div>
           <div class="brand-title">
             NH FEASO
-            <span id="tpl-ver" class="ver-tag">v21</span>
+            <span id="tpl-ver" class="ver-tag">v22</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -136,7 +136,7 @@
             <option value="% of remaining project costs (excl. land)">% of remaining project costs (excl. land)</option>
             <option value="% of civil &amp; landscaping">% of civil &amp; landscaping</option>
             <option value="% of remaining civil &amp; landscaping">% of remaining civil &amp; landscaping</option>
-            <option value="Manual">Manual (unlocks Costs!G64)</option>
+            <option value="Manual">Manual (enter $ in Costs!G65)</option>
           </select>
         </label>
 
@@ -270,8 +270,26 @@
     <div id="ctx-revenue" class="ctx-panel hidden">
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">REVENUE MANAGER</span>
-          <span class="meta-text">Superlots &amp; Sync</span>
+          <span class="section-label">LOT TABLE LINK</span>
+          <span id="tie-lots-meta" class="meta-text">Manual</span>
+        </div>
+        <div class="field">
+          <span class="field-lbl">Tie Revenue to Lot Table (Live Formulas)</span>
+          <div class="seg">
+            <button id="btn-tie-off" class="seg-btn active" type="button">Off (Manual)</button>
+            <button id="btn-tie-on" class="seg-btn" type="button">On (Live Sync)</button>
+          </div>
+        </div>
+        <p id="tie-lots-hint" class="hint-text">When <strong>On</strong>, Lots, Avg Size &amp; Avg Price stay permanently live-linked (mint green) to the Lots tab.</p>
+        <button id="btn-pop-rev-lots" class="btn btn-secondary btn-sm" type="button">
+          One-Off Copy from Lots
+        </button>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">SUPERLOTS &amp; TIMING</span>
+          <span class="meta-text">Revenue</span>
         </div>
         <div class="stepper">
           <span class="stepper-lbl">No. of Superlots (0&ndash;50)</span>
@@ -282,10 +300,6 @@
           </div>
         </div>
         <button id="btn-apply-sup" class="btn btn-primary btn-sm" type="button">Apply Superlots</button>
-        <p class="hint-text">Stage lot counts link automatically from <strong>Setup</strong>. Pull actual lot counts, sizes &amp; net prices from the Lots register below.</p>
-        <button id="btn-pop-rev-lots" class="btn btn-secondary btn-sm" type="button">
-          Populate Revenue from Lots
-        </button>
         <button id="btn-timing-rev" class="btn btn-ghost btn-sm" type="button">
           Link Revenue Timing to Critical Path
         </button>
@@ -392,7 +406,7 @@
     </section>
 
     <footer class="ftr">
-      <span>NH Feaso v0.5.2</span>
+      <span>NH Feaso v0.6</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -400,6 +414,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.5.2"></script>
+  <script src="app.js?v=0.6"></script>
 </body>
 </html>
