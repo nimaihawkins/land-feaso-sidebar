@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.6" />
+  <link rel="stylesheet" href="styles.css?v=0.6.1" />
 </head>
 <body>
   <div class="app">
@@ -111,6 +111,11 @@
           </div>
         </div>
         <button id="btn-apply-stages" class="btn btn-primary btn-sm" type="button">Apply Stages</button>
+
+        <div id="setup-tie-banner" class="tie-banner hidden">
+          <div class="tie-banner-txt"><strong>No. of Lots locked:</strong> live-tied to the Lots tab.</div>
+          <button id="btn-setup-untie" class="btn btn-secondary btn-sm" type="button">Unlock (Switch to Manual)</button>
+        </div>
 
         <div class="toggle-grid">
           <div class="field">
@@ -406,7 +411,7 @@
     </section>
 
     <footer class="ftr">
-      <span>NH Feaso v0.6</span>
+      <span>NH Feaso v0.6.1</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -414,6 +419,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.6"></script>
+  <script src="app.js?v=0.6.1"></script>
 </body>
 </html>

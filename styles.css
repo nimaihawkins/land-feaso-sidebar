@@ -223,3 +223,9 @@ html, body {
 .ftr { display: flex; justify-content: center; gap: 6px; font-size: 10px; color: var(--muted); padding: 2px 0 4px; }
 .ftr a { color: var(--muted); text-decoration: none; }
 .ftr a:hover { color: var(--ink); text-decoration: underline; }
+
+.tie-banner {
+  background: #ddf3e4; border: 1px solid #86efac; border-radius: 5px;
+  padding: 7px 8px; display: flex; flex-direction: column; gap: 6px;
+}
+.tie-banner-txt { font-size: 11px; color: #14532d; line-height: 1.35; }
