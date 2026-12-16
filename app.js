@@ -12,7 +12,10 @@ let inExcel = false;
 let isV19Decoupled = true;
 let isV20LinkedLots = true;
 let isV22OverrideCont = true;
+let isV23ProtoA = true;
+let isV23ContOnCosts = true;
 let isRevenueTiedToLots = false;
+let selectedEscMode = "Simple";
 let activeSheetName = "Setup";
 let sheetIdToName = new Map();
 let pendingDeal = null;
@@ -136,6 +139,9 @@ function wireUI() {
   $("btn-h240").addEventListener("click", () => applyHorizon(240));
   $("btn-mode-feas").addEventListener("click", () => applyProjectMode("FEASIBILITY"));
   $("btn-mode-live").addEventListener("click", () => applyProjectMode("LIVE"));
+  $("btn-esc-simple").addEventListener("click", () => applyEscalationMode("Simple"));
+  $("btn-esc-complex").addEventListener("click", () => applyEscalationMode("Complex"));
+  $("btn-copy-esc-mat").addEventListener("click", () => copySimpleToEscalationMatrix());
   $("sel-cont-meth").addEventListener("change", () => applyContingencyMethod($("sel-cont-meth").value));
 
   // Costs: Cost Line Manager (exact sheet order, typeable + -/+ + Apply)
@@ -512,6 +518,35 @@ function setTieToggleUI(tied) {
     : "When <strong>On</strong>, Lots, Avg Size &amp; Avg Price stay permanently live-linked (mint green) to the Lots tab.";
 }
 
+function setEscModeUI(mode) {
+  selectedEscMode = String(mode || "Simple").trim().toLowerCase() === "complex" ? "Complex" : "Simple";
+  $("btn-esc-simple").classList.toggle("active", selectedEscMode === "Simple");
+  $("btn-esc-complex").classList.toggle("active", selectedEscMode === "Complex");
+  $("btn-copy-esc-mat").classList.toggle("hidden", !isV23ProtoA || selectedEscMode !== "Complex");
+}
+
+function syncSetupEscCols(wsSet, escMode, horizon) {
+  if (!isV23ProtoA) return;
+  const isComplex = String(escMode || "Simple").trim().toLowerCase() === "complex";
+  const h = Number(horizon) >= 240 ? 240 : 120;
+  if (!isComplex) {
+    wsSet.getRange("N:AA").columnHidden = true;
+  } else if (h >= 240) {
+    wsSet.getRange("N:AA").columnHidden = false;
+  } else {
+    wsSet.getRange("N:Q").columnHidden = false;
+    wsSet.getRange("R:AA").columnHidden = true;
+  }
+}
+
+function syncSetupStageRows(wsSet, nStages) {
+  if (!isV23ProtoA) return;
+  const lastVis = Math.max(42, Math.min(71, 21 + Math.max(1, Number(nStages) || 10)));
+  wsSet.getRange(`22:${lastVis}`).rowHidden = false;
+  if (lastVis < 71) wsSet.getRange(`${lastVis + 1}:71`).rowHidden = true;
+  wsSet.getRange("72:86").rowHidden = true;
+}
+
 function safeSuspend(app) {
   try { app.suspendScreenUpdatingUntilNextSync(); } catch (_) {}
   try { app.suspendApiCalculationUntilNextSync(); } catch (_) {}
@@ -596,8 +631,10 @@ async function refreshKpisOnly() {
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const wsSum = ctx.workbook.worksheets.getItem("Summary");
 
-      const rChecksLbl = wsSet.getRange("F5:F14").load("values");
-      const rChecksVal = wsSet.getRange("L5:L15").load("values");
+      const lblAddr = isV23ProtoA ? "F76:F85" : "F5:F14";
+      const valAddr = isV23ProtoA ? "L76:L86" : "L5:L15";
+      const rChecksLbl = wsSet.getRange(lblAddr).load("values");
+      const rChecksVal = wsSet.getRange(valAddr).load("values");
       const rLots = wsSum.getRange("E19").load("values");
       const rNrv = wsSum.getRange("H24").load("values");
       const rCosts = wsSum.getRange("H38").load("values");
@@ -669,16 +706,23 @@ async function refreshDashboard(silent = false) {
 
       const rProbeC = wsC.getRange("S121").load("formulas");
       const rProbeG64 = wsC.getRange("G64").load("formulas");
+      const rProbeW62 = wsC.getRange("W62").load("formulas");
+      const rProbeL4 = wsSet.getRange("L4").load("values");
       const rProbeR = wsR.getRange("E7").load("formulas");
       const rProbeRF7 = wsR.getRange("F7").load("formulas");
-      const rTieBadge = wsR.getRange("D4").load("values");
+      const rTieC4 = wsR.getRange("C4").load("values");
+      const rTieD4 = wsR.getRange("D4").load(["values", "formulas"]);
       const rName = wsSet.getRange("C5").load("values");
       const rStages = wsSet.getRange("H20").load("values");
       const rHoriz = wsSet.getRange("C17").load("values");
-      const rMode = wsSet.getRange("C20").load("values");
-      const rContMeth = wsSet.getRange("C38").load("values");
-      const rChecksLbl = wsSet.getRange("F5:F14").load("values");
-      const rChecksVal = wsSet.getRange("L5:L15").load("values");
+      const rMode18 = wsSet.getRange("C18").load("values");
+      const rMode20 = wsSet.getRange("C20").load("values");
+      const rContOld = wsSet.getRange("C38").load("values");
+      const rContNew = wsC.getRange("C62").load("values");
+      const rChecksLblOld = wsSet.getRange("F5:F14").load("values");
+      const rChecksValOld = wsSet.getRange("L5:L15").load("values");
+      const rChecksLblNew = wsSet.getRange("F76:F85").load("values");
+      const rChecksValNew = wsSet.getRange("L76:L86").load("values");
 
       const rSuper = wsR.getRange("F60").load("values");
       const rLoans = wsLn.getRange("D4").load("values");
@@ -709,20 +753,33 @@ async function refreshDashboard(silent = false) {
 
       const f121 = String(rProbeC.formulas[0][0] || "");
       const fG64 = String(rProbeG64.formulas[0][0] || "").toUpperCase();
+      const fW62 = String(rProbeW62.formulas[0][0] || "").toUpperCase();
+      const escL4 = String(rProbeL4.values[0][0] || "").trim();
       const fE7 = String(rProbeR.formulas[0][0] || "").toUpperCase();
       const fF7 = String(rProbeRF7.formulas[0][0] || "").toUpperCase();
-      const tieVal = String(rTieBadge.values[0][0] || "").trim().toUpperCase();
+
       isV19Decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
       isV20LinkedLots = fE7.startsWith("=") && fE7.includes("SETUP!L22");
       isV22OverrideCont = fG64.includes("G65");
-      $("tpl-ver").textContent = isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
+      isV23ContOnCosts = fW62.includes("MATCH(C62");
+
+      $("tpl-ver").textContent = isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("esc-mode-wrap").classList.toggle("hidden", !isV23ProtoA);
+      $("legacy-cont-wrap").classList.toggle("hidden", isV23ContOnCosts);
+
+      const tieRaw = isV23ContOnCosts ? rTieC4.values[0][0] : rTieD4.values[0][0];
+      const tieVal = String(tieRaw || "").trim().toUpperCase();
       setTieToggleUI(tieVal === "TIED TO LOTS" || fF7.includes("AVERAGEIFS(LOT_AREA"));
+      setEscModeUI(isV23ProtoA ? escL4 : "Simple");
 
       const projName = String(rName.values[0][0] || "").trim();
       const nStages = Number(rStages.values[0][0]) || 10;
       const horizon = Number(rHoriz.values[0][0]) || 120;
-      const mode = String(rMode.values[0][0] || "FEASIBILITY");
-      const contMeth = String(rContMeth.values[0][0] || "% of project costs (excl. land)");
+      const mode = String((isV23ProtoA ? rMode18.values[0][0] : rMode20.values[0][0]) || "FEASIBILITY");
+      const contMeth = String((isV23ContOnCosts ? rContNew.values[0][0] : rContOld.values[0][0]) || "% of project costs (excl. land)");
+      const rChecksLbl = isV23ProtoA ? rChecksLblNew : rChecksLblOld;
+      const rChecksVal = isV23ProtoA ? rChecksValNew : rChecksValOld;
       const nSuper = Number(rSuper.values[0][0]) || 0;
       const nLoans = Number(rLoans.values[0][0]) || 0;
 
@@ -790,8 +847,9 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v22";
+  $("tpl-ver").textContent = "v23";
   setTieToggleUI(false);
+  setEscModeUI("Simple");
   $("health-dot").className = "dot dot-ok";
   $("health-badge").className = "badge badge-ok";
   $("health-badge").textContent = "10/10 OK";
@@ -840,6 +898,7 @@ async function applyHorizon(h) {
       for (const ms of monthSheets) { try { ms.ws.protection.unprotect(); } catch (_) {} }
 
       wsSet.getRange("C17").values = [[targetH]];
+      syncSetupEscCols(wsSet, selectedEscMode, targetH);
       for (const ms of monthSheets) {
         ms.ws.getRange(`${idxToCol(ms.firstCol)}:${idxToCol(ms.firstCol + targetH - 1)}`).columnHidden = false;
         if (targetH < 240) {
@@ -882,7 +941,7 @@ async function applyProjectMode(mode) {
       try { wsSet.protection.unprotect(); } catch (_) {}
       try { wsC.protection.unprotect(); } catch (_) {}
 
-      wsSet.getRange("C20").values = [[targetMode]];
+      wsSet.getRange(isV23ProtoA ? "C18" : "C20").values = [[targetMode]];
       wsC.getRange("O:P").columnHidden = !isLive;
       wsAct.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
       wsCR.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
@@ -901,6 +960,91 @@ async function applyProjectMode(mode) {
     refreshKpisOnly();
   } catch (err) {
     setStatus(`Project Mode update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyEscalationMode(mode) {
+  const target = String(mode || "Simple").trim().toLowerCase() === "complex" ? "Complex" : "Simple";
+  setEscModeUI(target);
+  if (!inExcel || !isV23ProtoA || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(`Switching Escalation to ${target} mode...`);
+
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const rH = wsSet.getRange("C17").load("values");
+      await ctx.sync();
+      const h = Number(rH.values[0][0]) || selectedHorizon;
+
+      safeSuspend(app);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      wsSet.getRange("L4").values = [[target]];
+      syncSetupEscCols(wsSet, target, h);
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      await ctx.sync();
+    });
+
+    const yrs = selectedHorizon >= 240 ? "20" : "10";
+    setStatus(
+      target === "Complex"
+        ? `Complex Escalation active (Years 1–${yrs} matrix expanded) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        : `Simple Escalation active (Years 7–20 hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
+      "ok"
+    );
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Escalation switch failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function copySimpleToEscalationMatrix() {
+  if (!inExcel || !isV23ProtoA || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus("Filling 6×20 Escalation Matrix from Simple rates...");
+  try {
+    let cRate = 0.03, rRate = 0.03;
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const rRates = wsSet.getRange("J5:J6").load("values");
+      await ctx.sync();
+
+      cRate = Number(rRates.values[0][0]);
+      rRate = Number(rRates.values[1][0]);
+      if (!Number.isFinite(cRate)) cRate = 0.03;
+      if (!Number.isFinite(rRate)) rRate = 0.03;
+
+      const mat = [
+        Array(20).fill(rRate), // Row 9: Residential Revenue
+        Array(20).fill(rRate), // Row 10: Superlot Revenue
+        Array(20).fill(cRate), // Row 11: Professional Fees
+        Array(20).fill(cRate), // Row 12: Civil & Landscaping
+        Array(20).fill(cRate), // Row 13: Statutory Fees
+        Array(20).fill(cRate), // Row 14: Mkt, Holding & Other
+      ];
+
+      safeSuspend(app);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      wsSet.getRange("H9:AA14").values = mat;
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      await ctx.sync();
+    });
+
+    setStatus(
+      `Matrix filled (Rev ${(rRate * 100).toFixed(1)}% · Cost ${(cRate * 100).toFixed(1)}%) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
+      "ok"
+    );
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Matrix fill failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
   }
@@ -1028,7 +1172,7 @@ async function setTieRevenueToLots(turnOn) {
         rgRevFG.formulas = revFGFormulas;
         rgSetL.format.protection.locked = true;
         rgRevFG.format.protection.locked = true;
-        wsR.getRange("D4").values = [["TIED TO LOTS"]];
+        wsR.getRange(isV23ContOnCosts ? "C4" : "D4").values = [["TIED TO LOTS"]];
       } else {
         // Freeze evaluated numbers back as editable manual inputs
         const setLVals = Array.from({ length: 50 }, (_, i) => [
@@ -1042,7 +1186,7 @@ async function setTieRevenueToLots(turnOn) {
         rgRevFG.values = revFGVals;
         rgSetL.format.protection.locked = false;
         rgRevFG.format.protection.locked = false;
-        wsR.getRange("D4").values = [["MANUAL"]];
+        wsR.getRange(isV23ContOnCosts ? "C4" : "D4").values = [["MANUAL"]];
       }
 
       try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
@@ -1116,6 +1260,7 @@ async function applyStagesCount() {
       for (const s of [wsSet, wsC, wsR, wsCP, wsSS]) { try { s.protection.unprotect(); } catch (_) {} }
 
       wsSet.getRange("H20").values = [[nStages]];
+      syncSetupStageRows(wsSet, nStages);
       // Only toggle exact delta rows (avoids relayout across 1,000 unchanged rows!)
       if (isV19Decoupled) {
         hideBlockDelta(wsC, 121, oldStages * pr, nStages * pr, 250);
@@ -2151,10 +2296,16 @@ async function readWorkbookDeal(ctx) {
 
   const wbProps = ctx.workbook.load("name");
   const rProbe = wsC.getRange("S121").load("formulas");
+  const rProbeW62 = wsC.getRange("W62").load("formulas");
+  const rProbeL4 = wsSet.getRange("L4").load("values");
   const sSetupCD = wsSet.getRange("C5:D58").load("formulas");
+  const sSetupEscSmp = wsSet.getRange("J5:L6").load("formulas");
+  const sSetupEscMat = wsSet.getRange("H9:AA14").load("values");
   const sSetupNStg = wsSet.getRange("H20").load("values");
   const sSetupStg = wsSet.getRange("H22:M71").load(["formulas", "values"]);
   const sActM = wsCR.getRange("D5").load("formulas");
+  const cContSettings = wsC.getRange("C62:F62").load("formulas");
+  const cCommSettings = wsC.getRange("E991:F992").load("formulas");
 
   const cPrice = wsC.getRange("C4").load("formulas");
   const cSelCells = [
@@ -2177,6 +2328,7 @@ async function readWorkbookDeal(ctx) {
   const cBond = wsC.getRange("B1065:V1364").load("formulas");
 
   const rRevStg = wsR.getRange("E7:R56").load(["formulas", "values"]);
+  const rTieC4 = wsR.getRange("C4").load("values");
   const rTieD4 = wsR.getRange("D4").load("values");
   const rNSup = wsR.getRange("F60").load("values");
   const rRevSup = wsR.getRange("C62:R111").load("formulas");
@@ -2198,7 +2350,12 @@ async function readWorkbookDeal(ctx) {
 
   const f121 = String(rProbe.formulas[0][0] || "");
   const decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
+  const escL4Val = String(rProbeL4.values[0][0] || "").trim();
+  const protoA = escL4Val === "Simple" || escL4Val === "Complex";
+  const contOnCosts = String(rProbeW62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
   isV19Decoupled = decoupled;
+  isV23ProtoA = protoA;
+  isV23ContOnCosts = contOnCosts;
 
   const clean = (v) => (isBlank(v) ? null : v);
   const getCD = (rn, colIdx = 0) => clean(sSetupCD.formulas[rn - 5][colIdx]);
@@ -2284,7 +2441,7 @@ async function readWorkbookDeal(ctx) {
   }
   const lbRow = cLand.formulas[20];
 
-  const revTied = String(rTieD4.values[0][0] || "").trim().toUpperCase() === "TIED TO LOTS";
+  const revTied = String((contOnCosts ? rTieC4.values[0][0] : rTieD4.values[0][0]) || "").trim().toUpperCase() === "TIED TO LOTS";
   const revStages = [];
   for (let i = 0; i < nStages; i++) {
     const rn = 7 + i;
@@ -2396,13 +2553,38 @@ async function readWorkbookDeal(ctx) {
       project_name: getCD(5), project_ref: getCD(6), state: getCD(7), address: getCD(8),
       project_type: getCD(9), option: getCD(10), status: getCD(11), prepared_by: getCD(12),
       start_date: excelSerialToIso(getCD(13)), site_area_ha: getCD(14), nda_ha: getCD(15),
-      target_margin: getCD(16), horizon_months: getCD(17), project_mode: getCD(20),
+      target_margin: getCD(16), horizon_months: getCD(17),
+      project_mode: protoA ? getCD(18) : getCD(20),
       num_stages: nStages, actuals_to_month: clean(sActM.formulas[0][0]),
-      cost_esc_rate: getCD(25), cost_esc_start_m: getCD(26), rev_esc_rate: getCD(27), rev_esc_start_m: getCD(28),
-      gst_treatment: getCD(31), ms_val_override: getCD(33), gst_lag_months: getCD(34),
-      cont_method: getCD(38), cont_rate: getCD(39), resi_comm_at: getCD(42, 0), resi_comm_rate: getCD(42, 1),
-      super_comm_at: getCD(43, 0), super_comm_rate: getCD(43, 1), lt_val_override: getCD(47),
-      wa_mrit: getCD(50), cr_val_override: getCD(56), cr_rate: getCD(58), stages: stagesSetup,
+      escalation_mode: protoA ? escL4Val : "Simple",
+      cost_esc_rate: protoA ? clean(sSetupEscSmp.formulas[0][0]) : getCD(25),
+      cost_esc_start_m: protoA ? clean(sSetupEscSmp.formulas[0][2]) : getCD(26),
+      rev_esc_rate: protoA ? clean(sSetupEscSmp.formulas[1][0]) : getCD(27),
+      rev_esc_start_m: protoA ? clean(sSetupEscSmp.formulas[1][2]) : getCD(28),
+      ...(protoA ? {
+        escalation_matrix: {
+          resi_rev: sSetupEscMat.values[0].map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)),
+          superlot_rev: sSetupEscMat.values[1].map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)),
+          prof: sSetupEscMat.values[2].map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)),
+          civil: sSetupEscMat.values[3].map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)),
+          stat: sSetupEscMat.values[4].map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)),
+          other: sSetupEscMat.values[5].map((x) => (Number.isFinite(Number(x)) ? Number(x) : 0)),
+        },
+      } : {}),
+      gst_treatment: protoA ? getCD(21) : getCD(31),
+      ms_val_override: protoA ? getCD(23) : getCD(33),
+      gst_lag_months: protoA ? getCD(24) : getCD(34),
+      cont_method: contOnCosts ? clean(cContSettings.formulas[0][0]) : (protoA ? getCD(26) : getCD(38)),
+      cont_rate: contOnCosts ? clean(cContSettings.formulas[0][3]) : (protoA ? getCD(27) : getCD(39)),
+      resi_comm_at: contOnCosts ? clean(cCommSettings.formulas[0][0]) : (protoA ? getCD(29, 0) : getCD(42, 0)),
+      resi_comm_rate: contOnCosts ? clean(cCommSettings.formulas[0][1]) : (protoA ? getCD(29, 1) : getCD(42, 1)),
+      super_comm_at: contOnCosts ? clean(cCommSettings.formulas[1][0]) : (protoA ? getCD(30, 0) : getCD(43, 0)),
+      super_comm_rate: contOnCosts ? clean(cCommSettings.formulas[1][1]) : (protoA ? getCD(30, 1) : getCD(43, 1)),
+      lt_val_override: contOnCosts ? getCD(30) : (protoA ? getCD(34) : getCD(47)),
+      wa_mrit: contOnCosts ? getCD(32) : (protoA ? getCD(36) : getCD(50)),
+      cr_val_override: contOnCosts ? getCD(37) : (protoA ? getCD(39) : getCD(56)),
+      cr_rate: contOnCosts ? getCD(39) : (protoA ? getCD(41) : getCD(58)),
+      stages: stagesSetup,
     },
     costs: {
       land_price_inc_gst: clean(cPrice.formulas[0][0]),
@@ -2684,12 +2866,19 @@ async function importDealJSON(deal) {
       const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
 
       const pC = wsC.getRange("S121").load("formulas");
+      const pW62 = wsC.getRange("W62").load("formulas");
+      const pL4 = wsSet.getRange("L4").load("values");
       const pR = wsR.getRange("E7").load("formulas");
       await ctx.sync();
       const decoupled = String(pC.formulas[0][0] || "").includes("$C$69") && !String(pC.formulas[0][0] || "").includes("$C$68");
       const linkedLots = String(pR.formulas[0][0] || "").toUpperCase().includes("SETUP!L22");
+      const escL4Now = String(pL4.values[0][0] || "").trim();
+      const protoA = escL4Now === "Simple" || escL4Now === "Complex";
+      const contOnCosts = String(pW62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
       isV19Decoupled = decoupled;
       isV20LinkedLots = linkedLots;
+      isV23ProtoA = protoA;
+      isV23ContOnCosts = contOnCosts;
 
       const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[expandRowFormula(val, rn)]]; };
 
@@ -2700,23 +2889,85 @@ async function importDealJSON(deal) {
       const nStages = Number(st.num_stages) || 10;
       const horizon = Number(st.horizon_months) || 120;
       const isLive = String(st.project_mode || "FEASIBILITY").toUpperCase() === "LIVE";
+      const escMode = String(st.escalation_mode || "Simple").trim().toLowerCase() === "complex" ? "Complex" : "Simple";
 
+      // Common Card 1 cells (identical C5:C17 + H20 across all versions)
       for (const [addr, val] of [
         ["C5", st.project_name], ["C6", st.project_ref], ["C7", st.state || "QLD"],
         ["C8", st.address], ["C9", st.project_type || "Residential subdivision"],
         ["C10", st.option], ["C11", st.status || "Feasibility"], ["C12", st.prepared_by],
         ["C13", st.start_date ? isoToExcelSerial(st.start_date) : ""],
         ["C14", st.site_area_ha], ["C15", st.nda_ha], ["C16", st.target_margin ?? 0.2],
-        ["C17", horizon], ["C20", st.project_mode || "FEASIBILITY"], ["H20", nStages],
-        ["C25", st.cost_esc_rate], ["C26", st.cost_esc_start_m],
-        ["C27", st.rev_esc_rate], ["C28", st.rev_esc_start_m],
-        ["C31", st.gst_treatment], ["C33", st.ms_val_override], ["C34", st.gst_lag_months],
-        ["C38", st.cont_method], ["C39", st.cont_rate],
-        ["C42", st.resi_comm_at], ["D42", st.resi_comm_rate],
-        ["C43", st.super_comm_at], ["D43", st.super_comm_rate],
-        ["C47", st.lt_val_override], ["C50", st.wa_mrit],
-        ["C56", st.cr_val_override], ["C58", st.cr_rate],
+        ["C17", horizon], ["H20", nStages],
       ]) setOne(wsSet, addr, val);
+
+      if (protoA) {
+        setOne(wsSet, "C18", st.project_mode || "FEASIBILITY");
+        setOne(wsSet, "L4", escMode);
+        setOne(wsSet, "J5", st.cost_esc_rate);
+        setOne(wsSet, "L5", st.cost_esc_start_m);
+        setOne(wsSet, "J6", st.rev_esc_rate);
+        setOne(wsSet, "L6", st.rev_esc_start_m);
+
+        // Escalation matrix (use deal's matrix if provided; otherwise seed cleanly from Simple rates!)
+        const defC = Number.isFinite(Number(st.cost_esc_rate)) ? Number(st.cost_esc_rate) : 0.03;
+        const defR = Number.isFinite(Number(st.rev_esc_rate)) ? Number(st.rev_esc_rate) : 0.03;
+        const em = st.escalation_matrix || {};
+        const pad20 = (arr, fallback) => Array.from({ length: 20 }, (_, i) => {
+          const v = Array.isArray(arr) ? arr[i] : undefined;
+          return v !== undefined && v !== null && v !== "" ? Number(v) : fallback;
+        });
+        wsSet.getRange("H9:AA14").values = [
+          pad20(em.resi_rev, defR),
+          pad20(em.superlot_rev, defR),
+          pad20(em.prof, defC),
+          pad20(em.civil, defC),
+          pad20(em.stat, defC),
+          pad20(em.other, defC),
+        ];
+
+        // GST Acquisition
+        setOne(wsSet, "C21", st.gst_treatment);
+        setOne(wsSet, "C23", st.ms_val_override);
+        setOne(wsSet, "C24", st.gst_lag_months);
+
+        if (contOnCosts) {
+          // v23_v2: Holding Costs on Setup C30/C32/C37/C39; Contingency & Commissions on Costs!
+          setOne(wsSet, "C30", st.lt_val_override);
+          setOne(wsSet, "C32", st.wa_mrit ?? "Y");
+          setOne(wsSet, "C37", st.cr_val_override);
+          setOne(wsSet, "C39", st.cr_rate);
+
+          setOne(wsC, "C62", st.cont_method);
+          setOne(wsC, "F62", st.cont_rate);
+          setOne(wsC, "E991", st.resi_comm_at);
+          setOne(wsC, "F991", st.resi_comm_rate);
+          setOne(wsC, "E992", st.super_comm_at);
+          setOne(wsC, "F992", st.super_comm_rate);
+        } else {
+          // v23 first draft fallback
+          for (const [addr, val] of [
+            ["C26", st.cont_method], ["C27", st.cont_rate],
+            ["C29", st.resi_comm_at], ["D29", st.resi_comm_rate],
+            ["C30", st.super_comm_at], ["D30", st.super_comm_rate],
+            ["C34", st.lt_val_override], ["C36", st.wa_mrit ?? "Y"],
+            ["C39", st.cr_val_override], ["C41", st.cr_rate],
+          ]) setOne(wsSet, addr, val);
+        }
+      } else {
+        // Legacy v18–v22 Setup coordinates
+        for (const [addr, val] of [
+          ["C20", st.project_mode || "FEASIBILITY"],
+          ["C25", st.cost_esc_rate], ["C26", st.cost_esc_start_m],
+          ["C27", st.rev_esc_rate], ["C28", st.rev_esc_start_m],
+          ["C31", st.gst_treatment], ["C33", st.ms_val_override], ["C34", st.gst_lag_months],
+          ["C38", st.cont_method], ["C39", st.cont_rate],
+          ["C42", st.resi_comm_at], ["D42", st.resi_comm_rate],
+          ["C43", st.super_comm_at], ["D43", st.super_comm_rate],
+          ["C47", st.lt_val_override], ["C50", st.wa_mrit],
+          ["C56", st.cr_val_override], ["C58", st.cr_rate],
+        ]) setOne(wsSet, addr, val);
+      }
       if (st.actuals_to_month !== undefined) setOne(wsCR, "D5", st.actuals_to_month);
 
       const lotsCol = Array.from({ length: 50 }, () => [""]);
@@ -2791,13 +3042,13 @@ async function importDealJSON(deal) {
         wsSet.getRange("L22:L71").format.protection.locked = true;
         wsR.getRange("F7:G56").formulas = revFGF;
         wsR.getRange("F7:G56").format.protection.locked = true;
-        wsR.getRange("D4").values = [["TIED TO LOTS"]];
+        wsR.getRange(contOnCosts ? "C4" : "D4").values = [["TIED TO LOTS"]];
       } else {
         wsSet.getRange("L22:L71").format.protection.locked = false;
         if (!linkedLots) wsR.getRange("E7:E56").formulas = rvE;
         wsR.getRange("F7:G56").formulas = rvFG;
         wsR.getRange("F7:G56").format.protection.locked = false;
-        wsR.getRange("D4").values = [["MANUAL"]];
+        wsR.getRange(contOnCosts ? "C4" : "D4").values = [["MANUAL"]];
       }
 
       const nSup = Number(rv.num_superlots) || 0;
@@ -3014,7 +3265,7 @@ async function importDealJSON(deal) {
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
 
-      await syncVisibilityInContext(ctx, nStages, nLoans, horizon);
+      await syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode);
       await reprotectSheets(ctx, protState);
     });
 
@@ -3088,7 +3339,7 @@ async function syncSingleSheet(sheetName) {
   }
 }
 
-async function syncVisibilityInContext(ctx, nStages, nLoans, horizon) {
+async function syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode = null) {
   const app = ctx.workbook.application;
   const hideSpecs = [
     { sheet: "Costs", range: "U2:U1376", startRow: 2 },
@@ -3113,6 +3364,12 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon) {
 
   const wsSS = ctx.workbook.worksheets.getItem("Stage Summary");
   hideBlockRange(wsSS, 6, Math.max(1, Math.min(12, nStages)), 12);
+
+  if (isV23ProtoA) {
+    const wsSet = ctx.workbook.worksheets.getItem("Setup");
+    syncSetupStageRows(wsSet, nStages);
+    syncSetupEscCols(wsSet, escMode || selectedEscMode, horizon);
+  }
 
   const monthSheets = [
     { sheet: "Calc", firstCol: 11 },
@@ -3141,12 +3398,19 @@ async function syncLayoutOnly() {
       const wsL = ctx.workbook.worksheets.getItem("Loans");
       const rS = wsSet.getRange("H20").load("values");
       const rH = wsSet.getRange("C17").load("values");
+      const rE = wsSet.getRange("L4").load("values");
       const rN = wsL.getRange("D4").load("values");
       await ctx.sync();
 
-      const targets = ["Costs", "Revenue", "Critical Path", "Cost Report", "Gantt", "Loans", "Stage Summary", "Calc", "Funding", "Cashflow"];
+      const targets = ["Setup", "Costs", "Revenue", "Critical Path", "Cost Report", "Gantt", "Loans", "Stage Summary", "Calc", "Funding", "Cashflow"];
       const reprot = await unprotectSheets(ctx, targets);
-      await syncVisibilityInContext(ctx, Number(rS.values[0][0]) || 10, Number(rN.values[0][0]) || 0, Number(rH.values[0][0]) || 120);
+      await syncVisibilityInContext(
+        ctx,
+        Number(rS.values[0][0]) || 10,
+        Number(rN.values[0][0]) || 0,
+        Number(rH.values[0][0]) || 120,
+        String(rE.values[0][0] || "Simple")
+      );
       await reprotectSheets(ctx, reprot);
     });
     setStatus(`Full layout synced in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");

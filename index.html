@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.6.1" />
+  <link rel="stylesheet" href="styles.css?v=0.7" />
 </head>
 <body>
   <div class="app">
@@ -16,7 +16,7 @@
         <div>
           <div class="brand-title">
             NH FEASO
-            <span id="tpl-ver" class="ver-tag">v22</span>
+            <span id="tpl-ver" class="ver-tag">v23</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -134,7 +134,18 @@
           </div>
         </div>
 
-        <label class="field">
+        <div id="esc-mode-wrap" class="field">
+          <span class="field-lbl">Escalation Mode (Instant)</span>
+          <div class="seg">
+            <button id="btn-esc-simple" class="seg-btn active" type="button">Simple</button>
+            <button id="btn-esc-complex" class="seg-btn" type="button">Complex (Matrix)</button>
+          </div>
+        </div>
+        <button id="btn-copy-esc-mat" class="btn btn-ghost btn-sm hidden" type="button">
+          Fill Matrix from Simple Rates
+        </button>
+
+        <label id="legacy-cont-wrap" class="field hidden">
           <span class="field-lbl">Contingency Method</span>
           <select id="sel-cont-meth" class="input">
             <option value="% of project costs (excl. land)">% of project costs (excl. land)</option>
@@ -411,7 +422,7 @@
     </section>
 
     <footer class="ftr">
-      <span>NH Feaso v0.6.1</span>
+      <span>NH Feaso v0.7</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -419,6 +430,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.6.1"></script>
+  <script src="app.js?v=0.7"></script>
 </body>
 </html>
