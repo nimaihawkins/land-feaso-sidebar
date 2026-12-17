@@ -130,6 +130,11 @@ def audit_site(site_dir):
     if 'CalculationType.full' in js:
         errors.append("app.js uses slow CalculationType.full (use CalculationType.recalculate)")
 
+    html_ids_chk = set(re.findall(r'id="([^"]+)"', html))
+    for dyn_id in sorted(set(re.findall(r'["\']((?:ctx|nav)-[a-z0-9-]+)["\']', js))):
+        if dyn_id not in html_ids_chk:
+            errors.append(f"app.js references missing ctx/nav DOM ID: {dyn_id}")
+
     # JS Lexer delimiter balance audit
     i = 0; n = len(js); line = 1; stack = []; prev_tok = ''
     pairs = {'(': ')', '{': '}', '[': ']'}

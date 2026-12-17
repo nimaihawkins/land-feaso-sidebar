@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.11";
+const SIDEBAR_VERSION = "0.11.1";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -476,8 +476,9 @@ function setActiveContext(sheetName) {
   activeSheetName = sheetName || "Setup";
   $("active-tab-pill").textContent = activeSheetName;
 
-  for (const id of ["ctx-setup", "ctx-costs", "ctx-landparcels", "ctx-cp", "ctx-revenue", "ctx-loans", "ctx-lots", "ctx-actuals", "ctx-default"]) {
-    $(id).classList.add("hidden");
+  for (const id of ["ctx-setup", "ctx-costs", "ctx-cp", "ctx-revenue", "ctx-loans", "ctx-lots", "ctx-actuals", "ctx-default"]) {
+    const el = $(id);
+    if (el) el.classList.add("hidden");
   }
 
   const map = {
@@ -490,7 +491,8 @@ function setActiveContext(sheetName) {
     "Actuals": "ctx-actuals",
   };
   const targetId = map[activeSheetName] || "ctx-default";
-  $(targetId).classList.remove("hidden");
+  const targetEl = $(targetId);
+  if (targetEl) targetEl.classList.remove("hidden");
   if (targetId === "ctx-default") $("ctx-default-sheet").textContent = activeSheetName;
 
   for (const btn of $("nav-grid").querySelectorAll(".nav-btn")) {
