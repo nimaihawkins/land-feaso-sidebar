@@ -204,4 +204,14 @@ All existing `v1.0` and `v1.1` JSON deal files import cleanly into `v26`. Export
     ]
   }
   ```
-* **`revenue.stages[].parent_parcel`** & **`revenue.superlots[].parent_parcel`**: Parent parcel name (`"Parcel 1"` default) stored in `Revenue` Col `U` for per-stage sales GST calculation in Complex mode.
+* **`revenue.stages[].parent_parcel`** & **`revenue.superlots[].parent_parcel`**: Parent parcel name (`"Parcel 1"` default) stored in `Revenue` Col `U` on `v26` (Col `T` on `v27`) for per-stage sales GST calculation in Complex mode.
+
+---
+
+## Wave 4B Consolidated Additions (`v27` / Sidebar `v0.11` / Schema `v1.3` — Backwards Compatible with `v1.0`–`v1.2`)
+
+All existing `v1.0`, `v1.1`, and `v1.2` JSON deal files import cleanly into `v27`. Exporting from `v27` sets `meta.schema_version` to `"1.3"` and consolidates multi-parcel Complex mode directly inside `Costs` (up to `8` parcels, `1–5` tranches + Settlement per parcel, `2–8` acquisition rows per parcel):
+
+* **`costs.land_parcels.tranches_per_parcel`** (`1–5`, `Costs!$C$34`) & **`costs.land_parcels.acq_rows_per_parcel`** (`2–8`, `Costs!$C$149`).
+* **`costs.land_parcels.parcels[]`**: Each parcel object now carries its own `gst_basis` (`"Inc GST"` | `"Ex GST"`), `tranches[]` (`idx, gl, desc, type, pct, amt, month` — `type` is `"Deposit"` or `"Progress Pmt"`), `settlement_month`, `duty_month`, `duty_override`, `duty_notes`, and `acq_rows[]`.
+* **`revenue.stages[].parent_parcel`** & **`revenue.superlots[].parent_parcel`**: Stored in `Revenue` Col `T` (left of `Notes` in Col `U`).

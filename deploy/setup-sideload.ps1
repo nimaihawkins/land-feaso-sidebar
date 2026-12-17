@@ -1,5 +1,5 @@
 # ==============================================================================
-# NH Feaso Sidebar (v0.10) - Zero-Admin Windows Desktop Excel Sideload Setup
+# NH Feaso Sidebar (v0.11) - Zero-Admin Windows Desktop Excel Sideload Setup
 # Writes ONLY to your per-user registry (HKCU) - no admin password required.
 # ==============================================================================
 $ErrorActionPreference = "Stop"
@@ -14,7 +14,7 @@ if (-not (Test-Path $TemplateManifest)) {
 }
 
 Write-Host ""
-Write-Host "=== NH Feaso Sidebar (v0.10) - Zero-Admin Sideload Setup ===" -ForegroundColor Cyan
+Write-Host "=== NH Feaso Sidebar (v0.11) - Zero-Admin Sideload Setup ===" -ForegroundColor Cyan
 Write-Host "Paste your GitHub Pages URL (example: https://yourname.github.io/land-feaso-sidebar)"
 $SiteUrl = (Read-Host "GitHub Pages URL").Trim().TrimEnd("/")
 

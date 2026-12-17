@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.10";
+const SIDEBAR_VERSION = "0.11";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -19,6 +19,7 @@ let isV23ContOnCosts = true;
 let isV24CostGST = true;
 let isV25MarginCol = true;
 let isV26MultiLand = true;
+let isV27InlineLand = true;
 let isRevenueTiedToLots = false;
 let settingsOpen = false;
 let selectedEscMode = "Simple";
@@ -50,7 +51,7 @@ const $ = (id) => document.getElementById(id);
 const GST_CATEGORY_KEYS = ["land", "acq", "prof", "civil", "stat", "mkt", "hold", "bond"];
 
 // Exact top-to-bottom order of the Costs tab
-const COST_SECTIONS = {
+const BASE_COST_SECTIONS = {
   land:  { label: "1. Land Purchase",        gCell: "C8",    rCell: null,    rStart: 10,   maxRows: 20,  multiStage: false, minG: 1, maxG: 20,  gKey: "land",    rKey: null,      gLbl: "Tranches", gstBasisCell: "G3",    defaultGst: null },
   acq:   { label: "2. Land Acquisition",     gCell: "C35",   rCell: null,    rStart: 37,   maxRows: 20,  multiStage: false, minG: 2, maxG: 20,  gKey: "acq",     rKey: null,      gLbl: "Rows",     gstBasisCell: "G34",   defaultGst: "Y"  },
   prof:  { label: "4. Professional Fees",    gCell: "C68",   rCell: "C69",   rStart: 71,   maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  gKey: "prof_g",  rKey: "prof_r",  gLbl: "Global",   gstBasisCell: "G67",   defaultGst: "Y"  },
@@ -61,10 +62,52 @@ const COST_SECTIONS = {
   bond:  { label: "9. Bonds",                gCell: "C1062", rCell: "C1063", rStart: 1065, maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  gKey: "bond_g",  rKey: "bond_r",  gLbl: "Global",   gstBasisCell: "G1061", defaultGst: "N"  },
 };
 
-function getCostCols(v24 = isV24CostGST) {
+function getCostLayout(v27 = isV27InlineLand) {
+  if (!v27) {
+    return {
+      v27: false,
+      priceCell: "C4", landModeCell: "J3", nParcelsCell: null, dutyAggCell: null,
+      contMethCell: "C62", contAmtCell: "G64", contManCell: "G65", contProbeY: "Y62",
+      commRange: "E991:F992", holdOvrRange: "G1028:G1030", ltOvrCell: "G1028", crOvrCell: "G1030",
+      landGCell: "C8", landTranchesRange: "B10:H30", landTrInputRange: "B10:B29", landBalRow: 30,
+      acqGCell: "C35", acqStart: 37, acqDutyCalcM: "I37", acqDutyOvrAmt: "G38", acqDutyOvrM: "I38", acqDutyOvrNotesRow: 38, acqRowsStart: 39,
+      profStart: 71, civilStart: 378, statStart: 685, mktStart: 993, holdStart: 1031, bondStart: 1065,
+      hideRange: "V2:V1376", revParcelCol: "U",
+    };
+  }
+  return {
+    v27: true,
+    priceCell: "C4", landModeCell: "J3", nParcelsCell: "L3", dutyAggCell: "J125",
+    contMethCell: "C251", contAmtCell: "G253", contManCell: "G254", contProbeY: "Y251",
+    commRange: "E1180:F1181", holdOvrRange: "G1217:G1219", ltOvrCell: "G1217", crOvrCell: "G1219",
+    landGCell: "C9", landTranchesRange: "B11:H31", landTrInputRange: "B11:B30", landBalRow: 31,
+    acqGCell: "C126", acqStart: 128, acqDutyCalcM: "I128", acqDutyOvrAmt: "G129", acqDutyOvrM: "I129", acqDutyOvrNotesRow: 129, acqRowsStart: 130,
+    profStart: 260, civilStart: 567, statStart: 874, mktStart: 1182, holdStart: 1220, bondStart: 1254,
+    hideRange: "V2:V1565", revParcelCol: "T",
+  };
+}
+
+function getCostSections(v27 = isV27InlineLand, landMode = selectedLandMode) {
+  if (!v27) return BASE_COST_SECTIONS;
+  const isCplx = String(landMode || "Simple").trim().toLowerCase() === "complex";
+  return {
+    land:  { label: "1. Land Purchase",        gCell: isCplx ? "C34" : "C9",    rCell: null,    rStart: isCplx ? 35 : 11,   maxRows: isCplx ? 5 : 20, multiStage: false, minG: 1, maxG: isCplx ? 5 : 20, gKey: isCplx ? "land_c" : "land", rKey: null, gLbl: isCplx ? "Tranches / Parcel" : "Tranches", gstBasisCell: "G3", defaultGst: null, isComplexLandChild: isCplx },
+    acq:   { label: "2. Land Acquisition",     gCell: isCplx ? "C149" : "C126", rCell: null,    rStart: isCplx ? 150 : 128, maxRows: isCplx ? 8 : 20, multiStage: false, minG: 2, maxG: isCplx ? 8 : 20, gKey: isCplx ? "acq_c" : "acq",   rKey: null, gLbl: isCplx ? "Rows / Parcel" : "Rows",         gstBasisCell: "G125", defaultGst: "Y", isComplexLandChild: isCplx },
+    prof:  { label: "4. Professional Fees",    gCell: "C257",  rCell: "C258",   rStart: 260,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  gKey: "prof_g",  rKey: "prof_r",  gLbl: "Global",   gstBasisCell: "G256",  defaultGst: "Y"  },
+    civil: { label: "5. Civil & Landscaping",  gCell: "C564",  rCell: "C565",   rStart: 567,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  gKey: "civil_g", rKey: "civil_r", gLbl: "Global",   gstBasisCell: "G563",  defaultGst: "Y"  },
+    stat:  { label: "6. Statutory Fees",       gCell: "C871",  rCell: "C872",   rStart: 874,  maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  gKey: "stat_g",  rKey: "stat_r",  gLbl: "Global",   gstBasisCell: "G870",  defaultGst: "N"  },
+    mkt:   { label: "7. Marketing & Selling",  gCell: "C1178", rCell: null,     rStart: 1180, maxRows: 30,  multiStage: false, minG: 2, maxG: 30,  gKey: "mkt",     rKey: null,      gLbl: "Rows",     gstBasisCell: "G1177", defaultGst: "Y"  },
+    hold:  { label: "8. Land Holding",         gCell: "C1214", rCell: null,     rStart: 1216, maxRows: 30,  multiStage: false, minG: 4, maxG: 30,  gKey: "hold",    rKey: null,      gLbl: "Rows",     gstBasisCell: "G1213", defaultGst: "Y"  },
+    bond:  { label: "9. Bonds",                gCell: "C1251", rCell: "C1252",  rStart: 1254, maxRows: 300, multiStage: true,  minG: 0, maxG: 50,  gKey: "bond_g",  rKey: "bond_r",  gLbl: "Global",   gstBasisCell: "G1250", defaultGst: "N"  },
+  };
+}
+
+function getCostCols(v24 = isV24CostGST, v27 = isV27InlineLand) {
+  const hideRange = v27 ? "V2:V1565" : v24 ? "V2:V1376" : "U2:U1376";
+  const contMethCell = v27 ? "X251" : v24 ? "X62" : "W62";
   return v24
-    ? { liveCols: "P:Q", fundCol: "R", acqNotesCol: "R", priceExCell: "S4", stageCol: "T", hideRange: "V2:V1376", notesCol: "W", contMethCell: "X62", rowEndCol: "W", acqEndCol: "R", contEndCol: "R" }
-    : { liveCols: "O:P", fundCol: "Q", acqNotesCol: "Q", priceExCell: "R4", stageCol: "S", hideRange: "U2:U1376", notesCol: "V", contMethCell: "W62", rowEndCol: "V", acqEndCol: "Q", contEndCol: "Q" };
+    ? { liveCols: "P:Q", fundCol: "R", acqNotesCol: "R", priceExCell: "S4", stageCol: "T", hideRange, notesCol: "W", contMethCell, rowEndCol: "W", acqEndCol: "R", contEndCol: "R" }
+    : { liveCols: "O:P", fundCol: "Q", acqNotesCol: "Q", priceExCell: "R4", stageCol: "S", hideRange, notesCol: "V", contMethCell, rowEndCol: "V", acqEndCol: "Q", contEndCol: "Q" };
 }
 
 // ---------- Boot Initialization ----------
@@ -204,24 +247,23 @@ function wireUI() {
   $("btn-land-complex").addEventListener("click", () => applyLandMode("Complex"));
   $("sel-cont-meth").addEventListener("change", () => applyContingencyMethod($("sel-cont-meth").value));
 
-  // Land Parcels Tab (Complex Land Mode)
-  $("btn-lp-minus").addEventListener("click", () => { nudgeInput("in-lp-cnt", -1, 1, 10); applyLandParcelsCount(); });
-  $("btn-lp-plus").addEventListener("click", () => { nudgeInput("in-lp-cnt", +1, 1, 10); applyLandParcelsCount(); });
+  // Complex Land Controls (inside Costs panel)
+  $("btn-lp-minus").addEventListener("click", () => { nudgeInput("in-lp-cnt", -1, 1, isV27InlineLand ? 8 : 10); applyLandParcelsCount(); });
+  $("btn-lp-plus").addEventListener("click", () => { nudgeInput("in-lp-cnt", +1, 1, isV27InlineLand ? 8 : 10); applyLandParcelsCount(); });
   $("in-lp-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applyLandParcelsCount(); });
   $("btn-apply-lp").addEventListener("click", () => applyLandParcelsCount());
   $("btn-duty-indiv").addEventListener("click", () => applyDutyAgg("N"));
   $("btn-duty-agg").addEventListener("click", () => applyDutyAgg("Y"));
-  $("btn-solve-rlv-lp").addEventListener("click", () => solveRLV());
 
   // Costs: Cost Line Manager (exact sheet order, typeable + -/+ + Apply)
   $("sel-cost-sec").addEventListener("change", () => renderCostMgrState());
   $("btn-g-minus").addEventListener("click", () => {
-    const sp = COST_SECTIONS[$("sel-cost-sec").value];
+    const sp = getCostSections()[$("sel-cost-sec").value];
     nudgeInput("in-g-cnt", -1, sp.minG, sp.maxG);
     applyCostLinesFromInputs();
   });
   $("btn-g-plus").addEventListener("click", () => {
-    const sp = COST_SECTIONS[$("sel-cost-sec").value];
+    const sp = getCostSections()[$("sel-cost-sec").value];
     nudgeInput("in-g-cnt", +1, sp.minG, sp.maxG);
     applyCostLinesFromInputs();
   });
@@ -441,7 +483,6 @@ function setActiveContext(sheetName) {
   const map = {
     "Setup": "ctx-setup",
     "Costs": "ctx-costs",
-    "Land Parcels": "ctx-landparcels",
     "Critical Path": "ctx-cp",
     "Revenue": "ctx-revenue",
     "Loans": "ctx-loans",
@@ -607,7 +648,7 @@ function renderGstSettingsUI() {
   list.innerHTML = "";
   for (const key of GST_CATEGORY_KEYS) {
     if (key === "land" && !isV26MultiLand) continue;
-    const spec = COST_SECTIONS[key];
+    const spec = getCostSections()[key];
     const basis = currentGstBasis[key] || (key === "land" ? "Inc GST" : "Ex GST");
     const row = document.createElement("div");
     row.className = "gst-pref-row";
@@ -615,6 +656,16 @@ function renderGstSettingsUI() {
     const lbl = document.createElement("span");
     lbl.className = "gst-pref-lbl";
     lbl.textContent = spec.label;
+
+    if (key === "land" && isV27InlineLand && selectedLandMode === "Complex") {
+      const note = document.createElement("span");
+      note.className = "meta-text";
+      note.textContent = "Per-parcel on Costs";
+      row.appendChild(lbl);
+      row.appendChild(note);
+      list.appendChild(row);
+      continue;
+    }
 
     const seg = document.createElement("div");
     seg.className = "seg seg-compact";
@@ -634,7 +685,7 @@ function renderGstSettingsUI() {
 }
 
 async function applyCategoryGstBasis(catKey, basis) {
-  const spec = COST_SECTIONS[catKey];
+  const spec = getCostSections()[catKey];
   if (!spec || !spec.gstBasisCell) return;
   const target = normGstBasis(basis);
   currentGstBasis[catKey] = target;
@@ -681,9 +732,10 @@ async function applyAllGstBasis(basis) {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
       safeSuspend(app);
       try { wsC.protection.unprotect(); } catch (_) {}
+      const secs = getCostSections();
       for (const k of GST_CATEGORY_KEYS) {
-        if (k === "land" && !isV26MultiLand) continue;
-        wsC.getRange(COST_SECTIONS[k].gstBasisCell).values = [[target]];
+        if (k === "land" && (!isV26MultiLand || (isV27InlineLand && selectedLandMode === "Complex"))) continue;
+        wsC.getRange(secs[k].gstBasisCell).values = [[target]];
       }
       try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
       await ctx.sync();
@@ -743,10 +795,12 @@ function setEscModeUI(mode) {
 
 function setLandModeUI(mode) {
   selectedLandMode = String(mode || "Simple").trim().toLowerCase() === "complex" ? "Complex" : "Simple";
-  const isComplex = isV26MultiLand && selectedLandMode === "Complex";
+  const isComplex = (isV27InlineLand || isV26MultiLand) && selectedLandMode === "Complex";
   $("btn-land-simple").classList.toggle("active", !isComplex);
   $("btn-land-complex").classList.toggle("active", isComplex);
-  $("nav-landparcels").classList.toggle("hidden", !isComplex);
+  $("complex-land-controls").classList.toggle("hidden", !isComplex);
+  $("in-lp-cnt").max = isV27InlineLand ? "8" : "10";
+  renderCostMgrState();
 }
 
 function setDutyAggUI(yn) {
@@ -961,8 +1015,12 @@ async function refreshDashboard(silent = false) {
       const rProbeW62 = wsC.getRange("W62").load("formulas");
       const rProbeX62 = wsC.getRange("X62").load("formulas");
       const rProbeY62 = wsC.getRange("Y62").load("formulas");
+      const rProbeY251 = wsC.getRange("Y251").load("formulas");
       const rProbeG67 = wsC.getRange("G67").load("values");
+      const rProbeG256 = wsC.getRange("G256").load("values");
       const rProbeJ3 = wsC.getRange("J3").load("values");
+      const rProbeL3 = wsC.getRange("L3").load("values");
+      const rProbeJ125 = wsC.getRange("J125").load("values");
       const rProbeL4 = wsSet.getRange("L4").load("values");
       const rProbeR = wsR.getRange("E7").load("formulas");
       const rProbeRF7 = wsR.getRange("F7").load("formulas");
@@ -977,6 +1035,7 @@ async function refreshDashboard(silent = false) {
       const rMode20 = wsSet.getRange("C20").load("values");
       const rContOld = wsSet.getRange("C38").load("values");
       const rContNew = wsC.getRange("C62").load("values");
+      const rContNew27 = wsC.getRange("C251").load("values");
       const rChecksLblOld = wsSet.getRange("F5:F14").load("values");
       const rChecksValOld = wsSet.getRange("L5:L15").load("values");
       const rChecksLblNew = wsSet.getRange("F76:F85").load("values");
@@ -989,7 +1048,7 @@ async function refreshDashboard(silent = false) {
       const rCosts = wsSum.getRange("H38").load("values");
       const rKpiMain = wsSum.getRange("H41:H44").load("values");
 
-      const selCells = {
+      const selCellsLegacy = {
         land: wsC.getRange("C8").load("values"),
         acq: wsC.getRange("C35").load("values"),
         prof_g: wsC.getRange("C68").load("values"),
@@ -1003,9 +1062,29 @@ async function refreshDashboard(silent = false) {
         bond_g: wsC.getRange("C1062").load("values"),
         bond_r: wsC.getRange("C1063").load("values"),
       };
-      const gstBasisCells = {};
+      const selCellsV27 = {
+        land: wsC.getRange("C9").load("values"),
+        land_c: wsC.getRange("C34").load("values"),
+        acq: wsC.getRange("C126").load("values"),
+        acq_c: wsC.getRange("C149").load("values"),
+        prof_g: wsC.getRange("C257").load("values"),
+        prof_r: wsC.getRange("C258").load("values"),
+        civil_g: wsC.getRange("C564").load("values"),
+        civil_r: wsC.getRange("C565").load("values"),
+        stat_g: wsC.getRange("C871").load("values"),
+        stat_r: wsC.getRange("C872").load("values"),
+        mkt: wsC.getRange("C1178").load("values"),
+        hold: wsC.getRange("C1214").load("values"),
+        bond_g: wsC.getRange("C1251").load("values"),
+        bond_r: wsC.getRange("C1252").load("values"),
+      };
+      const gstBasisLegacy = {};
+      const gstBasisV27 = {};
+      const secsLegacy = getCostSections(false, "Simple");
+      const secsV27 = getCostSections(true, "Simple");
       for (const k of GST_CATEGORY_KEYS) {
-        gstBasisCells[k] = wsC.getRange(COST_SECTIONS[k].gstBasisCell).load("values");
+        gstBasisLegacy[k] = wsC.getRange(secsLegacy[k].gstBasisCell).load("values");
+        gstBasisV27[k] = wsC.getRange(secsV27[k].gstBasisCell).load("values");
       }
 
       await ctx.sync();
@@ -1014,31 +1093,36 @@ async function refreshDashboard(silent = false) {
       setActiveContext(wsActive.name);
 
       const g67Val = String(rProbeG67.values[0][0] || "").trim();
+      const g256Val = String(rProbeG256.values[0][0] || "").trim();
       const j3Val = String(rProbeJ3.values[0][0] || "").trim();
-      isV24CostGST = g67Val === "Ex GST" || g67Val === "Inc GST";
+      const l3Num = Number(rProbeL3.values[0][0]);
+      const fY251 = String(rProbeY251.formulas[0][0] || "").toUpperCase();
+      isV27InlineLand = (g256Val === "Ex GST" || g256Val === "Inc GST") && fY251.includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+      isV24CostGST = isV27InlineLand || g67Val === "Ex GST" || g67Val === "Inc GST";
       const f121 = String((isV24CostGST ? rProbeT121 : rProbeC).formulas[0][0] || "");
       const fG64 = String(rProbeG64.formulas[0][0] || "").toUpperCase();
       const fY62 = String(rProbeY62.formulas[0][0] || "").toUpperCase();
       const fX62 = String(rProbeX62.formulas[0][0] || "").toUpperCase();
       const fW62 = String(rProbeW62.formulas[0][0] || "").toUpperCase();
-      isV25MarginCol = isV24CostGST && fY62.includes("MATCH(C62");
-      isV26MultiLand = isV25MarginCol && (j3Val === "Simple" || j3Val === "Complex");
-      const fContProbe = isV25MarginCol ? fY62 : isV24CostGST ? fX62 : fW62;
+      isV25MarginCol = isV27InlineLand || (isV24CostGST && fY62.includes("MATCH(C62"));
+      isV26MultiLand = isV27InlineLand || (isV25MarginCol && (j3Val === "Simple" || j3Val === "Complex"));
+      const fContProbe = isV27InlineLand ? fY251 : isV25MarginCol ? fY62 : isV24CostGST ? fX62 : fW62;
       const escL4 = String(rProbeL4.values[0][0] || "").trim();
       const fE7 = String(rProbeR.formulas[0][0] || "").toUpperCase();
       const fF7 = String(rProbeRF7.formulas[0][0] || "").toUpperCase();
 
-      isV19Decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
+      isV19Decoupled = isV27InlineLand || (f121.includes("$C$69") && !f121.includes("$C$68"));
       isV20LinkedLots = fE7.startsWith("=") && fE7.includes("SETUP!L22");
-      isV22OverrideCont = fG64.includes("G65");
+      isV22OverrideCont = isV27InlineLand || fG64.includes("G65");
       isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
-      isV23ContOnCosts = fContProbe.includes("MATCH(C62");
+      isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
 
-      $("tpl-ver").textContent = isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String(rGstTreat.values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
       currentGstRate = Number.isFinite(gstRateNum) && gstRateNum > 0 ? gstRateNum : 0.1;
+      const gstBasisCells = isV27InlineLand ? gstBasisV27 : gstBasisLegacy;
       for (const k of GST_CATEGORY_KEYS) {
         if (k === "land" && !isV26MultiLand) {
           currentGstBasis[k] = "Inc GST";
@@ -1046,7 +1130,10 @@ async function refreshDashboard(silent = false) {
           currentGstBasis[k] = isV24CostGST ? normGstBasis(gstBasisCells[k].values[0][0]) : "Ex GST";
         }
       }
-      if (isV26MultiLand) {
+      if (isV27InlineLand) {
+        currentNParcels = Math.max(1, Math.min(8, l3Num || 2));
+        setDutyAggUI(rProbeJ125.values[0][0]);
+      } else if (isV26MultiLand) {
         try {
           const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
           const rLpCnt = wsLP.getRange("C4").load("values");
@@ -1073,7 +1160,7 @@ async function refreshDashboard(silent = false) {
       const nStages = Number(rStages.values[0][0]) || 10;
       const horizon = Number(rHoriz.values[0][0]) || 120;
       const mode = String((isV23ProtoA ? rMode18.values[0][0] : rMode20.values[0][0]) || "FEASIBILITY");
-      const contMeth = String((isV23ContOnCosts ? rContNew.values[0][0] : rContOld.values[0][0]) || "% of project costs (excl. land)");
+      const contMeth = String((isV27InlineLand ? rContNew27.values[0][0] : isV23ContOnCosts ? rContNew.values[0][0] : rContOld.values[0][0]) || "% of project costs (excl. land)");
       const rChecksLbl = isV23ProtoA ? rChecksLblNew : rChecksLblOld;
       const rChecksVal = isV23ProtoA ? rChecksValNew : rChecksValOld;
       const nSuper = Number(rSuper.values[0][0]) || 0;
@@ -1083,6 +1170,7 @@ async function refreshDashboard(silent = false) {
       currentNSuper = nSuper;
       currentNLoans = nLoans;
       currentSelectors = {};
+      const selCells = isV27InlineLand ? selCellsV27 : selCellsLegacy;
       for (const [k, rg] of Object.entries(selCells)) {
         currentSelectors[k] = Number(rg.values[0][0]) || 0;
       }
@@ -1116,7 +1204,7 @@ async function refreshDashboard(silent = false) {
 
 function renderCostMgrState() {
   const key = $("sel-cost-sec").value;
-  const spec = COST_SECTIONS[key];
+  const spec = getCostSections()[key];
   const gVal = currentSelectors[spec.gKey] ?? 0;
   $("lbl-g-stepper").textContent = spec.gLbl || "Global";
   const inG = $("in-g-cnt");
@@ -1142,21 +1230,28 @@ function renderCostMgrState() {
     $("cost-sec-meta").textContent = `${gVal}/${spec.maxG}`;
   }
 
+  const isComplexLand = isV27InlineLand && selectedLandMode === "Complex" && key === "land";
   const showGstShortcut = isV24CostGST && (key !== "land" || isV26MultiLand);
   $("cost-gst-shortcut").classList.toggle("hidden", !showGstShortcut);
   if (showGstShortcut) {
-    const basis = currentGstBasis[key] || (key === "land" ? "Inc GST" : "Ex GST");
     const pill = $("cost-gst-pill");
-    pill.textContent = basis;
-    pill.className = "badge " + (basis === "Inc GST" ? "badge-inc" : "badge-muted");
+    if (isComplexLand) {
+      pill.textContent = "Per-Parcel (Costs)";
+      pill.className = "badge badge-muted";
+    } else {
+      const basis = currentGstBasis[key] || (key === "land" ? "Inc GST" : "Ex GST");
+      pill.textContent = basis;
+      pill.className = "badge " + (basis === "Inc GST" ? "badge-inc" : "badge-muted");
+    }
   }
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v26";
+  $("tpl-ver").textContent = "v27";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
+  isV27InlineLand = true;
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = k === "land" ? "Inc GST" : "Ex GST";
   setLandModeUI("Simple");
   setDutyAggUI("N");
@@ -1375,31 +1470,47 @@ async function applyLandMode(mode) {
   try {
     await Excel.run(async (ctx) => {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
-      const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
-      const rCnt = wsLP.getRange("C4").load("values");
-      await ctx.sync();
-      const nParcels = Math.max(1, Math.min(10, Number(rCnt.values[0][0]) || 2));
-
-      await runWithManualCalc(ctx, async () => {
+      if (isV27InlineLand) {
+        const lay = getCostLayout(true);
+        await runWithManualCalc(ctx, async () => {
+          try { wsC.protection.unprotect(); } catch (_) {}
+          try { wsR.protection.unprotect(); } catch (_) {}
+          wsC.getRange("J3").values = [[target]];
+          wsR.getRange(`${lay.revParcelCol}:${lay.revParcelCol}`).columnHidden = !isComplex;
+          try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+          try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+        });
+        const rgH = wsC.getRange(lay.hideRange).load("values");
+        await ctx.sync();
+        safeSuspendScreenOnly(ctx.workbook.application);
         try { wsC.protection.unprotect(); } catch (_) {}
-        try { wsLP.protection.unprotect(); } catch (_) {}
-        try { wsR.protection.unprotect(); } catch (_) {}
-
-        wsC.getRange("J3").values = [[target]];
-        wsLP.visibility = isComplex ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
-        wsR.getRange("U:U").columnHidden = !isComplex;
-        hideBlockRange(wsLP, 8, nParcels, 10);
-
+        applyHideRuns(wsC, rgH.values, 2);
         try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
-        try { wsLP.protection.protect(protectOptsFor("Land Parcels")); } catch (_) {}
-        try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
-      });
+        await ctx.sync();
+      } else {
+        const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
+        const rCnt = wsLP.getRange("C4").load("values");
+        await ctx.sync();
+        const nParcels = Math.max(1, Math.min(10, Number(rCnt.values[0][0]) || 2));
+        await runWithManualCalc(ctx, async () => {
+          try { wsC.protection.unprotect(); } catch (_) {}
+          try { wsLP.protection.unprotect(); } catch (_) {}
+          try { wsR.protection.unprotect(); } catch (_) {}
+          wsC.getRange("J3").values = [[target]];
+          wsLP.visibility = isComplex ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
+          wsR.getRange("U:U").columnHidden = !isComplex;
+          hideBlockRange(wsLP, 8, nParcels, 10);
+          try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+          try { wsLP.protection.protect(protectOptsFor("Land Parcels")); } catch (_) {}
+          try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+        });
+      }
     });
     setStatus(
       isComplex
-        ? `Complex Land Mode active (Land Parcels tab & Revenue Parent Parcel shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
-        : `Simple Land Mode active (Land Parcels hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
+        ? `Complex Land Mode active (multi-parcel Costs & Revenue Parent Parcel shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        : `Simple Land Mode active in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
       "ok"
     );
     refreshKpisOnly();
@@ -1412,9 +1523,10 @@ async function applyLandMode(mode) {
 
 async function applyLandParcelsCount() {
   if (!inExcel || !isV26MultiLand || busy) return;
+  const maxP = isV27InlineLand ? 8 : 10;
   const nextVal = parseInt($("in-lp-cnt").value, 10);
-  if (!Number.isFinite(nextVal) || nextVal < 1 || nextVal > 10) {
-    setStatus("Land parcels must be between 1 and 10.", "err");
+  if (!Number.isFinite(nextVal) || nextVal < 1 || nextVal > maxP) {
+    setStatus(`Land parcels must be between 1 and ${maxP}.`, "err");
     return;
   }
   busy = true;
@@ -1422,13 +1534,30 @@ async function applyLandParcelsCount() {
   setStatus(`Setting Land Parcels to ${nextVal}...`);
   try {
     await Excel.run(async (ctx) => {
-      const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
-      await runWithManualCalc(ctx, async () => {
-        try { wsLP.protection.unprotect(); } catch (_) {}
-        wsLP.getRange("C4").values = [[nextVal]];
-        hideBlockRange(wsLP, 8, nextVal, 10);
-        try { wsLP.protection.protect(protectOptsFor("Land Parcels")); } catch (_) {}
-      });
+      if (isV27InlineLand) {
+        const wsC = ctx.workbook.worksheets.getItem("Costs");
+        const lay = getCostLayout(true);
+        await runWithManualCalc(ctx, async () => {
+          try { wsC.protection.unprotect(); } catch (_) {}
+          wsC.getRange("L3").values = [[nextVal]];
+          try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+        });
+        const rgH = wsC.getRange(lay.hideRange).load("values");
+        await ctx.sync();
+        safeSuspendScreenOnly(ctx.workbook.application);
+        try { wsC.protection.unprotect(); } catch (_) {}
+        applyHideRuns(wsC, rgH.values, 2);
+        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+        await ctx.sync();
+      } else {
+        const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
+        await runWithManualCalc(ctx, async () => {
+          try { wsLP.protection.unprotect(); } catch (_) {}
+          wsLP.getRange("C4").values = [[nextVal]];
+          hideBlockRange(wsLP, 8, nextVal, 10);
+          try { wsLP.protection.protect(protectOptsFor("Land Parcels")); } catch (_) {}
+        });
+      }
     });
     currentNParcels = nextVal;
     $("in-lp-cnt").value = String(nextVal);
@@ -1451,11 +1580,12 @@ async function applyDutyAgg(yn) {
   try {
     await Excel.run(async (ctx) => {
       const app = ctx.workbook.application;
-      const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
+      const wsTarget = ctx.workbook.worksheets.getItem(isV27InlineLand ? "Costs" : "Land Parcels");
+      const cellAddr = isV27InlineLand ? "J125" : "I4";
       safeSuspend(app);
-      try { wsLP.protection.unprotect(); } catch (_) {}
-      wsLP.getRange("I4").values = [[target]];
-      try { wsLP.protection.protect(protectOptsFor("Land Parcels")); } catch (_) {}
+      try { wsTarget.protection.unprotect(); } catch (_) {}
+      wsTarget.getRange(cellAddr).values = [[target]];
+      try { wsTarget.protection.protect(protectOptsFor(isV27InlineLand ? "Costs" : "Land Parcels")); } catch (_) {}
       await ctx.sync();
     });
     setStatus(`Transfer Duty set to ${target === "Y" ? "Aggregated" : "Per Parcel"} in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
@@ -1652,12 +1782,13 @@ async function applyStagesCount() {
       const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
       const wsSS = ctx.workbook.worksheets.getItem("Stage Summary");
 
+      const secs = getCostSections(isV27InlineLand, selectedLandMode);
       const rOldStg = wsSet.getRange("H20").load("values");
       const rSel = [
-        wsC.getRange("C69").load("values"),
-        wsC.getRange("C376").load("values"),
-        wsC.getRange("C683").load("values"),
-        wsC.getRange("C1063").load("values"),
+        wsC.getRange(secs.prof.rCell).load("values"),
+        wsC.getRange(secs.civil.rCell).load("values"),
+        wsC.getRange(secs.stat.rCell).load("values"),
+        wsC.getRange(secs.bond.rCell).load("values"),
       ];
       await ctx.sync();
 
@@ -1678,10 +1809,10 @@ async function applyStagesCount() {
         wsSet.getRange("H20").values = [[nStages]];
         syncSetupStageRows(wsSet, nStages);
         if (isV19Decoupled) {
-          hideBlockDelta(wsC, 121, oldStages * pr, nStages * pr, 250);
-          hideBlockDelta(wsC, 428, oldStages * cr, nStages * cr, 250);
-          hideBlockDelta(wsC, 735, oldStages * sr, nStages * sr, 250);
-          hideBlockDelta(wsC, 1115, oldStages * br, nStages * br, 250);
+          hideBlockDelta(wsC, secs.prof.rStart + 50, oldStages * pr, nStages * pr, 250);
+          hideBlockDelta(wsC, secs.civil.rStart + 50, oldStages * cr, nStages * cr, 250);
+          hideBlockDelta(wsC, secs.stat.rStart + 50, oldStages * sr, nStages * sr, 250);
+          hideBlockDelta(wsC, secs.bond.rStart + 50, oldStages * br, nStages * br, 250);
         }
         hideBlockDelta(wsR, 7, oldStages, nStages, 50);
         hideBlockDelta(wsCP, 19, oldStages, nStages, 50);
@@ -2101,7 +2232,7 @@ async function applyCostLinesFromInputs() {
   if (busy) return;
 
   const key = $("sel-cost-sec").value;
-  const spec = COST_SECTIONS[key];
+  const spec = getCostSections()[key];
   const reqG = parseInt($("in-g-cnt").value, 10);
   const reqR = spec.multiStage ? parseInt($("in-r-cnt").value, 10) : 0;
 
@@ -2125,6 +2256,23 @@ async function applyCostLinesFromInputs() {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
 
       const oldR = spec.multiStage ? (currentSelectors[spec.rKey] ?? 0) : 0;
+
+      if (spec.isComplexLandChild) {
+        const lay = getCostLayout(true);
+        await runWithManualCalc(ctx, async () => {
+          try { wsC.protection.unprotect(); } catch (_) {}
+          wsC.getRange(spec.gCell).values = [[reqG]];
+          try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+        });
+        const rgH = wsC.getRange(lay.hideRange).load("values");
+        await ctx.sync();
+        safeSuspendScreenOnly(app);
+        try { wsC.protection.unprotect(); } catch (_) {}
+        applyHideRuns(wsC, rgH.values, 2);
+        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+        await ctx.sync();
+        return;
+      }
 
       // Fast Path A: non-staged OR v19/v20/v21 decoupled Global-only edit
       if (!spec.multiStage || (isV19Decoupled && reqR === oldR)) {
@@ -2505,7 +2653,8 @@ async function solveRLV() {
       const wsF = ctx.workbook.worksheets.getItem("Funding");
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const wsRLV = ctx.workbook.worksheets.getItem("RLV");
-      const wsLP = isV26MultiLand ? ctx.workbook.worksheets.getItem("Land Parcels") : null;
+      const secs = getCostSections(isV27InlineLand, selectedLandMode);
+      const wsLP = (isV26MultiLand && !isV27InlineLand) ? ctx.workbook.worksheets.getItem("Land Parcels") : null;
 
       const reprot = await unprotectSheets(ctx, wsLP ? ["Costs", "Land Parcels", "RLV"] : ["Costs", "RLV"]);
 
@@ -2517,16 +2666,18 @@ async function solveRLV() {
 
       rPx.load(["formulas", "values"]);
       rPxEx.load("values"); rLandMode.load("values"); rTgt.load("values"); rSlope.load("values"); rGap.load("values");
-      const rLpCnt = wsLP ? wsLP.getRange("C4").load("values") : null;
+      const rLpCnt = isV27InlineLand ? wsC.getRange("L3").load("values") : wsLP ? wsLP.getRange("C4").load("values") : null;
       const rLpPrices = wsLP ? wsLP.getRange("E8:E17").load(["formulas", "values"]) : null;
+      const rV27Prices = isV27InlineLand ? Array.from({ length: 8 }, (_, i) => wsC.getRange(`C${36 + i * 11}`).load(["formulas", "values"])) : null;
       await ctx.sync();
 
       const isComplexLand = isV26MultiLand && String(rLandMode.values[0][0] || "").trim().toLowerCase() === "complex";
       const origFormula = rPx.formulas[0][0];
       const origNum = Number(rPx.values[0][0]) || 0;
-      const origLpFormulas = rLpPrices ? rLpPrices.formulas.map((r) => [r[0]]) : null;
-      const origLpVals = rLpPrices ? rLpPrices.values.map((r) => Number(r[0]) || 0) : null;
-      const nParcels = rLpCnt ? Math.max(1, Math.min(10, Number(rLpCnt.values[0][0]) || 2)) : 1;
+      const origLpFormulas = rV27Prices ? rV27Prices.map((r) => [r.formulas[0][0]]) : rLpPrices ? rLpPrices.formulas.map((r) => [r[0]]) : null;
+      const origLpVals = rV27Prices ? rV27Prices.map((r) => Number(r.values[0][0]) || 0) : rLpPrices ? rLpPrices.values.map((r) => Number(r[0]) || 0) : null;
+      const maxP = isV27InlineLand ? 8 : 10;
+      const nParcels = rLpCnt ? Math.max(1, Math.min(maxP, Number(rLpCnt.values[0][0]) || 2)) : 1;
       const tgt = Number(rTgt.values[0][0]) || 0.2;
       let p0 = Number(rPxEx.values[0][0]) || 0;
       const ratio = (p0 > 0 && origNum > 0) ? (origNum / p0) : 1;
@@ -2546,16 +2697,24 @@ async function solveRLV() {
       const baseP0 = p0;
 
       const evalPrice = async (priceEx) => {
-        if (isComplexLand && wsLP && origLpVals) {
-          const out = origLpFormulas.map((r) => [r[0]]);
-          if (baseP0 > 0 && lpTotalEntered > 0) {
-            const scale = priceEx / baseP0;
-            for (let i = 0; i < nParcels; i++) out[i][0] = origLpVals[i] * scale;
-          } else {
+        if (isComplexLand && origLpVals) {
+          if (isV27InlineLand) {
+            const scale = (baseP0 > 0 && lpTotalEntered > 0) ? (priceEx / baseP0) : 0;
             const per = priceEx / nParcels;
-            for (let i = 0; i < nParcels; i++) out[i][0] = per;
+            for (let i = 0; i < nParcels; i++) {
+              wsC.getRange(`C${36 + i * 11}`).values = [[scale > 0 ? origLpVals[i] * scale : per]];
+            }
+          } else if (wsLP) {
+            const out = origLpFormulas.map((r) => [r[0]]);
+            if (baseP0 > 0 && lpTotalEntered > 0) {
+              const scale = priceEx / baseP0;
+              for (let i = 0; i < nParcels; i++) out[i][0] = origLpVals[i] * scale;
+            } else {
+              const per = priceEx / nParcels;
+              for (let i = 0; i < nParcels; i++) out[i][0] = per;
+            }
+            wsLP.getRange("E8:E17").formulas = out;
           }
-          wsLP.getRange("E8:E17").formulas = out;
         } else {
           rPx.values = [[priceEx * ratio]];
         }
@@ -2588,8 +2747,12 @@ async function solveRLV() {
         wsRLV.getRange("E22").values = [[runs]];
         resultMsg = `RLV solved: ${fmtCurrency(p1)} ex GST (${runs} runs · ${((performance.now() - t0) / 1000).toFixed(1)}s)`;
       } finally {
-        if (isComplexLand && wsLP && origLpFormulas) {
-          wsLP.getRange("E8:E17").formulas = origLpFormulas;
+        if (isComplexLand && origLpFormulas) {
+          if (isV27InlineLand) {
+            for (let i = 0; i < 8; i++) wsC.getRange(`C${36 + i * 11}`).formulas = [[origLpFormulas[i][0]]];
+          } else if (wsLP) {
+            wsLP.getRange("E8:E17").formulas = origLpFormulas;
+          }
         } else {
           rPx.formulas = [[origFormula]];
         }
@@ -2636,10 +2799,11 @@ async function linkTimingFromCriticalPath(scope = "all") {
       const stgCol = getCostCols().stageCol;
       let blocks = [];
       if (scope === "all") {
+        const secs = getCostSections(isV27InlineLand, selectedLandMode);
         blocks = [
-          { key: "PROF", rStart: 71, rEnd: 370 },
-          { key: "CIVIL", rStart: 378, rEnd: 677 },
-          { key: "STAT", rStart: 685, rEnd: 984 },
+          { key: "PROF", rStart: secs.prof.rStart, rEnd: secs.prof.rStart + 299 },
+          { key: "CIVIL", rStart: secs.civil.rStart, rEnd: secs.civil.rStart + 299 },
+          { key: "STAT", rStart: secs.stat.rStart, rEnd: secs.stat.rStart + 299 },
         ].map((b) => ({
           ...b,
           rgD: wsC.getRange(`D${b.rStart}:D${b.rEnd}`).load("values"),
@@ -2748,28 +2912,38 @@ async function readWorkbookDeal(ctx) {
   const rProbeW62 = wsC.getRange("W62").load("formulas");
   const rProbeX62 = wsC.getRange("X62").load("formulas");
   const rProbeY62 = wsC.getRange("Y62").load("formulas");
+  const rProbeY251 = wsC.getRange("Y251").load("formulas");
   const rProbeG67 = wsC.getRange("G67").load("values");
+  const rProbeG256 = wsC.getRange("G256").load("values");
   const rProbeJ3 = wsC.getRange("J3").load("values");
+  const rProbeL3 = wsC.getRange("L3").load("values");
+  const rProbeJ125 = wsC.getRange("J125").load("values");
   const rProbeL4 = wsSet.getRange("L4").load("values");
   await ctx.sync();
 
-  const v24 = ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
-  const cc = getCostCols(v24);
+  const g256Val = String(rProbeG256.values[0][0] || "").trim();
+  const j3Val = String(rProbeJ3.values[0][0] || "").trim();
+  const l3Num = Number(rProbeL3.values[0][0]);
+  const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+  const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
+  const cc = getCostCols(v24, v27);
+  const lay = getCostLayout(v27);
+  const secs = getCostSections(v27, "Simple");
   const f121 = String((v24 ? rProbeT121 : rProbe).formulas[0][0] || "");
-  const decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
+  const decoupled = v27 || (f121.includes("$C$69") && !f121.includes("$C$68"));
   const escL4Val = String(rProbeL4.values[0][0] || "").trim();
   const protoA = escL4Val === "Simple" || escL4Val === "Complex";
-  const v25 = v24 && String(rProbeY62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
-  const j3Val = String(rProbeJ3.values[0][0] || "").trim();
-  const v26 = v25 && (j3Val === "Simple" || j3Val === "Complex");
-  const contProbe = v25 ? rProbeY62 : v24 ? rProbeX62 : rProbeW62;
-  const contOnCosts = String(contProbe.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
+  const v25 = v27 || (v24 && String(rProbeY62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62"));
+  const v26 = v27 || (v25 && (j3Val === "Simple" || j3Val === "Complex"));
+  const contProbe = v27 ? rProbeY251 : v25 ? rProbeY62 : v24 ? rProbeX62 : rProbeW62;
+  const contOnCosts = v27 || String(contProbe.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
   isV19Decoupled = decoupled;
   isV23ProtoA = protoA;
   isV23ContOnCosts = contOnCosts;
   isV24CostGST = v24;
   isV25MarginCol = v25;
   isV26MultiLand = v26;
+  isV27InlineLand = v27;
 
   const sSetupCD = wsSet.getRange("C5:D58").load("formulas");
   const sSetupEscSmp = wsSet.getRange("J5:L6").load("formulas");
@@ -2777,40 +2951,44 @@ async function readWorkbookDeal(ctx) {
   const sSetupNStg = wsSet.getRange("H20").load("values");
   const sSetupStg = wsSet.getRange("H22:M71").load(["formulas", "values"]);
   const sActM = wsCR.getRange("D5").load("formulas");
-  const cContSettings = wsC.getRange("C62:F62").load("formulas");
-  const cCommSettings = wsC.getRange("E991:F992").load("formulas");
+  const cContSettings = wsC.getRange(`${lay.contMethCell}:F${lay.contMethCell.slice(1)}`).load("formulas");
+  const cCommSettings = wsC.getRange(lay.commRange).load("formulas");
 
-  const cPrice = wsC.getRange("C4").load("formulas");
+  const cPrice = wsC.getRange(lay.priceCell).load("formulas");
   const cSelCells = [
-    wsC.getRange("C8"), wsC.getRange("C35"), wsC.getRange("C68"), wsC.getRange("C69"),
-    wsC.getRange("C375"), wsC.getRange("C376"), wsC.getRange("C682"), wsC.getRange("C683"),
-    wsC.getRange("C989"), wsC.getRange("C1025"), wsC.getRange("C1062"), wsC.getRange("C1063")
+    wsC.getRange(lay.landGCell), wsC.getRange(lay.acqGCell),
+    wsC.getRange(secs.prof.gCell), wsC.getRange(secs.prof.rCell),
+    wsC.getRange(secs.civil.gCell), wsC.getRange(secs.civil.rCell),
+    wsC.getRange(secs.stat.gCell), wsC.getRange(secs.stat.rCell),
+    wsC.getRange(secs.mkt.gCell), wsC.getRange(secs.hold.gCell),
+    wsC.getRange(secs.bond.gCell), wsC.getRange(secs.bond.rCell),
   ];
   cSelCells.forEach((r) => r.load("values"));
   const cGstBasis = {};
   if (v24) {
     for (const k of GST_CATEGORY_KEYS) {
       if (k === "land" && !v26) continue;
-      cGstBasis[k] = wsC.getRange(COST_SECTIONS[k].gstBasisCell).load("values");
+      cGstBasis[k] = wsC.getRange(secs[k].gstBasisCell).load("values");
     }
   }
-  const wsLP = v26 ? ctx.workbook.worksheets.getItem("Land Parcels") : null;
+  const wsLP = (v26 && !v27) ? ctx.workbook.worksheets.getItem("Land Parcels") : null;
   const rLpHead = wsLP ? wsLP.getRange("C4:I4").load("values") : null;
   const rLpRows = wsLP ? wsLP.getRange("C8:P17").load("formulas") : null;
-  const rRevStgP = v26 ? wsR.getRange("U7:U56").load("values") : null;
-  const rRevSupP = v26 ? wsR.getRange("U62:U111").load("values") : null;
+  const rV27ParcelCtrl = v27 ? [wsC.getRange("C34").load("values"), wsC.getRange("C149").load("values"), wsC.getRange("B35:N122").load("formulas"), wsC.getRange("B150:R245").load("formulas")] : null;
+  const rRevStgP = v26 ? wsR.getRange(`${lay.revParcelCol}7:${lay.revParcelCol}56`).load("values") : null;
+  const rRevSupP = v26 ? wsR.getRange(`${lay.revParcelCol}62:${lay.revParcelCol}111`).load("values") : null;
 
-  const cLand = wsC.getRange("B10:H30").load("formulas");
-  const cAcq = wsC.getRange(`B37:${cc.acqEndCol}56`).load("formulas");
-  const cCont = wsC.getRange(`I64:${cc.contEndCol}64`).load("formulas");
-  const cContMan = wsC.getRange("G65").load("formulas");
-  const cProf = wsC.getRange(`B71:${cc.rowEndCol}370`).load("formulas");
-  const cCiv = wsC.getRange(`B378:${cc.rowEndCol}677`).load("formulas");
-  const cStat = wsC.getRange(`B685:${cc.rowEndCol}984`).load("formulas");
-  const cMkt = wsC.getRange(`B993:${cc.rowEndCol}1020`).load("formulas");
-  const cHoldOvr = wsC.getRange("G1028:G1030").load("formulas");
-  const cHold = wsC.getRange(`B1031:${cc.rowEndCol}1056`).load("formulas");
-  const cBond = wsC.getRange(`B1065:${cc.rowEndCol}1364`).load("formulas");
+  const cLand = wsC.getRange(lay.landTranchesRange).load("formulas");
+  const cAcq = wsC.getRange(`B${lay.acqStart}:${cc.acqEndCol}${lay.acqStart + 19}`).load("formulas");
+  const cCont = wsC.getRange(`I${lay.contAmtCell.slice(1)}:${cc.contEndCol}${lay.contAmtCell.slice(1)}`).load("formulas");
+  const cContMan = wsC.getRange(lay.contManCell).load("formulas");
+  const cProf = wsC.getRange(`B${lay.profStart}:${cc.rowEndCol}${lay.profStart + 299}`).load("formulas");
+  const cCiv = wsC.getRange(`B${lay.civilStart}:${cc.rowEndCol}${lay.civilStart + 299}`).load("formulas");
+  const cStat = wsC.getRange(`B${lay.statStart}:${cc.rowEndCol}${lay.statStart + 299}`).load("formulas");
+  const cMkt = wsC.getRange(`B${lay.mktStart}:${cc.rowEndCol}${lay.mktStart + 27}`).load("formulas");
+  const cHoldOvr = wsC.getRange(lay.holdOvrRange).load("formulas");
+  const cHold = wsC.getRange(`B${lay.holdStart}:${cc.rowEndCol}${lay.holdStart + 25}`).load("formulas");
+  const cBond = wsC.getRange(`B${lay.bondStart}:${cc.rowEndCol}${lay.bondStart + 299}`).load("formulas");
 
   const rRevStg = wsR.getRange("E7:R56").load(["formulas", "values"]);
   const rTieC4 = wsR.getRange("C4").load("values");
@@ -3034,7 +3212,49 @@ async function readWorkbookDeal(ctx) {
   }
 
   let landParcelsObj = null;
-  if (v26 && rLpHead && rLpRows) {
+  if (v27 && rV27ParcelCtrl) {
+    const nP = Math.max(1, Math.min(8, l3Num || 2));
+    const nTrC = Math.max(1, Math.min(5, Number(rV27ParcelCtrl[0].values[0][0]) || 2));
+    const nAcqC = Math.max(2, Math.min(8, Number(rV27ParcelCtrl[1].values[0][0]) || 4));
+    const aggD = String(rProbeJ125.values[0][0] || "N").trim().toUpperCase() === "Y" ? "Y" : "N";
+    const lpF = rV27ParcelCtrl[2].formulas;
+    const acqF = rV27ParcelCtrl[3].formulas;
+    const parcels = [];
+    for (let p = 0; p < nP; p++) {
+      const bi = p * 11;
+      const ai = p * 12;
+      const hdr = lpF[bi];
+      const px = lpF[bi + 1];
+      const trs = [];
+      for (let t = 0; t < nTrC; t++) {
+        const tr = lpF[bi + 3 + t];
+        trs.push({ idx: t + 1, gl: clean(tr[0]), desc: clean(tr[2]), type: clean(tr[3]), pct: clean(tr[4]), amt: clean(tr[5]), month: clean(tr[6]) });
+      }
+      const acqRows = [];
+      for (let k = 0; k < Math.max(0, nAcqC - 2); k++) {
+        const ar = acqF[ai + 4 + k];
+        acqRows.push({
+          idx: k + 1, gl: clean(ar[0]), desc: clean(ar[2]), qty_basis: clean(ar[3]), qty: clean(ar[4]), amt: clean(ar[5]),
+          start_m: clean(ar[7]), span: clean(ar[8]), scurve: clean(ar[9]), esc: clean(ar[10]), gst: normGstFlag(ar[11], "Y"), notes: clean(ar[16]),
+        });
+      }
+      parcels.push({
+        idx: p + 1,
+        name: clean(hdr[1]) || `Parcel ${p + 1}`,
+        gst_treatment: clean(hdr[2]) || "Taxable Supply (Full GST)",
+        gst_basis: normGstBasis(hdr[4]),
+        ms_override: clean(hdr[6]),
+        price: clean(px[1]),
+        tranches: trs,
+        settlement_month: clean(lpF[bi + 8][6]),
+        duty_month: clean(acqF[ai + 2][7]),
+        duty_override: clean(acqF[ai + 3][5]),
+        duty_notes: clean(acqF[ai + 3][16]),
+        acq_rows: acqRows,
+      });
+    }
+    landParcelsObj = { num_parcels: nP, tranches_per_parcel: nTrC, acq_rows_per_parcel: nAcqC, aggregate_duty: aggD, parcels };
+  } else if (v26 && rLpHead && rLpRows) {
     const nP = Math.max(1, Math.min(10, Number(rLpHead.values[0][0]) || 2));
     const aggD = String(rLpHead.values[0][6] || "N").trim().toUpperCase() === "Y" ? "Y" : "N";
     const parcels = [];
@@ -3057,7 +3277,7 @@ async function readWorkbookDeal(ctx) {
 
   return {
     meta: {
-      schema_version: v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -3115,19 +3335,19 @@ async function readWorkbookDeal(ctx) {
         override_start_m: clean(cAcq.formulas[1][7]),
         override_notes: clean(cAcq.formulas[1][acqNotesIdx]),
       },
-      acq_rows: readSimpleCostRows(cAcq.formulas.slice(2), 39, Math.max(0, sel.acq - 2), false, acqNotesIdx, "Y"),
+      acq_rows: readSimpleCostRows(cAcq.formulas.slice(2), lay.acqRowsStart, Math.max(0, sel.acq - 2), false, acqNotesIdx, "Y"),
       contingency: {
         manual_override: clean(cContMan.formulas[0][0]),
         start_m: clean(cCont.formulas[0][0]), span: clean(cCont.formulas[0][1]),
         scurve: clean(cCont.formulas[0][2]), esc: clean(cCont.formulas[0][3]), notes: clean(cCont.formulas[0][contNotesIdx]),
       },
-      prof_rows: readMultiCostRows(cProf.formulas, 71, sel.prof_g, sel.prof_r, "Y"),
-      civil_rows: readMultiCostRows(cCiv.formulas, 378, sel.civil_g, sel.civil_r, "Y"),
-      stat_rows: readMultiCostRows(cStat.formulas, 685, sel.stat_g, sel.stat_r, "N"),
-      mkt_rows: readSimpleCostRows(cMkt.formulas, 993, Math.max(0, sel.mkt - 2), true, stdNotesIdx, "Y"),
+      prof_rows: readMultiCostRows(cProf.formulas, lay.profStart, sel.prof_g, sel.prof_r, "Y"),
+      civil_rows: readMultiCostRows(cCiv.formulas, lay.civilStart, sel.civil_g, sel.civil_r, "Y"),
+      stat_rows: readMultiCostRows(cStat.formulas, lay.statStart, sel.stat_g, sel.stat_r, "N"),
+      mkt_rows: readSimpleCostRows(cMkt.formulas, lay.mktStart, Math.max(0, sel.mkt - 2), true, stdNotesIdx, "Y"),
       hold_overrides: { lt_override: clean(cHoldOvr.formulas[0][0]), cr_override: clean(cHoldOvr.formulas[2][0]) },
-      hold_rows: readSimpleCostRows(cHold.formulas, 1031, Math.max(0, sel.hold - 4), true, stdNotesIdx, "Y"),
-      bond_rows: readMultiCostRows(cBond.formulas, 1065, sel.bond_g, sel.bond_r, "N"),
+      hold_rows: readSimpleCostRows(cHold.formulas, lay.holdStart, Math.max(0, sel.hold - 4), true, stdNotesIdx, "Y"),
+      bond_rows: readMultiCostRows(cBond.formulas, lay.bondStart, sel.bond_g, sel.bond_r, "N"),
     },
     revenue: { tie_to_lots: revTied, stages: revStages, num_superlots: nSuper, superlots: revSuperlots },
     critical_path: { assumptions: cpAssump, overrides: cpOvrs },
@@ -3397,24 +3617,32 @@ async function importDealJSON(deal) {
       const pW62 = wsC.getRange("W62").load("formulas");
       const pX62 = wsC.getRange("X62").load("formulas");
       const pY62 = wsC.getRange("Y62").load("formulas");
+      const pY251 = wsC.getRange("Y251").load("formulas");
       const pG67 = wsC.getRange("G67").load("values");
+      const pG256 = wsC.getRange("G256").load("values");
       const pJ3 = wsC.getRange("J3").load("values");
+      const pL3 = wsC.getRange("L3").load("values");
       const pL4 = wsSet.getRange("L4").load("values");
       const pR = wsR.getRange("E7").load("formulas");
       await ctx.sync();
-      const v24 = ["Ex GST", "Inc GST"].includes(String(pG67.values[0][0] || "").trim());
-      const cc = getCostCols(v24);
+      const g256Now = String(pG256.values[0][0] || "").trim();
+      const j3Now = String(pJ3.values[0][0] || "").trim();
+      const l3Now = Number(pL3.values[0][0]);
+      const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
+      const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(pG67.values[0][0] || "").trim());
+      const cc = getCostCols(v24, v27);
+      const lay = getCostLayout(v27);
+      const secs = getCostSections(v27, "Simple");
       const srcSchemaV11 = parseFloat(deal?.meta?.schema_version || "1.0") >= 1.1 || Boolean(deal?.costs?.gst_basis);
       const f121Now = String((v24 ? pT121 : pC).formulas[0][0] || "");
-      const decoupled = f121Now.includes("$C$69") && !f121Now.includes("$C$68");
+      const decoupled = v27 || (f121Now.includes("$C$69") && !f121Now.includes("$C$68"));
       const linkedLots = String(pR.formulas[0][0] || "").toUpperCase().includes("SETUP!L22");
       const escL4Now = String(pL4.values[0][0] || "").trim();
       const protoA = escL4Now === "Simple" || escL4Now === "Complex";
-      const v25 = v24 && String(pY62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
-      const j3Now = String(pJ3.values[0][0] || "").trim();
-      const v26 = v25 && (j3Now === "Simple" || j3Now === "Complex");
-      const contProbe = v25 ? pY62 : v24 ? pX62 : pW62;
-      const contOnCosts = String(contProbe.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
+      const v25 = v27 || (v24 && String(pY62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62"));
+      const v26 = v27 || (v25 && (j3Now === "Simple" || j3Now === "Complex"));
+      const contProbe = v27 ? pY251 : v25 ? pY62 : v24 ? pX62 : pW62;
+      const contOnCosts = v27 || String(contProbe.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
       isV19Decoupled = decoupled;
       isV20LinkedLots = linkedLots;
       isV23ProtoA = protoA;
@@ -3422,8 +3650,15 @@ async function importDealJSON(deal) {
       isV24CostGST = v24;
       isV25MarginCol = v25;
       isV26MultiLand = v26;
+      isV27InlineLand = v27;
 
-      const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[expandRowFormula(val, rn)]]; };
+      const srcSchemaV13 = parseFloat(deal?.meta?.schema_version || "1.0") >= 1.3;
+      const shiftCostsRowV27 = (rn) => (rn <= 4 ? rn : rn <= 32 ? rn + 1 : rn <= 57 ? rn + 91 : rn + 189);
+      const shiftCostsRefFormula = (val) => {
+        if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=") || !val.includes("Costs!")) return val;
+        return val.replace(/(Costs!\$?[A-Z]{1,3}\$?)(\d+)/g, (_, p, r) => `${p}${shiftCostsRowV27(Number(r))}`);
+      };
+      const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[shiftCostsRefFormula(expandRowFormula(val, rn))]]; };
 
       // 1. Setup
       setStatus("1/6 Importing Setup & Stages...");
@@ -3481,12 +3716,13 @@ async function importDealJSON(deal) {
           setOne(wsSet, "C37", st.cr_val_override);
           setOne(wsSet, "C39", st.cr_rate);
 
-          setOne(wsC, "C62", st.cont_method);
-          setOne(wsC, "F62", st.cont_rate);
-          setOne(wsC, "E991", st.resi_comm_at);
-          setOne(wsC, "F991", st.resi_comm_rate);
-          setOne(wsC, "E992", st.super_comm_at);
-          setOne(wsC, "F992", st.super_comm_rate);
+          setOne(wsC, lay.contMethCell, st.cont_method);
+          setOne(wsC, `F${lay.contMethCell.slice(1)}`, st.cont_rate);
+          const commRow = Number(lay.commRange.match(/\d+/)[0]);
+          setOne(wsC, `E${commRow}`, st.resi_comm_at);
+          setOne(wsC, `F${commRow}`, st.resi_comm_rate);
+          setOne(wsC, `E${commRow + 1}`, st.super_comm_at);
+          setOne(wsC, `F${commRow + 1}`, st.super_comm_rate);
         } else {
           // v23 first draft fallback
           for (const [addr, val] of [
@@ -3625,10 +3861,81 @@ async function importDealJSON(deal) {
         for (const k of GST_CATEGORY_KEYS) {
           if (k === "land" && !v26) continue;
           const defB = k === "land" ? "Inc GST" : "Ex GST";
-          wsC.getRange(COST_SECTIONS[k].gstBasisCell).values = [[gb[k] ? normGstBasis(gb[k]) : defB]];
+          wsC.getRange(secs[k].gstBasisCell).values = [[gb[k] ? normGstBasis(gb[k]) : defB]];
         }
       }
-      if (v26) {
+      if (v27) {
+        wsC.getRange("J3").values = [[landMode]];
+        const lpObj = cs.land_parcels || {};
+        const nP = Math.max(1, Math.min(8, Number(lpObj.num_parcels) || 2));
+        const nTrC = Math.max(1, Math.min(5, Number(lpObj.tranches_per_parcel) || 2));
+        const nAcqC = Math.max(2, Math.min(8, Number(lpObj.acq_rows_per_parcel) || 4));
+        wsC.getRange("L3").values = [[nP]];
+        wsC.getRange("C34").values = [[nTrC]];
+        wsC.getRange("C149").values = [[nAcqC]];
+        wsC.getRange("J125").values = [[String(lpObj.aggregate_duty || "N").toUpperCase() === "Y" ? "Y" : "N"]];
+        for (const p of lpObj.parcels || []) {
+          const idx = Number(p.idx);
+          if (idx < 1 || idx > 8) continue;
+          const b = 35 + (idx - 1) * 11;
+          const a = 150 + (idx - 1) * 12;
+          if (p.name !== undefined) setOne(wsC, `C${b}`, p.name);
+          if (p.gst_treatment !== undefined) setOne(wsC, `D${b}`, p.gst_treatment);
+          if (p.gst_basis !== undefined) setOne(wsC, `F${b}`, normGstBasis(p.gst_basis));
+          if (p.ms_override !== undefined) setOne(wsC, `H${b}`, p.ms_override);
+          if (p.price !== undefined) setOne(wsC, `C${b + 1}`, p.price);
+          if (Array.isArray(p.tranches)) {
+            for (const t of p.tranches) {
+              const ti = Number(t.idx);
+              if (ti < 1 || ti > 5) continue;
+              const rn = b + 2 + ti;
+              if (t.gl !== undefined) setOne(wsC, `B${rn}`, t.gl);
+              if (t.desc !== undefined) setOne(wsC, `D${rn}`, t.desc);
+              if (t.type !== undefined) setOne(wsC, `E${rn}`, t.type === "Settlement" ? "Progress Pmt" : t.type);
+              if (t.pct !== undefined) setOne(wsC, `F${rn}`, t.pct);
+              if (t.amt !== undefined) setOne(wsC, `G${rn}`, t.amt);
+              if (t.month !== undefined) setOne(wsC, `H${rn}`, t.month);
+            }
+          } else if (p.dep_pct !== undefined || p.dep_m !== undefined) {
+            if (p.dep_pct !== undefined) setOne(wsC, `F${b + 3}`, p.dep_pct);
+            if (p.dep_m !== undefined) setOne(wsC, `H${b + 3}`, p.dep_m);
+          }
+          const settleM = p.settlement_month ?? p.settle_m;
+          if (settleM !== undefined) setOne(wsC, `H${b + 8}`, settleM);
+          if (p.duty_month !== undefined) setOne(wsC, `I${a + 2}`, p.duty_month);
+          if (p.duty_override !== undefined) setOne(wsC, `G${a + 3}`, p.duty_override);
+          if (p.duty_notes !== undefined) setOne(wsC, `R${a + 3}`, p.duty_notes);
+          for (const ar of p.acq_rows || []) {
+            const ki = Number(ar.idx);
+            if (ki < 1 || ki > 6) continue;
+            const rk = a + 3 + ki;
+            if (ar.gl !== undefined) setOne(wsC, `B${rk}`, ar.gl);
+            if (ar.desc !== undefined) setOne(wsC, `D${rk}`, ar.desc);
+            if (ar.qty_basis !== undefined) setOne(wsC, `E${rk}`, ar.qty_basis);
+            if (ar.qty !== undefined) setOne(wsC, `F${rk}`, ar.qty);
+            if (ar.amt !== undefined) setOne(wsC, `G${rk}`, ar.amt);
+            if (ar.start_m !== undefined) setOne(wsC, `I${rk}`, ar.start_m);
+            if (ar.span !== undefined) setOne(wsC, `J${rk}`, ar.span);
+            if (ar.scurve !== undefined) setOne(wsC, `K${rk}`, ar.scurve);
+            if (ar.esc !== undefined) setOne(wsC, `L${rk}`, ar.esc);
+            if (ar.gst !== undefined) setOne(wsC, `M${rk}`, normGstFlag(ar.gst, "Y"));
+            if (ar.notes !== undefined) setOne(wsC, `R${rk}`, ar.notes);
+          }
+        }
+        const stgP = Array.from({ length: 50 }, () => ["Parcel 1"]);
+        for (const s of rv.stages || []) {
+          const idx = Number(s.idx);
+          if (idx >= 1 && idx <= 50 && s.parent_parcel) stgP[idx - 1][0] = s.parent_parcel;
+        }
+        const supP = Array.from({ length: 50 }, () => ["Parcel 1"]);
+        for (const sl of rv.superlots || []) {
+          const idx = Number(sl.idx);
+          if (idx >= 1 && idx <= 50 && sl.parent_parcel) supP[idx - 1][0] = sl.parent_parcel;
+        }
+        wsR.getRange("T7:T56").values = stgP;
+        wsR.getRange("T62:T111").values = supP;
+        wsR.getRange("T:T").columnHidden = landMode !== "Complex";
+      } else if (v26) {
         wsC.getRange("J3").values = [[landMode]];
         const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
         const lpObj = cs.land_parcels || {};
@@ -3674,14 +3981,21 @@ async function importDealJSON(deal) {
         hideBlockRange(wsLP, 8, nP, 10);
       }
       for (const [addr, val] of [
-        ["C8", sel.land ?? 2], ["C35", sel.acq ?? 5],
-        ["C68", sel.prof_g ?? 10], ["C69", sel.prof_r ?? 6],
-        ["C375", sel.civil_g ?? 6], ["C376", sel.civil_r ?? 5],
-        ["C682", sel.stat_g ?? 0], ["C683", sel.stat_r ?? 6],
-        ["C989", sel.mkt ?? 6], ["C1025", sel.hold ?? 6],
-        ["C1062", sel.bond_g ?? 2], ["C1063", sel.bond_r ?? 2],
+        [lay.landGCell, sel.land ?? 2], [lay.acqGCell, sel.acq ?? 5],
+        [secs.prof.gCell, sel.prof_g ?? 10], [secs.prof.rCell, sel.prof_r ?? 6],
+        [secs.civil.gCell, sel.civil_g ?? 6], [secs.civil.rCell, sel.civil_r ?? 5],
+        [secs.stat.gCell, sel.stat_g ?? 0], [secs.stat.rCell, sel.stat_r ?? 6],
+        [secs.mkt.gCell, sel.mkt ?? 6], [secs.hold.gCell, sel.hold ?? 6],
+        [secs.bond.gCell, sel.bond_g ?? 2], [secs.bond.rCell, sel.bond_r ?? 2],
       ]) setOne(wsC, addr, val);
 
+      const shiftLandTrFormula = (val) => {
+        if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=")) return val;
+        return shiftCostsRefFormula(val).replace(/(?<![A-Za-z0-9_!'])(\$?[A-Z]{1,3}\$?)(\d+)(?![A-Za-z0-9_!(])/g, (m, p, r) => {
+          const rn = Number(r);
+          return (rn >= 5 && rn <= 32) ? `${p}${rn + 1}` : m;
+        });
+      };
       const ltB = Array.from({ length: 20 }, () => [""]);
       const ltDH = Array.from({ length: 20 }, () => ["", "", "", "", ""]);
       for (const t of cs.land_tranches || []) {
@@ -3689,25 +4003,26 @@ async function importDealJSON(deal) {
         if (idx >= 1 && idx <= 20) {
           if (t.gl !== undefined) ltB[idx - 1][0] = t.gl;
           if (t.desc !== undefined) ltDH[idx - 1][0] = t.desc;
-          if (t.type !== undefined) ltDH[idx - 1][1] = t.type;
-          if (t.pct !== undefined) ltDH[idx - 1][2] = t.pct;
-          if (t.amt !== undefined) ltDH[idx - 1][3] = t.amt;
-          if (t.month !== undefined) ltDH[idx - 1][4] = t.month;
+          if (t.type !== undefined) ltDH[idx - 1][1] = t.type === "Settlement" ? "Progress Pmt" : t.type;
+          if (t.pct !== undefined) ltDH[idx - 1][2] = shiftLandTrFormula(t.pct);
+          if (t.amt !== undefined) ltDH[idx - 1][3] = shiftLandTrFormula(t.amt);
+          if (t.month !== undefined) ltDH[idx - 1][4] = shiftLandTrFormula(t.month);
         }
       }
-      wsC.getRange("B10:B29").formulas = ltB;
-      wsC.getRange("D10:H29").formulas = ltDH;
+      const trStart = lay.landBalRow - 20;
+      wsC.getRange(`B${trStart}:B${lay.landBalRow - 1}`).formulas = ltB;
+      wsC.getRange(`D${trStart}:H${lay.landBalRow - 1}`).formulas = ltDH;
 
       const lb = cs.land_balance || {};
-      if (lb.gl !== undefined) setOne(wsC, "B30", lb.gl);
-      if (lb.desc !== undefined) setOne(wsC, "D30", lb.desc);
-      setOne(wsC, "H30", lb.month);
+      if (lb.gl !== undefined) setOne(wsC, `B${lay.landBalRow}`, lb.gl);
+      if (lb.desc !== undefined) setOne(wsC, `D${lay.landBalRow}`, lb.desc);
+      setOne(wsC, `H${lay.landBalRow}`, lb.month);
 
       const ad = cs.acq_duty || {};
-      setOne(wsC, "I37", ad.calc_start_m);
-      setOne(wsC, "G38", ad.override_amt);
-      if (ad.override_start_m !== undefined) setOne(wsC, "I38", ad.override_start_m);
-      setOne(wsC, `${cc.acqNotesCol}38`, ad.override_notes);
+      setOne(wsC, lay.acqDutyCalcM, ad.calc_start_m);
+      setOne(wsC, lay.acqDutyOvrAmt, ad.override_amt);
+      if (ad.override_start_m !== undefined) setOne(wsC, lay.acqDutyOvrM, ad.override_start_m);
+      setOne(wsC, `${cc.acqNotesCol}${lay.acqDutyOvrNotesRow}`, ad.override_notes);
 
       const writeCostBlock = (rStart, maxRows, rowsArr, notesCol, fundCol, defaultGst, gCntForDecouple = null) => {
         const rEnd = rStart + maxRows - 1;
@@ -3716,6 +4031,13 @@ async function importDealJSON(deal) {
         const mIL = Array.from({ length: maxRows }, () => (v24 ? ["", "", "", "", defaultGst] : ["", "", "", ""]));
         const mF = fundCol ? Array.from({ length: maxRows }, () => [""]) : null;
         const mN = notesCol ? Array.from({ length: maxRows }, () => [""]) : null;
+        const fixV27CostF = (val, rn) => {
+          let pre = val;
+          if (v27 && !srcSchemaV13 && typeof pre === "string" && pre.startsWith("=")) {
+            pre = shiftCostsRefFormula(pre).replace(/(?<![A-Za-z0-9_!'])(\$?[A-Z]{1,3}\$?)(\d+)(?![A-Za-z0-9_!(])/g, (m, p, r) => `${p}${shiftCostsRowV27(Number(r))}`);
+          }
+          return adaptCostFormula(pre, rn, srcSchemaV11, v24);
+        };
 
         for (const item of rowsArr || []) {
           const rawIdx = Number(item.idx);
@@ -3726,18 +4048,18 @@ async function importDealJSON(deal) {
           }
           if (slot < 0 || slot >= maxRows) continue;
           const rn = rStart + slot;
-          if (item.gl !== undefined) mB[slot][0] = adaptCostFormula(item.gl, rn, srcSchemaV11, v24);
-          if (item.desc !== undefined) mDG[slot][0] = adaptCostFormula(item.desc, rn, srcSchemaV11, v24);
-          if (item.qty_basis !== undefined) mDG[slot][1] = adaptCostFormula(item.qty_basis, rn, srcSchemaV11, v24);
-          if (item.qty !== undefined) mDG[slot][2] = adaptCostFormula(item.qty, rn, srcSchemaV11, v24);
-          if (item.amt !== undefined) mDG[slot][3] = adaptCostFormula(item.amt, rn, srcSchemaV11, v24);
-          if (item.start_m !== undefined) mIL[slot][0] = adaptCostFormula(item.start_m, rn, srcSchemaV11, v24);
-          if (item.span !== undefined) mIL[slot][1] = adaptCostFormula(item.span, rn, srcSchemaV11, v24);
-          if (item.scurve !== undefined) mIL[slot][2] = adaptCostFormula(item.scurve, rn, srcSchemaV11, v24);
-          if (item.esc !== undefined) mIL[slot][3] = adaptCostFormula(item.esc, rn, srcSchemaV11, v24);
+          if (item.gl !== undefined) mB[slot][0] = fixV27CostF(item.gl, rn);
+          if (item.desc !== undefined) mDG[slot][0] = fixV27CostF(item.desc, rn);
+          if (item.qty_basis !== undefined) mDG[slot][1] = fixV27CostF(item.qty_basis, rn);
+          if (item.qty !== undefined) mDG[slot][2] = fixV27CostF(item.qty, rn);
+          if (item.amt !== undefined) mDG[slot][3] = fixV27CostF(item.amt, rn);
+          if (item.start_m !== undefined) mIL[slot][0] = fixV27CostF(item.start_m, rn);
+          if (item.span !== undefined) mIL[slot][1] = fixV27CostF(item.span, rn);
+          if (item.scurve !== undefined) mIL[slot][2] = fixV27CostF(item.scurve, rn);
+          if (item.esc !== undefined) mIL[slot][3] = fixV27CostF(item.esc, rn);
           if (v24) mIL[slot][4] = normGstFlag(item.gst, defaultGst);
-          if (mF && item.fund_stg !== undefined) mF[slot][0] = adaptCostFormula(item.fund_stg, rn, srcSchemaV11, v24);
-          if (mN && item.notes !== undefined) mN[slot][0] = adaptCostFormula(item.notes, rn, srcSchemaV11, v24);
+          if (mF && item.fund_stg !== undefined) mF[slot][0] = fixV27CostF(item.fund_stg, rn);
+          if (mN && item.notes !== undefined) mN[slot][0] = fixV27CostF(item.notes, rn);
         }
         wsC.getRange(`B${rStart}:B${rEnd}`).formulas = mB;
         wsC.getRange(`D${rStart}:G${rEnd}`).formulas = mDG;
@@ -3746,20 +4068,21 @@ async function importDealJSON(deal) {
         if (mN) wsC.getRange(`${notesCol}${rStart}:${notesCol}${rEnd}`).formulas = mN;
       };
 
-      writeCostBlock(39, 18, cs.acq_rows, cc.acqNotesCol, null, "Y");
+      writeCostBlock(lay.acqRowsStart, 18, cs.acq_rows, cc.acqNotesCol, null, "Y");
       const cg = cs.contingency || {};
-      setOne(wsC, "G65", cg.manual_override);
-      setOne(wsC, "I64", cg.start_m); setOne(wsC, "J64", cg.span);
-      setOne(wsC, "K64", cg.scurve || "N"); setOne(wsC, "L64", cg.esc || "N"); setOne(wsC, `${cc.acqNotesCol}64`, cg.notes);
+      const contRow = Number(lay.contAmtCell.slice(1));
+      setOne(wsC, lay.contManCell, cg.manual_override);
+      setOne(wsC, `I${contRow}`, cg.start_m); setOne(wsC, `J${contRow}`, cg.span);
+      setOne(wsC, `K${contRow}`, cg.scurve || "N"); setOne(wsC, `L${contRow}`, cg.esc || "N"); setOne(wsC, `${cc.acqNotesCol}${contRow}`, cg.notes);
 
-      writeCostBlock(71, 300, cs.prof_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.prof_g) || 0);
-      writeCostBlock(378, 300, cs.civil_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.civil_g) || 0);
-      writeCostBlock(685, 300, cs.stat_rows, cc.notesCol, cc.fundCol, "N", Number(sel.stat_g) || 0);
-      writeCostBlock(993, 28, cs.mkt_rows, cc.notesCol, cc.fundCol, "Y");
+      writeCostBlock(lay.profStart, 300, cs.prof_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.prof_g) || 0);
+      writeCostBlock(lay.civilStart, 300, cs.civil_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.civil_g) || 0);
+      writeCostBlock(lay.statStart, 300, cs.stat_rows, cc.notesCol, cc.fundCol, "N", Number(sel.stat_g) || 0);
+      writeCostBlock(lay.mktStart, 28, cs.mkt_rows, cc.notesCol, cc.fundCol, "Y");
       const ho = cs.hold_overrides || {};
-      setOne(wsC, "G1028", ho.lt_override); setOne(wsC, "G1030", ho.cr_override);
-      writeCostBlock(1031, 26, cs.hold_rows, cc.notesCol, cc.fundCol, "Y");
-      writeCostBlock(1065, 300, cs.bond_rows, cc.notesCol, cc.fundCol, "N", Number(sel.bond_g) || 0);
+      setOne(wsC, lay.ltOvrCell, ho.lt_override); setOne(wsC, lay.crOvrCell, ho.cr_override);
+      writeCostBlock(lay.holdStart, 26, cs.hold_rows, cc.notesCol, cc.fundCol, "Y");
+      writeCostBlock(lay.bondStart, 300, cs.bond_rows, cc.notesCol, cc.fundCol, "N", Number(sel.bond_g) || 0);
       await ctx.sync();
 
       // 4. Loans
@@ -3791,7 +4114,7 @@ async function importDealJSON(deal) {
         if (f.security !== undefined) lnCI[i][2] = f.security;
         if (f.limit_test !== undefined) lnCI[i][3] = f.limit_test;
         if (f.land_val_method !== undefined) lnCI[i][4] = f.land_val_method;
-        if (f.manual_land_val !== undefined) lnCI[i][5] = f.manual_land_val;
+        if (f.manual_land_val !== undefined) lnCI[i][5] = shiftCostsRefFormula(f.manual_land_val);
         if (f.esc_land !== undefined) lnCI[i][6] = f.esc_land;
         if (f.lcr !== undefined) lnN[i][0] = f.lcr;
         if (f.lvr !== undefined) lnQ[i][0] = f.lvr;
@@ -3805,10 +4128,10 @@ async function importDealJSON(deal) {
         if (f.eq_in_pct !== undefined) lnGM[i][4] = f.eq_in_pct;
         if (f.surplus_to_eq !== undefined) lnGM[i][5] = f.surplus_to_eq;
         if (f.refi_head !== undefined) lnGM[i][6] = f.refi_head;
-        if (f.commence_m !== undefined) lnOR[i][0] = f.commence_m;
-        if (f.mature_m !== undefined) lnOR[i][1] = f.mature_m;
+        if (f.commence_m !== undefined) lnOR[i][0] = shiftCostsRefFormula(f.commence_m);
+        if (f.mature_m !== undefined) lnOR[i][1] = shiftCostsRefFormula(f.mature_m);
         if (f.qps_cover !== undefined) lnOR[i][2] = f.qps_cover;
-        if (f.qps_manual_m !== undefined) lnOR[i][3] = f.qps_manual_m;
+        if (f.qps_manual_m !== undefined) lnOR[i][3] = shiftCostsRefFormula(f.qps_manual_m);
       }
       wsL.getRange("C14:I33").formulas = lnCI;
       wsL.getRange("N14:N33").formulas = lnN;
