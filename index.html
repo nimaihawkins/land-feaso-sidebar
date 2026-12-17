@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.7" />
+  <link rel="stylesheet" href="styles.css?v=0.8" />
 </head>
 <body>
   <div class="app">
@@ -16,13 +16,16 @@
         <div>
           <div class="brand-title">
             NH FEASO
-            <span id="tpl-ver" class="ver-tag">v23</span>
+            <span id="tpl-ver" class="ver-tag">v24</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
         </div>
       </div>
-      <button id="btn-refresh" class="icon-btn" title="Refresh KPIs & Checks" aria-label="Refresh">&#8635;</button>
+      <div class="hdr-actions">
+        <button id="btn-settings" class="icon-btn" title="Model Settings &amp; Preferences" aria-label="Settings">&#9881;</button>
+        <button id="btn-refresh" class="icon-btn" title="Refresh KPIs &amp; Checks" aria-label="Refresh">&#8635;</button>
+      </div>
     </header>
 
     <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
@@ -30,6 +33,63 @@
       <strong>Browser Preview Mode</strong> — Click tabs in <em>Jump To Tab</em> below to preview each contextual panel. Open inside Excel to connect live.
     </div>
 
+    <!-- GLOBAL STATUS BAR -->
+    <div id="status-bar" class="status hidden">
+      <span id="status-text"></span>
+    </div>
+
+    <!-- GLOBAL LOT-DELETION WARNING MODAL (fires from Setup OR Lots when reducing stage lots with data) -->
+    <div id="lot-del-warn" class="warn-box hidden">
+      <div class="warn-title">Warning: Lot Data Will Be Deleted</div>
+      <div id="lot-del-msg" class="confirm-text"></div>
+      <div class="confirm-actions">
+        <button id="btn-lot-del-confirm" class="btn btn-danger btn-sm" type="button">Delete Lot Rows</button>
+        <button id="btn-lot-del-cancel" class="btn btn-ghost btn-sm" type="button">Cancel &amp; Revert</button>
+      </div>
+    </div>
+
+    <!-- SETTINGS VIEW (toggled via gear icon or Cost Line Manager shortcut) -->
+    <div id="settings-view" class="view-stack hidden">
+      <div class="settings-hdr">
+        <button id="btn-settings-back" class="btn btn-ghost btn-sm btn-back" type="button">&larr; Back</button>
+        <span class="section-label">MODEL SETTINGS</span>
+      </div>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">COST ENTRY GST BASIS</span>
+          <span class="meta-text">Estate Master Style</span>
+        </div>
+        <p class="hint-text">Choose whether unit rates in each category are entered <strong>Ex GST</strong> or <strong>Inc GST</strong>. Individual lines use Col <strong>M</strong> (<code>GST Y/N</code>).</p>
+        <div id="gst-pref-legacy-note" class="hint-text hidden">Per-category GST basis requires template <strong>v24+</strong>.</div>
+        <div id="gst-pref-body" class="view-stack">
+          <div id="gst-pref-list" class="gst-pref-list"></div>
+          <div class="row-actions">
+            <button id="btn-gst-all-ex" class="btn btn-ghost btn-sm" type="button">All Ex GST</button>
+            <button id="btn-gst-all-inc" class="btn btn-ghost btn-sm" type="button">All Inc GST</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">ACQUISITION GST</span>
+          <span class="meta-text">Setup</span>
+        </div>
+        <div class="kv-row">
+          <span class="meta-text">Treatment</span>
+          <span id="set-gst-treat" class="mono">&mdash;</span>
+        </div>
+        <div class="kv-row">
+          <span class="meta-text">GST Rate</span>
+          <span id="set-gst-rate" class="mono">10.0%</span>
+        </div>
+        <button id="btn-settings-goto-setup" class="btn btn-ghost btn-sm" type="button">Open Setup Tab &rarr;</button>
+      </section>
+    </div>
+
+    <!-- MAIN VIEW -->
+    <div id="main-view" class="view-stack">
     <!-- PINNED TOP: 1. MODEL HEALTH BAR -->
     <section class="card">
       <button id="health-toggle" class="health-bar" type="button" aria-expanded="false">
@@ -74,21 +134,6 @@
         <span id="kpi-irr" class="kpi-val mono">—</span>
       </div>
     </section>
-
-    <!-- GLOBAL STATUS BAR -->
-    <div id="status-bar" class="status hidden">
-      <span id="status-text"></span>
-    </div>
-
-    <!-- GLOBAL LOT-DELETION WARNING MODAL (fires from Setup OR Lots when reducing stage lots with data) -->
-    <div id="lot-del-warn" class="warn-box hidden">
-      <div class="warn-title">Warning: Lot Data Will Be Deleted</div>
-      <div id="lot-del-msg" class="confirm-text"></div>
-      <div class="confirm-actions">
-        <button id="btn-lot-del-confirm" class="btn btn-danger btn-sm" type="button">Delete Lot Rows</button>
-        <button id="btn-lot-del-cancel" class="btn btn-ghost btn-sm" type="button">Cancel &amp; Revert</button>
-      </div>
-    </div>
 
     <!-- =================================================================== -->
     <!-- CONTEXTUAL MIDDLE ZONE (AUTO-SWAPS ON ANY TAB CLICK IN EXCEL)       -->
@@ -163,7 +208,7 @@
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">DEAL DATA (JSON v1.0)</span>
+          <span class="section-label">DEAL DATA (JSON v1.1)</span>
           <span class="meta-text">AI-Ready</span>
         </div>
 
@@ -238,6 +283,13 @@
         <button id="btn-apply-cost-lines" class="btn btn-primary btn-sm" type="button">
           Apply Row Counts
         </button>
+        <div id="cost-gst-shortcut" class="gst-shortcut-row">
+          <div class="health-left">
+            <span class="meta-text">Prices:</span>
+            <span id="cost-gst-pill" class="badge badge-muted">Ex GST</span>
+          </div>
+          <button id="btn-open-gst-settings" class="link-btn" type="button">GST Settings &#9881;</button>
+        </div>
       </section>
 
       <section class="card">
@@ -420,9 +472,10 @@
         <button id="nav-costrep" class="nav-btn hidden" data-sheet="Cost Report" type="button">Cost Report</button>
       </div>
     </section>
+    </div>
 
     <footer class="ftr">
-      <span>NH Feaso v0.7</span>
+      <span>NH Feaso v0.8</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -430,6 +483,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.7"></script>
+  <script src="app.js?v=0.8"></script>
 </body>
 </html>

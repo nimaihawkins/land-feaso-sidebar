@@ -67,12 +67,36 @@ html, body {
 }
 .brand-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 215px; }
 
+.hdr-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .icon-btn {
   width: 28px; height: 28px; border: 1px solid var(--line); background: var(--surface);
   color: var(--ink); border-radius: var(--radius); font-size: 15px; cursor: pointer;
-  display: grid; place-items: center; transition: border-color 0.12s, background 0.12s; flex-shrink: 0;
+  display: grid; place-items: center; transition: border-color 0.12s, background 0.12s, color 0.12s; flex-shrink: 0;
 }
 .icon-btn:hover { border-color: var(--ink); background: #ecece9; }
+.icon-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.view-stack { display: flex; flex-direction: column; gap: 9px; }
+.settings-hdr { display: flex; align-items: center; justify-content: space-between; }
+.btn-back { width: auto; padding: 4px 9px; }
+
+.gst-pref-list { display: flex; flex-direction: column; gap: 6px; }
+.gst-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gst-pref-lbl { font-size: 11px; font-weight: 500; color: var(--ink); }
+.seg-compact { width: 116px; height: 24px; flex-shrink: 0; }
+.seg-compact .seg-btn { font-size: 10px; }
+
+.gst-shortcut-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-top: 6px; border-top: 1px solid var(--line);
+}
+.link-btn {
+  background: none; border: none; color: var(--ink); font-size: 11px; font-weight: 600;
+  cursor: pointer; padding: 2px 4px; border-radius: 4px;
+}
+.link-btn:hover { background: #efefec; }
+.badge-inc { background: #fef3c7; color: #92400e; }
+.kv-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
 
 /* Banner */
 .banner { background: #111; color: #fff; font-size: 11px; padding: 8px 10px; border-radius: var(--radius); line-height: 1.45; }

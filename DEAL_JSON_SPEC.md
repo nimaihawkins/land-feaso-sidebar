@@ -154,3 +154,24 @@ All existing v1.0 JSON deal files import cleanly into `v23`. Exporting from `v23
   * `other` — Marketing, Land Holding, Acquisition & Bonds (`Setup!H14:AA14`)
 * `costs.contingency.manual_override`: Optional fixed dollar override (`Costs!G65`, exc GST).
 * `revenue.tie_to_lots`: Boolean (`true` = live-linked `COUNTIF`/`AVERAGEIFS` formulas from `Lots`; `false` = manual averages).
+
+---
+
+## Phase 3 Additions (`v24` / Sidebar `v0.8` / Schema `v1.1` — Backwards Compatible with `v1.0`)
+
+All existing `v1.0` JSON deal files import cleanly into `v24`. Exporting from `v24` sets `meta.schema_version` to `"1.1"` and adds:
+
+* **`costs.gst_basis`**: Per-category entry basis (`"Ex GST"` or `"Inc GST"`, defaulting to `"Ex GST"` when omitted):
+  ```json
+  "gst_basis": {
+    "acq": "Ex GST",
+    "prof": "Ex GST",
+    "civil": "Ex GST",
+    "stat": "Ex GST",
+    "mkt": "Ex GST",
+    "hold": "Ex GST",
+    "bond": "Ex GST"
+  }
+  ```
+* **Per-line `gst` flag** (`"Y"` or `"N"`, also accepts Boolean `true` / `false` on import) on each row object in `acq_rows`, `prof_rows`, `civil_rows`, `stat_rows`, `mkt_rows`, `hold_rows`, and `bond_rows` (stored in `Costs` Col `M`). When omitted on `v1.0` import, defaults are `"Y"` for `acq`/`prof`/`civil`/`mkt`/`hold` and `"N"` for `stat`/`bond`.
+* **Stage # Column in `v24`:** Inserting Col `M` (`GST (Y/N)`) on `Costs` shifts the hidden Stage # column from `S` to `T` (`$T{R}` on `v24`). Sidebar `v0.8` automatically translates `$S{R}` ↔ `$T{R}` when importing `v1.0` files into `v24` (or `v1.1` files into `<= v23`).
