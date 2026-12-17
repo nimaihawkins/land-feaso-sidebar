@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.11.1";
+const SIDEBAR_VERSION = "0.11.2";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -3660,6 +3660,16 @@ async function importDealJSON(deal) {
         if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=") || !val.includes("Costs!")) return val;
         return val.replace(/(Costs!\$?[A-Z]{1,3}\$?)(\d+)/g, (_, p, r) => `${p}${shiftCostsRowV27(Number(r))}`);
       };
+      const shiftBareCostsFormula = (val) => {
+        if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=")) return val;
+        return val.replace(
+          /(?:'[^']+'|[A-Za-z_][A-Za-z0-9_.]*)!\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|(?<![A-Za-z0-9_!'$])(\$?[A-Z]{1,3}\$?)(\d+)(?![A-Za-z0-9_!(])/g,
+          (full, p, r) => {
+            if (full.includes("!")) return full.startsWith("Costs!") ? shiftCostsRefFormula(full) : full;
+            return `${p}${shiftCostsRowV27(Number(r))}`;
+          }
+        );
+      };
       const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[shiftCostsRefFormula(expandRowFormula(val, rn))]]; };
 
       // 1. Setup
@@ -3991,13 +4001,6 @@ async function importDealJSON(deal) {
         [secs.bond.gCell, sel.bond_g ?? 2], [secs.bond.rCell, sel.bond_r ?? 2],
       ]) setOne(wsC, addr, val);
 
-      const shiftLandTrFormula = (val) => {
-        if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=")) return val;
-        return shiftCostsRefFormula(val).replace(/(?<![A-Za-z0-9_!'])(\$?[A-Z]{1,3}\$?)(\d+)(?![A-Za-z0-9_!(])/g, (m, p, r) => {
-          const rn = Number(r);
-          return (rn >= 5 && rn <= 32) ? `${p}${rn + 1}` : m;
-        });
-      };
       const ltB = Array.from({ length: 20 }, () => [""]);
       const ltDH = Array.from({ length: 20 }, () => ["", "", "", "", ""]);
       for (const t of cs.land_tranches || []) {
@@ -4006,9 +4009,9 @@ async function importDealJSON(deal) {
           if (t.gl !== undefined) ltB[idx - 1][0] = t.gl;
           if (t.desc !== undefined) ltDH[idx - 1][0] = t.desc;
           if (t.type !== undefined) ltDH[idx - 1][1] = t.type === "Settlement" ? "Progress Pmt" : t.type;
-          if (t.pct !== undefined) ltDH[idx - 1][2] = shiftLandTrFormula(t.pct);
-          if (t.amt !== undefined) ltDH[idx - 1][3] = shiftLandTrFormula(t.amt);
-          if (t.month !== undefined) ltDH[idx - 1][4] = shiftLandTrFormula(t.month);
+          if (t.pct !== undefined) ltDH[idx - 1][2] = shiftBareCostsFormula(t.pct);
+          if (t.amt !== undefined) ltDH[idx - 1][3] = shiftBareCostsFormula(t.amt);
+          if (t.month !== undefined) ltDH[idx - 1][4] = shiftBareCostsFormula(t.month);
         }
       }
       const trStart = lay.landBalRow - 20;
@@ -4018,12 +4021,12 @@ async function importDealJSON(deal) {
       const lb = cs.land_balance || {};
       if (lb.gl !== undefined) setOne(wsC, `B${lay.landBalRow}`, lb.gl);
       if (lb.desc !== undefined) setOne(wsC, `D${lay.landBalRow}`, lb.desc);
-      setOne(wsC, `H${lay.landBalRow}`, lb.month);
+      setOne(wsC, `H${lay.landBalRow}`, shiftBareCostsFormula(lb.month));
 
       const ad = cs.acq_duty || {};
-      setOne(wsC, lay.acqDutyCalcM, ad.calc_start_m);
-      setOne(wsC, lay.acqDutyOvrAmt, ad.override_amt);
-      if (ad.override_start_m !== undefined) setOne(wsC, lay.acqDutyOvrM, ad.override_start_m);
+      setOne(wsC, lay.acqDutyCalcM, shiftBareCostsFormula(ad.calc_start_m));
+      setOne(wsC, lay.acqDutyOvrAmt, shiftBareCostsFormula(ad.override_amt));
+      if (ad.override_start_m !== undefined) setOne(wsC, lay.acqDutyOvrM, shiftBareCostsFormula(ad.override_start_m));
       setOne(wsC, `${cc.acqNotesCol}${lay.acqDutyOvrNotesRow}`, ad.override_notes);
 
       const writeCostBlock = (rStart, maxRows, rowsArr, notesCol, fundCol, defaultGst, gCntForDecouple = null) => {
@@ -4033,13 +4036,7 @@ async function importDealJSON(deal) {
         const mIL = Array.from({ length: maxRows }, () => (v24 ? ["", "", "", "", defaultGst] : ["", "", "", ""]));
         const mF = fundCol ? Array.from({ length: maxRows }, () => [""]) : null;
         const mN = notesCol ? Array.from({ length: maxRows }, () => [""]) : null;
-        const fixV27CostF = (val, rn) => {
-          let pre = val;
-          if (v27 && !srcSchemaV13 && typeof pre === "string" && pre.startsWith("=")) {
-            pre = shiftCostsRefFormula(pre).replace(/(?<![A-Za-z0-9_!'])(\$?[A-Z]{1,3}\$?)(\d+)(?![A-Za-z0-9_!(])/g, (m, p, r) => `${p}${shiftCostsRowV27(Number(r))}`);
-          }
-          return adaptCostFormula(pre, rn, srcSchemaV11, v24);
-        };
+        const fixV27CostF = (val, rn) => adaptCostFormula(shiftBareCostsFormula(val), rn, srcSchemaV11, v24);
 
         for (const item of rowsArr || []) {
           const rawIdx = Number(item.idx);
@@ -4073,8 +4070,8 @@ async function importDealJSON(deal) {
       writeCostBlock(lay.acqRowsStart, 18, cs.acq_rows, cc.acqNotesCol, null, "Y");
       const cg = cs.contingency || {};
       const contRow = Number(lay.contAmtCell.slice(1));
-      setOne(wsC, lay.contManCell, cg.manual_override);
-      setOne(wsC, `I${contRow}`, cg.start_m); setOne(wsC, `J${contRow}`, cg.span);
+      setOne(wsC, lay.contManCell, shiftBareCostsFormula(cg.manual_override));
+      setOne(wsC, `I${contRow}`, shiftBareCostsFormula(cg.start_m)); setOne(wsC, `J${contRow}`, shiftBareCostsFormula(cg.span));
       setOne(wsC, `K${contRow}`, cg.scurve || "N"); setOne(wsC, `L${contRow}`, cg.esc || "N"); setOne(wsC, `${cc.acqNotesCol}${contRow}`, cg.notes);
 
       writeCostBlock(lay.profStart, 300, cs.prof_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.prof_g) || 0);
@@ -4082,7 +4079,7 @@ async function importDealJSON(deal) {
       writeCostBlock(lay.statStart, 300, cs.stat_rows, cc.notesCol, cc.fundCol, "N", Number(sel.stat_g) || 0);
       writeCostBlock(lay.mktStart, 28, cs.mkt_rows, cc.notesCol, cc.fundCol, "Y");
       const ho = cs.hold_overrides || {};
-      setOne(wsC, lay.ltOvrCell, ho.lt_override); setOne(wsC, lay.crOvrCell, ho.cr_override);
+      setOne(wsC, lay.ltOvrCell, shiftBareCostsFormula(ho.lt_override)); setOne(wsC, lay.crOvrCell, shiftBareCostsFormula(ho.cr_override));
       writeCostBlock(lay.holdStart, 26, cs.hold_rows, cc.notesCol, cc.fundCol, "Y");
       writeCostBlock(lay.bondStart, 300, cs.bond_rows, cc.notesCol, cc.fundCol, "N", Number(sel.bond_g) || 0);
       await ctx.sync();
