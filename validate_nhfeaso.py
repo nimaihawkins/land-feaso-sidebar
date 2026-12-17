@@ -61,6 +61,11 @@ def audit_xlsx(xlsx_path):
                 errors.append(f"styles.xml {tag} count attr={el.attrib.get('count')} != actual={len(el)}")
         max_xf = len(st.find(f'{{{NS_M}}}cellXfs')) - 1
         max_dxf = len(st.find(f'{{{NS_M}}}dxfs')) - 1
+        xf_order = {'alignment': 0, 'protection': 1, 'extLst': 2}
+        for xi, xf in enumerate(st.find(f'{{{NS_M}}}cellXfs')):
+            xranks = [xf_order.get(etree.QName(ch).localname, -1) for ch in xf]
+            if any(r == -1 for r in xranks) or xranks != sorted(xranks):
+                errors.append(f"styles.xml cellXfs[{xi}] CT_Xf child order violation: {[etree.QName(c).localname for c in xf]}")
 
         # 4. Macro-free check
         if any('vbaProject' in n for n in names):

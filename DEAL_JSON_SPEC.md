@@ -175,3 +175,33 @@ All existing `v1.0` JSON deal files import cleanly into `v24`. Exporting from `v
   ```
 * **Per-line `gst` flag** (`"Y"` or `"N"`, also accepts Boolean `true` / `false` on import) on each row object in `acq_rows`, `prof_rows`, `civil_rows`, `stat_rows`, `mkt_rows`, `hold_rows`, and `bond_rows` (stored in `Costs` Col `M`). When omitted on `v1.0` import, defaults are `"Y"` for `acq`/`prof`/`civil`/`mkt`/`hold` and `"N"` for `stat`/`bond`.
 * **Stage # Column in `v24`:** Inserting Col `M` (`GST (Y/N)`) on `Costs` shifts the hidden Stage # column from `S` to `T` (`$T{R}` on `v24`). Sidebar `v0.8` automatically translates `$S{R}` ↔ `$T{R}` when importing `v1.0` files into `v24` (or `v1.1` files into `<= v23`).
+
+---
+
+## Wave 4B Additions (`v26` / Sidebar `v0.10` / Schema `v1.2` — Backwards Compatible with `v1.0` / `v1.1`)
+
+All existing `v1.0` and `v1.1` JSON deal files import cleanly into `v26`. Exporting from `v26` sets `meta.schema_version` to `"1.2"` and adds:
+
+* **`costs.gst_basis.land`**: `"Inc GST"` (default) or `"Ex GST"` (`Costs!$G$3`).
+* **`costs.land_mode`**: `"Simple"` (default) or `"Complex"` (`Costs!$J$3`).
+* **`costs.land_parcels`** (exported on `v26` for multi-parcel Complex mode):
+  ```json
+  "land_parcels": {
+    "num_parcels": 2,
+    "aggregate_duty": "N",
+    "parcels": [
+      {
+        "idx": 1,
+        "name": "Parcel 1",
+        "gst_treatment": "Taxable Supply (Full GST)",
+        "price": 3300000,
+        "ms_override": null,
+        "dep_pct": 0.1,
+        "dep_m": 1,
+        "settle_m": 3,
+        "notes": ""
+      }
+    ]
+  }
+  ```
+* **`revenue.stages[].parent_parcel`** & **`revenue.superlots[].parent_parcel`**: Parent parcel name (`"Parcel 1"` default) stored in `Revenue` Col `U` for per-stage sales GST calculation in Complex mode.

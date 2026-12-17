@@ -542,10 +542,11 @@ def run_harness(xlsx_path: str, out_dir: str, dpi: int, strict_health: bool = Fa
                 sname in exported_main and os.path.isfile(exported_main[sname][0]) and os.path.getsize(exported_main[sname][0]) > 0
                 for sname in QA_SHEETS
             )
-            ok_exit = (total_errors == 0) and (sheets_scanned == 25) and all_pngs_ok and health_ok and perf_ok
+            expected_sheets = wb.Worksheets.Count
+            ok_exit = (total_errors == 0) and (sheets_scanned == expected_sheets) and all_pngs_ok and health_ok and perf_ok
 
             print("\n=== QA HARNESS SUMMARY ===")
-            print(f"  Sheets scanned : {sheets_scanned}/25 ({total_cells:,} cells)")
+            print(f"  Sheets scanned : {sheets_scanned}/{expected_sheets} ({total_cells:,} cells)")
             print(f"  Formula errors : {total_errors}")
             print(f"  Model Health   : {health_summary}")
             print(f"  PNGs exported  : {len(exported_main)}/{len(QA_SHEETS)}")
