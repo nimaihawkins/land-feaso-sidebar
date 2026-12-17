@@ -38,6 +38,7 @@ EXCEL_ERR_CODES = {
 EXCEL_ERR_STRS = set(EXCEL_ERR_CODES.values())
 
 QA_SHEETS = ["Setup", "Costs", "Revenue", "Lots", "Summary"]
+FULL_QA_EXTRA_SHEETS = ["Critical Path", "Loans", "Stage Summary", "Cashflow"]
 
 
 def col_letter(col_idx: int) -> str:
@@ -178,6 +179,30 @@ def configure_page_setup(excel, ws, sheet_name: str) -> None:
             ps.Zoom = False
             ps.FitToPagesWide = 1
             ps.FitToPagesTall = False
+        elif sheet_name == "Critical Path":
+            ps.PrintArea = "$B$1:$T$35"
+            ps.Orientation = 2
+            ps.Zoom = False
+            ps.FitToPagesWide = 1
+            ps.FitToPagesTall = 1
+        elif sheet_name == "Loans":
+            ps.PrintArea = "$B$1:$V$60"
+            ps.Orientation = 2
+            ps.Zoom = False
+            ps.FitToPagesWide = 1
+            ps.FitToPagesTall = 1
+        elif sheet_name == "Stage Summary":
+            ps.PrintArea = "$B$1:$K$46"
+            ps.Orientation = 1
+            ps.Zoom = False
+            ps.FitToPagesWide = 1
+            ps.FitToPagesTall = 1
+        elif sheet_name == "Cashflow":
+            ps.PrintArea = "$B$1:$V$45"
+            ps.Orientation = 2
+            ps.Zoom = False
+            ps.FitToPagesWide = 1
+            ps.FitToPagesTall = 1
         elif sheet_name == "Revenue":
             ps.PrintArea = "$B$1:$R$112"
             ps.Orientation = 2  # xlLandscape
@@ -256,7 +281,45 @@ def render_pdf_to_pngs(pdf_path: str, out_dir: str, sheet_name: str, dpi: int) -
         doc.close()
 
 
-def run_harness(xlsx_path: str, out_dir: str, dpi: int, strict_health: bool = False) -> int:
+def export_zoom_crop(excel, ws, print_area: str, out_png: str, tmpdir: str, dpi: int = 240, landscape: bool = True) -> tuple:
+    """Export a focused PrintArea crop to a high-DPI PNG."""
+    if ws.ProtectContents:
+        ws.Unprotect()
+    try:
+        excel.PrintCommunication = False
+    except Exception:
+        pass
+    try:
+        ps = ws.PageSetup
+        ps.PrintArea = print_area
+        ps.Orientation = 2 if landscape else 1
+        ps.Zoom = False
+        ps.FitToPagesWide = 1
+        ps.FitToPagesTall = 1
+        m = excel.InchesToPoints(0.15)
+        ps.LeftMargin = m
+        ps.RightMargin = m
+        ps.TopMargin = m
+        ps.BottomMargin = m
+        ps.CenterHorizontally = True
+    finally:
+        try:
+            excel.PrintCommunication = True
+        except Exception:
+            pass
+    tmp_pdf = os.path.join(tmpdir, f"crop_{os.path.basename(out_png)}.pdf")
+    ws.ExportAsFixedFormat(Type=0, Filename=tmp_pdf, Quality=0, IncludeDocProperties=False, IgnorePrintAreas=False, OpenAfterPublish=False)
+    doc = pymupdf.open(tmp_pdf)
+    try:
+        mat = pymupdf.Matrix(dpi / 72.0, dpi / 72.0)
+        pix = doc[0].get_pixmap(matrix=mat, alpha=False)
+        pix.save(out_png)
+        return (out_png, pix.width, pix.height)
+    finally:
+        doc.close()
+
+
+def run_harness(xlsx_path: str, out_dir: str, dpi: int, strict_health: bool = False, full_qa: bool = False) -> int:
     src_abs = os.path.abspath(xlsx_path)
     out_abs = os.path.abspath(out_dir)
     if not os.path.isfile(src_abs):
@@ -335,6 +398,41 @@ def run_harness(xlsx_path: str, out_dir: str, dpi: int, strict_health: bool = Fa
             print(f"  Full Rebuild Calculate     : {t_full:.2f}s")
             print(f"  Single-Edit Recalc (C4)    : {t_edit:.2f}s")
 
+            perf_ok = True
+            if full_qa:
+                ws_set_p = wb.Worksheets("Setup")
+                ws_r_p = wb.Worksheets("Revenue")
+                ws_cp_p = wb.Worksheets("Critical Path")
+                ws_ss_p = wb.Worksheets("Stage Summary")
+                for ws in (ws_set_p, ws_costs, ws_r_p, ws_cp_p, ws_ss_p):
+                    if ws.ProtectContents:
+                        ws.Unprotect()
+                t_stg0 = time.perf_counter()
+                excel.Calculation = -4135  # xlCalculationManual
+                ws_set_p.Range("H20").Value = 13
+                ws_set_p.Rows("43:71").Hidden = True
+                ws_costs.Range("181:198,478:492,795:812,1135:1140").EntireRow.Hidden = False
+                ws_r_p.Rows("17:19").Hidden = False
+                ws_cp_p.Rows("29:31").Hidden = False
+                ws_ss_p.Rows("16:17").Hidden = False
+                excel.Calculation = -4105  # xlCalculationAutomatic
+                wait_calc(excel)
+                t_stg = time.perf_counter() - t_stg0
+                print(f"  Add Stages (10->13) Batch  : {t_stg:.2f}s (budget < 4.00s)")
+                perf_ok = t_stg < 4.0
+                # Export zoomed crop of 13-stage Setup card before reverting!
+                crop_13 = export_zoom_crop(excel, ws_set_p, "$F$19:$M$37", os.path.join(out_abs, "Setup_stages_13.png"), tmpdir)
+                print(f"  Crop Setup_stages_13.png   : {crop_13[1]}x{crop_13[2]} px")
+                # Revert back to 10 stages
+                excel.Calculation = -4135
+                ws_set_p.Range("H20").Value = 10
+                ws_costs.Range("181:198,478:492,795:812,1135:1140").EntireRow.Hidden = True
+                ws_r_p.Rows("17:19").Hidden = True
+                ws_cp_p.Rows("29:31").Hidden = True
+                ws_ss_p.Rows("16:17").Hidden = True
+                excel.Calculation = -4105
+                wait_calc(excel)
+
             # 2. Scan All Sheets for Formula Errors
             print("\n[2/4] Formula Error Scan Across All Sheets")
             sheets_scanned = 0
@@ -406,8 +504,9 @@ def run_harness(xlsx_path: str, out_dir: str, dpi: int, strict_health: bool = Fa
 
             # 4. High-Res PNG Export
             print("\n[4/4] Exporting QA PNGs")
+            sheets_to_export = QA_SHEETS + (FULL_QA_EXTRA_SHEETS if full_qa else [])
             exported_main = {}
-            for sname in QA_SHEETS:
+            for sname in sheets_to_export:
                 ws = wb.Worksheets(sname)
                 configure_page_setup(excel, ws, sname)
                 tmp_pdf = os.path.join(tmpdir, f"{sname}.pdf")
@@ -424,11 +523,26 @@ def run_harness(xlsx_path: str, out_dir: str, dpi: int, strict_health: bool = Fa
                 for p_path, w, h in imgs:
                     print(f"  {os.path.basename(p_path):<16} -> {w}x{h} px ({os.path.getsize(p_path):,} bytes)")
 
+            if full_qa:
+                # Zoomed crops for visual QA of Wave 4A fixes
+                c_mkt = export_zoom_crop(excel, wb.Worksheets("Costs"), "$Q$988:$X$1021", os.path.join(out_abs, "Costs_mkt_right.png"), tmpdir)
+                print(f"  Costs_mkt_right.png        -> {c_mkt[1]}x{c_mkt[2]} px")
+                c_cp = export_zoom_crop(excel, wb.Worksheets("Critical Path"), "$B$4:$M$15", os.path.join(out_abs, "CP_assumptions.png"), tmpdir)
+                print(f"  CP_assumptions.png         -> {c_cp[1]}x{c_cp[2]} px")
+                ws_ln = wb.Worksheets("Loans")
+                if ws_ln.ProtectContents:
+                    ws_ln.Unprotect()
+                ws_ln.Range("M9").Value = 0.06
+                excel.Calculate()
+                wait_calc(excel)
+                c_ln = export_zoom_crop(excel, ws_ln, "$I$8:$P$11", os.path.join(out_abs, "Loans_row9_cf.png"), tmpdir)
+                print(f"  Loans_row9_cf.png          -> {c_ln[1]}x{c_ln[2]} px")
+
             all_pngs_ok = all(
                 sname in exported_main and os.path.isfile(exported_main[sname][0]) and os.path.getsize(exported_main[sname][0]) > 0
                 for sname in QA_SHEETS
             )
-            ok_exit = (total_errors == 0) and (sheets_scanned == 25) and all_pngs_ok and health_ok
+            ok_exit = (total_errors == 0) and (sheets_scanned == 25) and all_pngs_ok and health_ok and perf_ok
 
             print("\n=== QA HARNESS SUMMARY ===")
             print(f"  Sheets scanned : {sheets_scanned}/25 ({total_cells:,} cells)")
@@ -469,8 +583,13 @@ def main() -> int:
         action="store_true",
         help="Require 10/10 Model Health OK even if the workbook is a blank template",
     )
+    parser.add_argument(
+        "--full-qa",
+        action="store_true",
+        help="Export 9 tabs + zoomed crops and benchmark Add Stages (<4s)",
+    )
     args = parser.parse_args()
-    return run_harness(args.xlsx_path, args.out_dir, args.dpi, strict_health=args.strict_health)
+    return run_harness(args.xlsx_path, args.out_dir, args.dpi, strict_health=args.strict_health, full_qa=args.full_qa)
 
 
 if __name__ == "__main__":

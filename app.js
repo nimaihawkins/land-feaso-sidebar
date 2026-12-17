@@ -8,6 +8,8 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
+const SIDEBAR_VERSION = "0.9";
+
 let inExcel = false;
 let isV19Decoupled = true;
 let isV20LinkedLots = true;
@@ -15,6 +17,7 @@ let isV22OverrideCont = true;
 let isV23ProtoA = true;
 let isV23ContOnCosts = true;
 let isV24CostGST = true;
+let isV25MarginCol = true;
 let isRevenueTiedToLots = false;
 let settingsOpen = false;
 let selectedEscMode = "Simple";
@@ -67,6 +70,7 @@ Office.onReady((info) => {
   wireUI();
 
   if (inExcel) {
+    checkSidebarVersion();
     refreshDashboard();
     attachWorkbookListeners();
     window.addEventListener("focus", () => syncActiveTabQuick());
@@ -78,13 +82,36 @@ Office.onReady((info) => {
   }
 });
 
+async function checkSidebarVersion() {
+  try {
+    const res = await fetch(`version.json?_=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const latest = String(data?.version || "").trim();
+    if (latest && latest !== SIDEBAR_VERSION) {
+      const key = `nhfeaso_reloaded_${latest}`;
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        location.replace(`${location.pathname}?v=${encodeURIComponent(latest)}`);
+      }
+    }
+  } catch (_) {}
+}
+
 function wireUI() {
   $("btn-settings").addEventListener("click", () => setSettingsOpen(!settingsOpen));
   $("btn-settings-back").addEventListener("click", () => setSettingsOpen(false));
   $("btn-open-gst-settings").addEventListener("click", () => setSettingsOpen(true));
+  $("btn-setup-open-settings").addEventListener("click", () => setSettingsOpen(true));
   $("btn-settings-goto-setup").addEventListener("click", () => {
     setSettingsOpen(false);
     jumpToSheet("Setup");
+  });
+  $("nav-toggle").addEventListener("click", () => {
+    const grid = $("nav-grid");
+    const open = grid.classList.toggle("hidden") === false;
+    $("nav-toggle").setAttribute("aria-expanded", String(open));
+    $("nav-chevron").classList.toggle("open", open);
   });
   $("gst-pref-list").addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn[data-gst-cat]");
@@ -649,10 +676,18 @@ async function applyAllGstBasis(basis) {
   }
 }
 
+function updateSetupModeSummary() {
+  const el = $("setup-mode-summary");
+  if (!el) return;
+  const m = selectedMode === "LIVE" ? "Live" : "Feasibility";
+  el.textContent = `${selectedHorizon}m · ${m} · ${selectedEscMode}`;
+}
+
 function setHorizonToggle(h) {
   selectedHorizon = Number(h) >= 240 ? 240 : 120;
   $("btn-h120").classList.toggle("active", selectedHorizon === 120);
   $("btn-h240").classList.toggle("active", selectedHorizon === 240);
+  updateSetupModeSummary();
 }
 
 function setModeToggle(m) {
@@ -662,6 +697,7 @@ function setModeToggle(m) {
   const isLive = selectedMode === "LIVE";
   $("nav-actuals").classList.toggle("hidden", !isLive);
   $("nav-costrep").classList.toggle("hidden", !isLive);
+  updateSetupModeSummary();
 }
 
 function setTieToggleUI(tied) {
@@ -681,6 +717,7 @@ function setEscModeUI(mode) {
   $("btn-esc-simple").classList.toggle("active", selectedEscMode === "Simple");
   $("btn-esc-complex").classList.toggle("active", selectedEscMode === "Complex");
   $("btn-copy-esc-mat").classList.toggle("hidden", !isV23ProtoA || selectedEscMode !== "Complex");
+  updateSetupModeSummary();
 }
 
 function syncSetupEscCols(wsSet, escMode, horizon) {
@@ -712,6 +749,26 @@ function safeSuspend(app) {
 
 function safeSuspendScreenOnly(app) {
   try { app.suspendScreenUpdatingUntilNextSync(); } catch (_) {}
+}
+
+async function runWithManualCalc(ctx, fn) {
+  const app = ctx.workbook.application;
+  app.load("calculationMode");
+  await ctx.sync();
+  const prevMode = app.calculationMode;
+  const wasManual = prevMode === Excel.CalculationMode.manual;
+  safeSuspendScreenOnly(app);
+  if (!wasManual) {
+    try { app.calculationMode = Excel.CalculationMode.manual; } catch (_) {}
+  }
+  try {
+    await fn(app, wasManual);
+  } finally {
+    if (!wasManual) {
+      try { app.calculationMode = Excel.CalculationMode.automatic; } catch (_) {}
+    }
+    await ctx.sync();
+  }
 }
 
 function protectOptsFor(sheetName) {
@@ -868,6 +925,7 @@ async function refreshDashboard(silent = false) {
       const rProbeG64 = wsC.getRange("G64").load("formulas");
       const rProbeW62 = wsC.getRange("W62").load("formulas");
       const rProbeX62 = wsC.getRange("X62").load("formulas");
+      const rProbeY62 = wsC.getRange("Y62").load("formulas");
       const rProbeG67 = wsC.getRange("G67").load("values");
       const rProbeL4 = wsSet.getRange("L4").load("values");
       const rProbeR = wsR.getRange("E7").load("formulas");
@@ -923,7 +981,11 @@ async function refreshDashboard(silent = false) {
       isV24CostGST = g67Val === "Ex GST" || g67Val === "Inc GST";
       const f121 = String((isV24CostGST ? rProbeT121 : rProbeC).formulas[0][0] || "");
       const fG64 = String(rProbeG64.formulas[0][0] || "").toUpperCase();
-      const fW62 = String((isV24CostGST ? rProbeX62 : rProbeW62).formulas[0][0] || "").toUpperCase();
+      const fY62 = String(rProbeY62.formulas[0][0] || "").toUpperCase();
+      const fX62 = String(rProbeX62.formulas[0][0] || "").toUpperCase();
+      const fW62 = String(rProbeW62.formulas[0][0] || "").toUpperCase();
+      isV25MarginCol = isV24CostGST && fY62.includes("MATCH(C62");
+      const fContProbe = isV25MarginCol ? fY62 : isV24CostGST ? fX62 : fW62;
       const escL4 = String(rProbeL4.values[0][0] || "").trim();
       const fE7 = String(rProbeR.formulas[0][0] || "").toUpperCase();
       const fF7 = String(rProbeRF7.formulas[0][0] || "").toUpperCase();
@@ -932,9 +994,9 @@ async function refreshDashboard(silent = false) {
       isV20LinkedLots = fE7.startsWith("=") && fE7.includes("SETUP!L22");
       isV22OverrideCont = fG64.includes("G65");
       isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
-      isV23ContOnCosts = fW62.includes("MATCH(C62");
+      isV23ContOnCosts = fContProbe.includes("MATCH(C62");
 
-      $("tpl-ver").textContent = isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       currentGstTreat = String(rGstTreat.values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
       currentGstRate = Number.isFinite(gstRateNum) && gstRateNum > 0 ? gstRateNum : 0.1;
@@ -1033,8 +1095,9 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v24";
+  $("tpl-ver").textContent = "v25";
   isV24CostGST = true;
+  isV25MarginCol = true;
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = "Ex GST";
   renderGstSettingsUI();
   setTieToggleUI(false);
@@ -1082,22 +1145,22 @@ async function applyHorizon(h) {
         { ws: ctx.workbook.worksheets.getItem("Gantt"), nm: "Gantt", firstCol: 8 },
       ];
 
-      safeSuspend(app);
-      try { wsSet.protection.unprotect(); } catch (_) {}
-      for (const ms of monthSheets) { try { ms.ws.protection.unprotect(); } catch (_) {} }
+      await runWithManualCalc(ctx, async () => {
+        try { wsSet.protection.unprotect(); } catch (_) {}
+        for (const ms of monthSheets) { try { ms.ws.protection.unprotect(); } catch (_) {} }
 
-      wsSet.getRange("C17").values = [[targetH]];
-      syncSetupEscCols(wsSet, selectedEscMode, targetH);
-      for (const ms of monthSheets) {
-        ms.ws.getRange(`${idxToCol(ms.firstCol)}:${idxToCol(ms.firstCol + targetH - 1)}`).columnHidden = false;
-        if (targetH < 240) {
-          ms.ws.getRange(`${idxToCol(ms.firstCol + targetH)}:${idxToCol(ms.firstCol + 239)}`).columnHidden = true;
+        wsSet.getRange("C17").values = [[targetH]];
+        syncSetupEscCols(wsSet, selectedEscMode, targetH);
+        for (const ms of monthSheets) {
+          ms.ws.getRange(`${idxToCol(ms.firstCol)}:${idxToCol(ms.firstCol + targetH - 1)}`).columnHidden = false;
+          if (targetH < 240) {
+            ms.ws.getRange(`${idxToCol(ms.firstCol + targetH)}:${idxToCol(ms.firstCol + 239)}`).columnHidden = true;
+          }
         }
-      }
 
-      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
-      for (const ms of monthSheets) { try { ms.ws.protection.protect(protectOptsFor(ms.nm)); } catch (_) {} }
-      await ctx.sync();
+        try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+        for (const ms of monthSheets) { try { ms.ws.protection.protect(protectOptsFor(ms.nm)); } catch (_) {} }
+      });
     });
 
     setStatus(`Horizon set to ${targetH} months in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
@@ -1444,29 +1507,26 @@ async function applyStagesCount() {
         }
       }
 
-      const wasManual = app.calculationMode === Excel.CalculationMode.manual;
-      safeSuspend(app);
-      for (const s of [wsSet, wsC, wsR, wsCP, wsSS]) { try { s.protection.unprotect(); } catch (_) {} }
+      await runWithManualCalc(ctx, async (_app, wasManual) => {
+        for (const s of [wsSet, wsC, wsR, wsCP, wsSS]) { try { s.protection.unprotect(); } catch (_) {} }
 
-      wsSet.getRange("H20").values = [[nStages]];
-      syncSetupStageRows(wsSet, nStages);
-      // Only toggle exact delta rows (avoids relayout across 1,000 unchanged rows!)
-      if (isV19Decoupled) {
-        hideBlockDelta(wsC, 121, oldStages * pr, nStages * pr, 250);
-        hideBlockDelta(wsC, 428, oldStages * cr, nStages * cr, 250);
-        hideBlockDelta(wsC, 735, oldStages * sr, nStages * sr, 250);
-        hideBlockDelta(wsC, 1115, oldStages * br, nStages * br, 250);
-      }
-      hideBlockDelta(wsR, 7, oldStages, nStages, 50);
-      hideBlockDelta(wsCP, 19, oldStages, nStages, 50);
-      hideBlockDelta(wsSS, 6, Math.min(12, oldStages), Math.min(12, nStages), 12);
+        wsSet.getRange("H20").values = [[nStages]];
+        syncSetupStageRows(wsSet, nStages);
+        if (isV19Decoupled) {
+          hideBlockDelta(wsC, 121, oldStages * pr, nStages * pr, 250);
+          hideBlockDelta(wsC, 428, oldStages * cr, nStages * cr, 250);
+          hideBlockDelta(wsC, 735, oldStages * sr, nStages * sr, 250);
+          hideBlockDelta(wsC, 1115, oldStages * br, nStages * br, 250);
+        }
+        hideBlockDelta(wsR, 7, oldStages, nStages, 50);
+        hideBlockDelta(wsCP, 19, oldStages, nStages, 50);
+        hideBlockDelta(wsSS, 6, Math.min(12, oldStages), Math.min(12, nStages), 12);
 
-      for (const [s, nm] of [[wsSet, "Setup"], [wsC, "Costs"], [wsR, "Revenue"], [wsCP, "Critical Path"], [wsSS, "Stage Summary"]]) {
-        try { s.protection.protect(protectOptsFor(nm)); } catch (_) {}
-      }
-      // In Automatic mode, suspendApiCalculationUntilNextSync resumes and runs ONE single recalc here!
-      if (wasManual) app.calculate(Excel.CalculationType.recalculate);
-      await ctx.sync();
+        for (const [s, nm] of [[wsSet, "Setup"], [wsC, "Costs"], [wsR, "Revenue"], [wsCP, "Critical Path"], [wsSS, "Stage Summary"]]) {
+          try { s.protection.protect(protectOptsFor(nm)); } catch (_) {}
+        }
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
     });
 
     currentNStages = nStages;
@@ -2059,14 +2119,13 @@ async function applySuperlots(rawVal) {
   setStatus(`Setting Superlots to ${nextVal}...`);
   try {
     await Excel.run(async (ctx) => {
-      const app = ctx.workbook.application;
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
-      safeSuspend(app);
-      try { wsR.protection.unprotect(); } catch (_) {}
-      wsR.getRange("F60").values = [[nextVal]];
-      hideBlockRange(wsR, 62, nextVal, 50);
-      try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
-      await ctx.sync();
+      await runWithManualCalc(ctx, async () => {
+        try { wsR.protection.unprotect(); } catch (_) {}
+        wsR.getRange("F60").values = [[nextVal]];
+        hideBlockRange(wsR, 62, nextVal, 50);
+        try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+      });
     });
     currentNSuper = nextVal;
     $("in-sup-cnt").value = String(nextVal);
@@ -2090,14 +2149,13 @@ async function applyLoans(rawVal) {
   setStatus(`Setting debt facilities to ${nextVal}...`);
   try {
     await Excel.run(async (ctx) => {
-      const app = ctx.workbook.application;
       const wsL = ctx.workbook.worksheets.getItem("Loans");
-      safeSuspend(app);
-      try { wsL.protection.unprotect(); } catch (_) {}
-      wsL.getRange("D4").values = [[nextVal]];
-      for (const base of [14, 39, 66, 91]) hideBlockRange(wsL, base, nextVal, 20);
-      try { wsL.protection.protect(protectOptsFor("Loans")); } catch (_) {}
-      await ctx.sync();
+      await runWithManualCalc(ctx, async () => {
+        try { wsL.protection.unprotect(); } catch (_) {}
+        wsL.getRange("D4").values = [[nextVal]];
+        for (const base of [14, 39, 66, 91]) hideBlockRange(wsL, base, nextVal, 20);
+        try { wsL.protection.protect(protectOptsFor("Loans")); } catch (_) {}
+      });
     });
     currentNLoans = nextVal;
     $("in-ln-cnt").value = String(nextVal);
@@ -2498,6 +2556,7 @@ async function readWorkbookDeal(ctx) {
   const rProbeT121 = wsC.getRange("T121").load("formulas");
   const rProbeW62 = wsC.getRange("W62").load("formulas");
   const rProbeX62 = wsC.getRange("X62").load("formulas");
+  const rProbeY62 = wsC.getRange("Y62").load("formulas");
   const rProbeG67 = wsC.getRange("G67").load("values");
   const rProbeL4 = wsSet.getRange("L4").load("values");
   await ctx.sync();
@@ -2508,11 +2567,14 @@ async function readWorkbookDeal(ctx) {
   const decoupled = f121.includes("$C$69") && !f121.includes("$C$68");
   const escL4Val = String(rProbeL4.values[0][0] || "").trim();
   const protoA = escL4Val === "Simple" || escL4Val === "Complex";
-  const contOnCosts = String((v24 ? rProbeX62 : rProbeW62).formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
+  const v25 = v24 && String(rProbeY62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
+  const contProbe = v25 ? rProbeY62 : v24 ? rProbeX62 : rProbeW62;
+  const contOnCosts = String(contProbe.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
   isV19Decoupled = decoupled;
   isV23ProtoA = protoA;
   isV23ContOnCosts = contOnCosts;
   isV24CostGST = v24;
+  isV25MarginCol = v25;
 
   const sSetupCD = wsSet.getRange("C5:D58").load("formulas");
   const sSetupEscSmp = wsSet.getRange("J5:L6").load("formulas");
@@ -3098,6 +3160,7 @@ async function importDealJSON(deal) {
       const pT121 = wsC.getRange("T121").load("formulas");
       const pW62 = wsC.getRange("W62").load("formulas");
       const pX62 = wsC.getRange("X62").load("formulas");
+      const pY62 = wsC.getRange("Y62").load("formulas");
       const pG67 = wsC.getRange("G67").load("values");
       const pL4 = wsSet.getRange("L4").load("values");
       const pR = wsR.getRange("E7").load("formulas");
@@ -3110,12 +3173,15 @@ async function importDealJSON(deal) {
       const linkedLots = String(pR.formulas[0][0] || "").toUpperCase().includes("SETUP!L22");
       const escL4Now = String(pL4.values[0][0] || "").trim();
       const protoA = escL4Now === "Simple" || escL4Now === "Complex";
-      const contOnCosts = String((v24 ? pX62 : pW62).formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
+      const v25 = v24 && String(pY62.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
+      const contProbe = v25 ? pY62 : v24 ? pX62 : pW62;
+      const contOnCosts = String(contProbe.formulas[0][0] || "").toUpperCase().includes("MATCH(C62");
       isV19Decoupled = decoupled;
       isV20LinkedLots = linkedLots;
       isV23ProtoA = protoA;
       isV23ContOnCosts = contOnCosts;
       isV24CostGST = v24;
+      isV25MarginCol = v25;
 
       const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[expandRowFormula(val, rn)]]; };
 

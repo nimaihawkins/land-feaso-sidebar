@@ -41,7 +41,20 @@ For every editable cost row (preserving existing `Per Lot` logic):
 
 ---
 
-## 2. Future Backlog (Post-Phase 3)
+## 2. Wave 4B Backlog (Multi-Parcel Land Acquisition & Land GST Basis)
+
+Locked-in design decisions for Wave 4B:
+1. **Land Purchase Entry Basis (`Ex GST` | `Inc GST`):** Add `1. Land Purchase` (`In_GSTBasis_LAND`) to `⚙ Settings → Cost Entry GST Basis`, allowing users to enter land purchase price(s) either Inc GST or Ex GST.
+2. **Simple vs. Complex Land Acquisition Mode (Sidebar Toggle):**
+   * **Simple (default):** Single land purchase block (compatible with `v1.0`/`v1.1` deals).
+   * **Complex:** Multi-parcel land schedule (`1–10` individual land transactions), each with its own GST Treatment (`Full GST`, `Margin Scheme`, `GST-Free`, `No GST`), price, and payment tranches.
+3. **Transfer Duty:** Calculate per parcel (separate contracts) with an optional **"Aggregate as single dutiable transaction? (Y/N)"** toggle.
+4. **RLV Solver:** Scale all active land parcels proportionally to solve a single project-level RLV.
+5. **Stage Parent Parcel Mapping:** Add a `Parent Parcel` column on `Revenue` stages when Complex Land Acquisition is active so each stage inherits its parent parcel's GST treatment.
+
+---
+
+## 3. Future Backlog (Post-Wave 4B)
 
 Prioritize only when requested by the user:
 1. **Live Mode Budget Snapshots (`Cost Report` / `Actuals` sidebar panel):** Port `LockOriginalBudget`, `CopyForecastToPrev`, and `RollMonth` from legacy VBA into Office.js for live project tracking.

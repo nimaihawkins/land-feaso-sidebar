@@ -98,6 +98,14 @@ html, body {
 .badge-inc { background: #fef3c7; color: #92400e; }
 .kv-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
 
+.inline-stages {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px;
+}
+.inline-stages .stepper-input { width: 42px; min-width: 42px; }
+.btn-fit { width: auto; padding: 5px 11px; }
+.mode-summary-row { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+
 /* Banner */
 .banner { background: #111; color: #fff; font-size: 11px; padding: 8px 10px; border-radius: var(--radius); line-height: 1.45; }
 

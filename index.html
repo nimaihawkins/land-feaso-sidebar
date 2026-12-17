@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.8" />
+  <link rel="stylesheet" href="styles.css?v=0.9" />
 </head>
 <body>
   <div class="app">
@@ -19,7 +19,7 @@
         <div>
           <div class="brand-title">
             NH FEASO
-            <span id="tpl-ver" class="ver-tag">v24</span>
+            <span id="tpl-ver" class="ver-tag">v25</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -57,6 +57,52 @@
         <button id="btn-settings-back" class="btn btn-ghost btn-sm btn-back" type="button">&larr; Back</button>
         <span class="section-label">MODEL SETTINGS</span>
       </div>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">MODEL PREFERENCES</span>
+          <span class="meta-text">Global</span>
+        </div>
+
+        <div class="toggle-grid">
+          <div class="field">
+            <span class="field-lbl">Horizon (Instant)</span>
+            <div class="seg">
+              <button id="btn-h120" class="seg-btn" type="button">120m</button>
+              <button id="btn-h240" class="seg-btn" type="button">240m</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-lbl">Project Mode (Instant)</span>
+            <div class="seg">
+              <button id="btn-mode-feas" class="seg-btn" type="button">Feasibility</button>
+              <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="esc-mode-wrap" class="field">
+          <span class="field-lbl">Escalation Mode (Instant)</span>
+          <div class="seg">
+            <button id="btn-esc-simple" class="seg-btn active" type="button">Simple</button>
+            <button id="btn-esc-complex" class="seg-btn" type="button">Complex (Matrix)</button>
+          </div>
+        </div>
+        <button id="btn-copy-esc-mat" class="btn btn-ghost btn-sm hidden" type="button">
+          Fill Matrix from Simple Rates
+        </button>
+
+        <label id="legacy-cont-wrap" class="field hidden">
+          <span class="field-lbl">Contingency Method</span>
+          <select id="sel-cont-meth" class="input">
+            <option value="% of project costs (excl. land)">% of project costs (excl. land)</option>
+            <option value="% of remaining project costs (excl. land)">% of remaining project costs (excl. land)</option>
+            <option value="% of civil &amp; landscaping">% of civil &amp; landscaping</option>
+            <option value="% of remaining civil &amp; landscaping">% of remaining civil &amp; landscaping</option>
+            <option value="Manual">Manual (enter $ in Costs!G65)</option>
+          </select>
+        </label>
+      </section>
 
       <section class="card">
         <div class="card-hdr">
@@ -146,63 +192,28 @@
     <div id="ctx-setup" class="ctx-panel">
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">STRUCTURE &amp; MODE</span>
-          <span class="meta-text">Setup</span>
+          <span class="section-label">PROJECT SETUP</span>
+          <button id="btn-setup-open-settings" class="link-btn" type="button">Preferences &#9881;</button>
         </div>
 
-        <div class="stepper">
-          <span class="stepper-lbl">No. of Stages (1&ndash;50)</span>
+        <div class="inline-stages">
+          <span class="stepper-lbl">Stages (1&ndash;50)</span>
           <div class="stepper-btns">
             <button id="btn-stg-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
             <input id="in-stages" type="number" min="1" max="50" step="1" class="stepper-input mono" aria-label="No. of Stages" />
             <button id="btn-stg-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
+          <button id="btn-apply-stages" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
         </div>
-        <button id="btn-apply-stages" class="btn btn-primary btn-sm" type="button">Apply Stages</button>
 
         <div id="setup-tie-banner" class="tie-banner hidden">
           <div class="tie-banner-txt"><strong>No. of Lots locked:</strong> live-tied to the Lots tab.</div>
           <button id="btn-setup-untie" class="btn btn-secondary btn-sm" type="button">Unlock (Switch to Manual)</button>
         </div>
 
-        <div class="toggle-grid">
-          <div class="field">
-            <span class="field-lbl">Horizon (Instant)</span>
-            <div class="seg">
-              <button id="btn-h120" class="seg-btn" type="button">120m</button>
-              <button id="btn-h240" class="seg-btn" type="button">240m</button>
-            </div>
-          </div>
-          <div class="field">
-            <span class="field-lbl">Project Mode (Instant)</span>
-            <div class="seg">
-              <button id="btn-mode-feas" class="seg-btn" type="button">Feasibility</button>
-              <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
-            </div>
-          </div>
+        <div class="mode-summary-row">
+          <span id="setup-mode-summary" class="meta-text mono">120m &middot; Feasibility &middot; Simple</span>
         </div>
-
-        <div id="esc-mode-wrap" class="field">
-          <span class="field-lbl">Escalation Mode (Instant)</span>
-          <div class="seg">
-            <button id="btn-esc-simple" class="seg-btn active" type="button">Simple</button>
-            <button id="btn-esc-complex" class="seg-btn" type="button">Complex (Matrix)</button>
-          </div>
-        </div>
-        <button id="btn-copy-esc-mat" class="btn btn-ghost btn-sm hidden" type="button">
-          Fill Matrix from Simple Rates
-        </button>
-
-        <label id="legacy-cont-wrap" class="field hidden">
-          <span class="field-lbl">Contingency Method</span>
-          <select id="sel-cont-meth" class="input">
-            <option value="% of project costs (excl. land)">% of project costs (excl. land)</option>
-            <option value="% of remaining project costs (excl. land)">% of remaining project costs (excl. land)</option>
-            <option value="% of civil &amp; landscaping">% of civil &amp; landscaping</option>
-            <option value="% of remaining civil &amp; landscaping">% of remaining civil &amp; landscaping</option>
-            <option value="Manual">Manual (enter $ in Costs!G65)</option>
-          </select>
-        </label>
 
         <button id="btn-solve-rlv-setup" class="btn btn-secondary btn-sm" type="button">
           Solve Residual Land Value (RLV)
@@ -455,12 +466,13 @@
       </section>
     </div>
 
-    <!-- PINNED BOTTOM: QUICK TAB NAVIGATION -->
+    <!-- PINNED BOTTOM: QUICK TAB NAVIGATION (COLLAPSIBLE) -->
     <section class="card">
-      <div class="card-hdr">
+      <button id="nav-toggle" class="health-bar" type="button" aria-expanded="false">
         <span class="section-label">JUMP TO TAB</span>
-      </div>
-      <div id="nav-grid" class="nav-grid">
+        <span id="nav-chevron" class="chev">&#9662;</span>
+      </button>
+      <div id="nav-grid" class="nav-grid hidden">
         <button class="nav-btn" data-sheet="Summary" type="button">Summary</button>
         <button class="nav-btn" data-sheet="Setup" type="button">Setup</button>
         <button class="nav-btn" data-sheet="Costs" type="button">Costs</button>
@@ -478,7 +490,7 @@
     </div>
 
     <footer class="ftr">
-      <span>NH Feaso v0.8</span>
+      <span>NH Feaso v0.9</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -486,6 +498,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.8"></script>
+  <script src="app.js?v=0.9"></script>
 </body>
 </html>
