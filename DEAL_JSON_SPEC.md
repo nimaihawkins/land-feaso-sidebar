@@ -1,0 +1,156 @@
+# NH Feaso — Deal JSON Schema Specification (v1.0)
+
+This specification defines the exact contract for reading, editing, and generating `.json` deal files for the **NH Feaso** Australian land subdivision model (`AU_Land_Feaso_Template_v19.xlsx` and `v18.xlsm`).
+
+> **For AI Assistants (Gemini / Claude / ChatGPT):** Follow every rule in this file strictly when updating a `deal.json` from a QS Opinion of Probable Cost (OPC), council infrastructure schedule, lot register, or lender term sheet. Never drop untouched sections, never invent dropdown values, and always keep `costs.selectors` synchronized with array indices.
+
+---
+
+## 1. Top-Level Structure
+
+```json
+{
+  "meta": { "schema_version": "1.0", "exported_at": "YYYY-MM-DDTHH:MM:SS", "source_workbook": "..." },
+  "setup": { ... },
+  "costs": { ... },
+  "revenue": { ... },
+  "critical_path": { ... },
+  "loans": { ... },
+  "lots": [ ... ],
+  "actuals": [ ... ]
+}
+```
+
+* **Encoding:** UTF-8 without BOM.
+* **Dates:** ISO-8601 `YYYY-MM-DD` strings (`setup.start_date`, `actuals[i][1]`).
+* **Percentages & rates:** Decimal fractions (`0.2` = 20%, `0.03` = 3.0%, `0.0485` = 4.85%).
+* **Currency amounts:** Raw numeric dollars (no `$` or commas). Cost amounts are **ex-GST** except `costs.land_price_inc_gst`.
+* **Formulas inside inputs:** Strings starting with `=` are written as live Excel formulas. Use `{R}` as the placeholder for the row's own Excel row number (expanded automatically on import for both v18 and v19).
+
+---
+
+## 2. Critical Rule: Indexing & `costs.selectors`
+
+The four multi-stage cost arrays (`prof_rows`, `civil_rows`, `stat_rows`, `bond_rows`) use **1-based flat `idx` numbering** controlled by `costs.selectors`:
+
+| Section Key | Global Count Key (`G`) | Per-Stage Count Key (`R`) | Max Capacity |
+| :--- | :--- | :--- | :--- |
+| `prof_rows` | `selectors.prof_g` | `selectors.prof_r` | `G <= 50`, `NStages * R <= 250` |
+| `civil_rows` | `selectors.civil_g` | `selectors.civil_r` | `G <= 50`, `NStages * R <= 250` |
+| `stat_rows` | `selectors.stat_g` | `selectors.stat_r` | `G <= 50`, `NStages * R <= 250` |
+| `bond_rows` | `selectors.bond_g` | `selectors.bond_r` | `G <= 50`, `NStages * R <= 250` |
+
+### Exact `idx` Mapping Formula
+* **Global items:** `idx` from `1` to `G`.
+* **Stage `s` items (`s = 1..num_stages`), slot `k` (`k = 1..R`):**
+  ```
+  idx = G + (s - 1) * R + k
+  ```
+* **Important:** If you add a new Global item (increasing `G` by 1) OR add a new per-stage item (increasing `R` by 1), you **MUST** recalculate `idx` for every subsequent Stage item using the formula above. Leaving old `idx` values when `G` or `R` changes will misalign stages!
+* Blank spacer rows inside a stage may be omitted (or kept as `{"idx": ..., "scurve": "N", "esc": "Y"}`).
+* Note: The v0.2 sidebar automatically maps `idx 1..G` into v19's fixed Global block (`rows 1..50`) and `idx G+1..G+N*R` into v19's fixed Stage block (`rows 51..300`), while keeping the JSON 100% backwards-compatible with v18.
+
+### Single-Block Cost Sections
+* `land_tranches`: `idx` `1..selectors.land` (max 20). Balance of purchase price is always `costs.land_balance`.
+* `acq_rows`: `idx` `1..(selectors.acq - 2)` (max 18; first 2 rows are Transfer Duty calc + override in `costs.acq_duty`).
+* `mkt_rows`: `idx` `1..(selectors.mkt - 2)` (max 28; first 2 rows are auto Sales Commissions).
+* `hold_rows`: `idx` `1..(selectors.hold - 4)` (max 26; first 4 rows are auto Land Tax & Council Rates + overrides in `costs.hold_overrides`).
+
+---
+
+## 3. Standard Cost Line Object & Formula Patterns
+
+```json
+{
+  "idx": 6,
+  "gl": "50601 – Civil Works",
+  "desc": "Internal Civil Works (Earthworks, Roads, Drainage, Sewer, Water)",
+  "qty_basis": "Per Lot",
+  "qty": "=IF($S{R}>0,INDEX(Rev_StgLots,$S{R}),Rev_TotLots)",
+  "amt": 88397.02,
+  "start_m": "=N(INDEX(Prog_CivStart,$S{R}))",
+  "span": "=N(INDEX(Prog_CivSpan,$S{R}))",
+  "scurve": "Y",
+  "esc": "Y",
+  "fund_stg": "Stages 1-3",
+  "notes": "Spiire OPC Section 1.1 (ex GST)"
+}
+```
+
+### Canonical Formula Snippets (Use Verbatim Where Applicable)
+* **Per-Lot Quantity (`qty_basis = "Per Lot"`):** `=IF($S{R}>0,INDEX(Rev_StgLots,$S{R}),Rev_TotLots)`
+* **Fixed Quantity (`qty_basis = "Fixed"`):** `1` (number)
+* **Stage Professional Fees timing:** `start_m`: `=N(INDEX(Prog_ProfStart,$S{R}))`, `span`: `=N(INDEX(Prog_ProfSpan,$S{R}))`
+* **Stage Civil Works timing:** `start_m`: `=N(INDEX(Prog_CivStart,$S{R}))`, `span`: `=N(INDEX(Prog_CivSpan,$S{R}))`
+* **Stage Statutory Fees timing:** `start_m`: `=N(INDEX(Prog_StatM,$S{R}))`, `span`: `1`
+* **Stage Bonds timing:** `start_m`: `=N(INDEX(Prog_Settle,$S{R}))`, `span`: `12`
+* **Revenue Stage timing:** `presale_m`: `=N(INDEX(Prog_PreSale,$B{R}))`, `settle_m`: `=N(INDEX(Prog_Settle,$B{R}))`
+
+---
+
+## 4. Exact Valid Dropdown Values
+
+Never deviate from these exact strings (Excel data validation checks exact text, including en-dashes `–` in GL codes):
+
+* **`setup.state`**: `"QLD"`, `"NSW"`, `"VIC"`, `"SA"`, `"WA"`, `"TAS"`, `"ACT"`, `"NT"`
+* **`setup.horizon_months`**: `120` or `240`
+* **`setup.project_mode`**: `"FEASIBILITY"` or `"LIVE"`
+* **`setup.gst_treatment`**: `"Margin Scheme"`, `"Taxable Supply (Full GST)"`, `"GST-Free (Going Concern / Farmland)"`, `"Not Registered / No GST"`
+* **`setup.cont_method`**:
+  * `"% of project costs (excl. land)"`
+  * `"% of remaining project costs (excl. land)"`
+  * `"% of civil & landscaping"`
+  * `"% of remaining civil & landscaping"`
+  * `"Manual"`
+* **`setup.resi_comm_at` / `setup.super_comm_at`**: `"Pre-sale"` or `"Settlement"`
+* **`costs.land_tranches[].type`**: `"Deposit"`, `"Progress Pmt"`, `"Settlement"`
+* **`costs.*_rows[].qty_basis`**: `"Fixed"` or `"Per Lot"`
+* **`scurve` / `esc` / `wa_mrit` / `debt_preferred` / `cap_int_fees` / `esc_land` / `use_override`**: `"Y"` or `"N"`
+* **`loans.facilities[].type`**: `"Land loan"`, `"Construction Loan"`, `"Corporate Facility"`, `"Other"`
+* **`loans.facilities[].limit_test`**: `"Lower of LCR and LVR"`, `"LCR only"`, `"LVR only"`, `"Fixed amount"`
+* **`loans.facilities[].land_val_method`**: `"Revenue"`, `"Area"`, `"Valuation"`, `"None"`
+* **`loans.facilities[].rate_basis`**: `"Floating"` or `"Fixed"`
+* **`lots[][6]` (Lot Status)**: `"Unsold"`, `"Sold"`, `"Settled"`
+
+### Common GL Codes (`gl` field — note en-dash ` – `)
+* **Land & Acq:** `"14100 – Deposits on purchase"`, `"15120 – Inventory - Land at Cost"`, `"15130 – Inventory - Land Acqusition Costs"`
+* **Revenue:** `"41003 – Land Subdivision"`, `"41002 – Land"`, `"41004 – Medium Densitiy"`
+* **Professional:** `"50008 – Engineer - Civil"`, `"50009 – Engineer - Electrical"`, `"50016 – Environmental Consultant"`, `"50019 – Geotechnical / Soil Report"`, `"50020 – Land Surveyor - Sub-division"`, `"50022 – Landscaping"`, `"50023 – Legals - Project Assistance"`, `"50026 – Town Planner"`
+* **Civil:** `"50601 – Civil Works"`, `"50602 – Demolition/Clean Up"`, `"50604 – Environmental Remediation"`, `"50605 – Landscaping"`, `"50606 – Retaining Walls"`
+* **Statutory:** `"50502 – Development Infrastructure Levy"`, `"50514 – Community Infrastructure Levy"`, `"50516 – Service Connection: Telecomms"`, `"50522 – Planning Permit Application Fee"`
+* **Marketing & Bonds:** `"63001 – Advertising/ Marketing"`, `"64003 – Legal Selling Costs"`, `"14700 – Bonds"`
+
+---
+
+## 5. Compact Arrays (`lots` & `actuals`)
+
+* **`lots`:** Array of 8-element rows (max 1,500 rows):
+  `[stage_name, sub_stage, lot_no, area_sqm, list_price_inc_gst, contract_price_or_null, status, notes_or_null]`
+* **`actuals`:** Array of 7-element rows (max 5,000 rows):
+  `[gl_code, "YYYY-MM-DD", stage_name, supplier, description, amount_ex_gst, reference]`
+
+---
+
+## 6. Copy-Paste AI Prompt Template (OPC Update)
+
+> Attach **`DEAL_JSON_SPEC.md`**, your current **`*_Deal.json`**, and your **QS OPC PDF** to any AI chat and paste:
+>
+> *"Read `DEAL_JSON_SPEC.md` strictly. Update the `costs` section (Professional, Civil, and Statutory lines) in the attached Deal JSON to reflect the attached QS OPC PDF (all rates ex-GST). Keep `setup`, `revenue`, `critical_path`, `loans`, `lots`, and `actuals` completely untouched. Preserve existing `{R}` formulas and `Per Lot` quantities, recalculate `idx` cleanly if any `selectors` change, cite the OPC section/clause in each updated line's `notes`, and return: (1) a concise variance table comparing old vs. new totals by category, and (2) the complete valid updated `.json` file ready to drop into the NH Feaso sidebar."*
+
+
+---
+
+## Phase 2 Additions (v23 / Sidebar v0.7 — Backwards Compatible with v1.0)
+
+All existing v1.0 JSON deal files import cleanly into `v23`. Exporting from `v23` adds these optional fields:
+
+* `setup.escalation_mode`: `"Simple"` (default) or `"Complex"`.
+* `setup.escalation_matrix`: Object containing six 20-element annual escalation rate arrays (Years 1–20, decimal format e.g. `0.03` = `3.0% p.a.`):
+  * `resi_rev` — Residential Revenue (`Setup!H9:AA9`)
+  * `superlot_rev` — Superlot Revenue (`Setup!H10:AA10`)
+  * `prof` — Professional Fees (`Setup!H11:AA11`)
+  * `civil` — Civil & Landscaping (`Setup!H12:AA12`)
+  * `stat` — Statutory Fees (`Setup!H13:AA13`)
+  * `other` — Marketing, Land Holding, Acquisition & Bonds (`Setup!H14:AA14`)
+* `costs.contingency.manual_override`: Optional fixed dollar override (`Costs!G65`, exc GST).
+* `revenue.tie_to_lots`: Boolean (`true` = live-linked `COUNTIF`/`AVERAGEIFS` formulas from `Lots`; `false` = manual averages).
