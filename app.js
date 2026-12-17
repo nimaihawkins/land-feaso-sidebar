@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.11.2";
+const SIDEBAR_VERSION = "0.11.3";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -928,6 +928,47 @@ function hideBlockDelta(ws, rStart, oldActive, newActive, capacity) {
   }
 }
 
+function syncComplexLandRowsV27(wsC, isComplex, nParcels, selLand, selTrC, selAcq, selAcqC) {
+  const nP = Math.max(1, Math.min(8, Number(nParcels) || 2));
+  wsC.getRange("4:4").rowHidden = isComplex;
+  wsC.getRange("5:5").rowHidden = !isComplex;
+
+  if (isComplex) {
+    wsC.getRange("9:33").rowHidden = true;
+    wsC.getRange("34:34").rowHidden = false;
+    const trCnt = Math.max(1, Math.min(5, Number(selTrC) || 2));
+    for (let p = 1; p <= nP; p++) {
+      const b = 35 + (p - 1) * 11;
+      wsC.getRange(`${b}:${b + 2}`).rowHidden = false;
+      hideBlockRange(wsC, b + 3, trCnt, 5);
+      wsC.getRange(`${b + 8}:${b + 10}`).rowHidden = false;
+    }
+    if (nP < 8) wsC.getRange(`${35 + nP * 11}:122`).rowHidden = true;
+
+    wsC.getRange("126:148").rowHidden = true;
+    wsC.getRange("149:149").rowHidden = false;
+    const acqCnt = Math.max(0, Math.min(6, (Number(selAcqC) || 4) - 2));
+    for (let p = 1; p <= nP; p++) {
+      const a = 150 + (p - 1) * 12;
+      wsC.getRange(`${a}:${a + 3}`).rowHidden = false;
+      hideBlockRange(wsC, a + 4, acqCnt, 6);
+      wsC.getRange(`${a + 10}:${a + 11}`).rowHidden = false;
+    }
+    if (nP < 8) wsC.getRange(`${150 + nP * 12}:245`).rowHidden = true;
+    wsC.getRange("246:246").rowHidden = false;
+  } else {
+    wsC.getRange("9:11").rowHidden = false;
+    hideBlockRange(wsC, 12, Math.max(0, Math.min(19, (Number(selLand) || 2) - 1)), 19);
+    wsC.getRange("31:33").rowHidden = false;
+    wsC.getRange("34:122").rowHidden = true;
+
+    wsC.getRange("126:129").rowHidden = false;
+    hideBlockRange(wsC, 130, Math.max(0, Math.min(18, (Number(selAcq) || 5) - 2)), 18);
+    wsC.getRange("148:148").rowHidden = false;
+    wsC.getRange("149:246").rowHidden = true;
+  }
+}
+
 // ---------- 1. LIVE DASHBOARD & 5-METRIC KPI REFRESH ----------
 
 async function refreshKpisOnly() {
@@ -1475,21 +1516,27 @@ async function applyLandMode(mode) {
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
       if (isV27InlineLand) {
         const lay = getCostLayout(true);
-        await runWithManualCalc(ctx, async () => {
+        const rL3 = wsC.getRange("L3").load("values");
+        const rC9 = wsC.getRange("C9").load("values");
+        const rC34 = wsC.getRange("C34").load("values");
+        const rC126 = wsC.getRange("C126").load("values");
+        const rC149 = wsC.getRange("C149").load("values");
+        await ctx.sync();
+        const nParcels = Math.max(1, Math.min(8, Number(rL3.values[0][0]) || 2));
+        const selLand = Number(rC9.values[0][0]) || 2;
+        const selTrC = Number(rC34.values[0][0]) || 2;
+        const selAcq = Number(rC126.values[0][0]) || 5;
+        const selAcqC = Number(rC149.values[0][0]) || 4;
+        await runWithManualCalc(ctx, async (app, wasManual) => {
           try { wsC.protection.unprotect(); } catch (_) {}
           try { wsR.protection.unprotect(); } catch (_) {}
           wsC.getRange("J3").values = [[target]];
           wsR.getRange(`${lay.revParcelCol}:${lay.revParcelCol}`).columnHidden = !isComplex;
+          syncComplexLandRowsV27(wsC, isComplex, nParcels, selLand, selTrC, selAcq, selAcqC);
           try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
           try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+          if (wasManual) app.calculate(Excel.CalculationType.recalculate);
         });
-        const rgH = wsC.getRange(lay.hideRange).load("values");
-        await ctx.sync();
-        safeSuspendScreenOnly(ctx.workbook.application);
-        try { wsC.protection.unprotect(); } catch (_) {}
-        applyHideRuns(wsC, rgH.values, 2);
-        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
-        await ctx.sync();
       } else {
         const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
         const rCnt = wsLP.getRange("C4").load("values");
@@ -1538,19 +1585,24 @@ async function applyLandParcelsCount() {
     await Excel.run(async (ctx) => {
       if (isV27InlineLand) {
         const wsC = ctx.workbook.worksheets.getItem("Costs");
-        const lay = getCostLayout(true);
-        await runWithManualCalc(ctx, async () => {
+        const rJ3 = wsC.getRange("J3").load("values");
+        const rC9 = wsC.getRange("C9").load("values");
+        const rC34 = wsC.getRange("C34").load("values");
+        const rC126 = wsC.getRange("C126").load("values");
+        const rC149 = wsC.getRange("C149").load("values");
+        await ctx.sync();
+        const isComplex = String(rJ3.values[0][0] || "").trim().toLowerCase() === "complex";
+        const selLand = Number(rC9.values[0][0]) || 2;
+        const selTrC = Number(rC34.values[0][0]) || 2;
+        const selAcq = Number(rC126.values[0][0]) || 5;
+        const selAcqC = Number(rC149.values[0][0]) || 4;
+        await runWithManualCalc(ctx, async (app, wasManual) => {
           try { wsC.protection.unprotect(); } catch (_) {}
           wsC.getRange("L3").values = [[nextVal]];
+          if (isComplex) syncComplexLandRowsV27(wsC, true, nextVal, selLand, selTrC, selAcq, selAcqC);
           try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+          if (wasManual) app.calculate(Excel.CalculationType.recalculate);
         });
-        const rgH = wsC.getRange(lay.hideRange).load("values");
-        await ctx.sync();
-        safeSuspendScreenOnly(ctx.workbook.application);
-        try { wsC.protection.unprotect(); } catch (_) {}
-        applyHideRuns(wsC, rgH.values, 2);
-        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
-        await ctx.sync();
       } else {
         const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
         await runWithManualCalc(ctx, async () => {
@@ -1866,52 +1918,52 @@ async function applyLotsRow8Filter() {
         (uF === "" || uF.toLowerCase() === "all sub stages") &&
         (tF === "" || tF.toLowerCase() === "all statuses");
 
-      safeSuspendScreenOnly(app);
-      try { wsLo.protection.unprotect(); } catch (_) {}
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        try { wsLo.protection.unprotect(); } catch (_) {}
 
-      if (allMode) {
-        wsLo.getRange("10:1509").rowHidden = false;
-      } else {
-        const vals = rBlk.values; // B=0 (Stage), C=1 (Sub Stage), J=8 (Status)
-        const sLow = sF.toLowerCase(), uLow = uF.toLowerCase(), tLow = tF.toLowerCase();
-        const useS = sF !== "" && sLow !== "all stages";
-        const useU = uF !== "" && uLow !== "all sub stages";
-        const useT = tF !== "" && tLow !== "all statuses";
+        if (allMode) {
+          wsLo.getRange("10:1509").rowHidden = false;
+        } else {
+          const vals = rBlk.values; // B=0 (Stage), C=1 (Sub Stage), J=8 (Status)
+          const sLow = sF.toLowerCase(), uLow = uF.toLowerCase(), tLow = tF.toLowerCase();
+          const useS = sF !== "" && sLow !== "all stages";
+          const useU = uF !== "" && uLow !== "all sub stages";
+          const useT = tF !== "" && tLow !== "all statuses";
 
-        // Build contiguous show/hide runs
-        let runStart = 0;
-        let runHide = null;
-        const flush = (endIdx) => {
-          if (runHide === null) return;
-          wsLo.getRange(`${10 + runStart}:${10 + endIdx}`).rowHidden = runHide;
-        };
+          // Build contiguous show/hide runs
+          let runStart = 0;
+          let runHide = null;
+          const flush = (endIdx) => {
+            if (runHide === null) return;
+            wsLo.getRange(`${10 + runStart}:${10 + endIdx}`).rowHidden = runHide;
+          };
 
-        for (let i = 0; i < vals.length; i++) {
-          const row = vals[i];
-          const bVal = String(row[0] || "").trim();
-          const cVal = String(row[1] || "").trim();
-          const jVal = String(row[8] || "").trim();
-          if (bVal || cVal || !isBlank(row[2])) totalUsed++;
+          for (let i = 0; i < vals.length; i++) {
+            const row = vals[i];
+            const bVal = String(row[0] || "").trim();
+            const cVal = String(row[1] || "").trim();
+            const jVal = String(row[8] || "").trim();
+            if (bVal || cVal || !isBlank(row[2])) totalUsed++;
 
-          let show = true;
-          if (useS) show = bVal.toLowerCase() === sLow;
-          if (show && useU) show = cVal.toLowerCase() === uLow;
-          if (show && useT) show = jVal.toLowerCase() === tLow;
-          if (show && (bVal || !isBlank(row[2]))) visibleCnt++;
+            let show = true;
+            if (useS) show = bVal.toLowerCase() === sLow;
+            if (show && useU) show = cVal.toLowerCase() === uLow;
+            if (show && useT) show = jVal.toLowerCase() === tLow;
+            if (show && (bVal || !isBlank(row[2]))) visibleCnt++;
 
-          const wantHide = !show;
-          if (wantHide !== runHide) {
-            flush(i - 1);
-            runStart = i;
-            runHide = wantHide;
+            const wantHide = !show;
+            if (wantHide !== runHide) {
+              flush(i - 1);
+              runStart = i;
+              runHide = wantHide;
+            }
           }
+          flush(vals.length - 1);
         }
-        flush(vals.length - 1);
-      }
 
-      try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
-      app.calculate(Excel.CalculationType.recalculate);
-      await ctx.sync();
+        try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
     });
 
     const sec = ((performance.now() - t0) / 1000).toFixed(1);
@@ -2260,19 +2312,21 @@ async function applyCostLinesFromInputs() {
       const oldR = spec.multiStage ? (currentSelectors[spec.rKey] ?? 0) : 0;
 
       if (spec.isComplexLandChild) {
-        const lay = getCostLayout(true);
-        await runWithManualCalc(ctx, async () => {
+        const rL3 = wsC.getRange("L3").load("values");
+        await ctx.sync();
+        const nParcels = Math.max(1, Math.min(8, Number(rL3.values[0][0]) || 2));
+        await runWithManualCalc(ctx, async (_app, wasManual) => {
           try { wsC.protection.unprotect(); } catch (_) {}
           wsC.getRange(spec.gCell).values = [[reqG]];
+          if (spec.gCell === "C34") {
+            for (let p = 1; p <= nParcels; p++) hideBlockRange(wsC, 35 + (p - 1) * 11 + 3, reqG, 5);
+          } else {
+            const acqCnt = Math.max(0, Math.min(6, reqG - 2));
+            for (let p = 1; p <= nParcels; p++) hideBlockRange(wsC, 150 + (p - 1) * 12 + 4, acqCnt, 6);
+          }
           try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+          if (wasManual) app.calculate(Excel.CalculationType.recalculate);
         });
-        const rgH = wsC.getRange(lay.hideRange).load("values");
-        await ctx.sync();
-        safeSuspendScreenOnly(app);
-        try { wsC.protection.unprotect(); } catch (_) {}
-        applyHideRuns(wsC, rgH.values, 2);
-        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
-        await ctx.sync();
         return;
       }
 
@@ -2308,12 +2362,13 @@ async function applyCostLinesFromInputs() {
       const newSpan = isV19Decoupled ? (nStages * reqR) : (reqG + nStages * reqR);
       const touchCount = Math.min(300 - readStartOffset, Math.max(oldSpan, newSpan));
 
+      let wR1, wR2, ilEndCol, cc, outB, outDG, outIL, outQ, outV;
       if (touchCount > 0) {
-        const cc = getCostCols();
-        const ilEndCol = isV24CostGST ? "M" : "L";
+        cc = getCostCols();
+        ilEndCol = isV24CostGST ? "M" : "L";
         const defGst = spec.defaultGst || "Y";
-        const wR1 = rStart + readStartOffset;
-        const wR2 = wR1 + touchCount - 1;
+        wR1 = rStart + readStartOffset;
+        wR2 = wR1 + touchCount - 1;
         const rgB = wsC.getRange(`B${wR1}:B${wR2}`).load("formulas");
         const rgDG = wsC.getRange(`D${wR1}:G${wR2}`).load("formulas");
         const rgIL = wsC.getRange(`I${wR1}:${ilEndCol}${wR2}`).load("formulas");
@@ -2354,11 +2409,11 @@ async function applyCostLinesFromInputs() {
           stagesData.push(arr);
         }
 
-        const outB = Array.from({ length: touchCount }, () => [""]);
-        const outDG = Array.from({ length: touchCount }, () => ["", "", "", ""]);
-        const outIL = Array.from({ length: touchCount }, () => (isV24CostGST ? ["", "", "N", "Y", defGst] : ["", "", "N", "Y"]));
-        const outQ = Array.from({ length: touchCount }, () => [""]);
-        const outV = Array.from({ length: touchCount }, () => [""]);
+        outB = Array.from({ length: touchCount }, () => [""]);
+        outDG = Array.from({ length: touchCount }, () => ["", "", "", ""]);
+        outIL = Array.from({ length: touchCount }, () => (isV24CostGST ? ["", "", "N", "Y", defGst] : ["", "", "N", "Y"]));
+        outQ = Array.from({ length: touchCount }, () => [""]);
+        outV = Array.from({ length: touchCount }, () => [""]);
 
         const putRow = (idx0, obj) => {
           if (idx0 < 0 || idx0 >= touchCount) return;
@@ -2379,34 +2434,28 @@ async function applyCostLinesFromInputs() {
             putRow(stgBaseNew + s * reqR + k, k < stagesData[s].length ? stagesData[s][k] : emptyRow());
           }
         }
+      }
 
-        safeSuspend(app);
+      await runWithManualCalc(ctx, async (_app, wasManual) => {
         try { wsC.protection.unprotect(); } catch (_) {}
         wsC.getRange(spec.gCell).values = [[reqG]];
         wsC.getRange(spec.rCell).values = [[reqR]];
-        wsC.getRange(`B${wR1}:B${wR2}`).formulas = outB;
-        wsC.getRange(`D${wR1}:G${wR2}`).formulas = outDG;
-        wsC.getRange(`I${wR1}:${ilEndCol}${wR2}`).formulas = outIL;
-        wsC.getRange(`${cc.fundCol}${wR1}:${cc.fundCol}${wR2}`).formulas = outQ;
-        wsC.getRange(`${cc.notesCol}${wR1}:${cc.notesCol}${wR2}`).formulas = outV;
-      } else {
-        safeSuspend(app);
-        try { wsC.protection.unprotect(); } catch (_) {}
-        wsC.getRange(spec.gCell).values = [[reqG]];
-        wsC.getRange(spec.rCell).values = [[reqR]];
-      }
-
-      if (isV19Decoupled) {
-        hideBlockRange(wsC, rStart, reqG, 50);
-        hideBlockRange(wsC, rStart + 50, nStages * reqR, 250);
-      } else {
-        hideBlockRange(wsC, rStart, reqG + nStages * reqR, 300);
-      }
-      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
-      await ctx.sync();
-
-      app.calculate(Excel.CalculationType.recalculate);
-      await ctx.sync();
+        if (touchCount > 0) {
+          wsC.getRange(`B${wR1}:B${wR2}`).formulas = outB;
+          wsC.getRange(`D${wR1}:G${wR2}`).formulas = outDG;
+          wsC.getRange(`I${wR1}:${ilEndCol}${wR2}`).formulas = outIL;
+          wsC.getRange(`${cc.fundCol}${wR1}:${cc.fundCol}${wR2}`).formulas = outQ;
+          wsC.getRange(`${cc.notesCol}${wR1}:${cc.notesCol}${wR2}`).formulas = outV;
+        }
+        if (isV19Decoupled) {
+          hideBlockRange(wsC, rStart, reqG, 50);
+          hideBlockRange(wsC, rStart + 50, nStages * reqR, 250);
+        } else {
+          hideBlockRange(wsC, rStart, reqG + nStages * reqR, 300);
+        }
+        try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
     });
 
     currentSelectors[spec.gKey] = reqG;
@@ -3672,6 +3721,7 @@ async function importDealJSON(deal) {
       };
       const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[shiftCostsRefFormula(expandRowFormula(val, rn))]]; };
 
+      safeSuspendScreenOnly(app);
       // 1. Setup
       setStatus("1/6 Importing Setup & Stages...");
       const st = deal.setup || {};
@@ -3761,12 +3811,12 @@ async function importDealJSON(deal) {
       }
       if (st.actuals_to_month !== undefined) setOne(wsCR, "D5", st.actuals_to_month);
 
+      const stgNames = Array.from({ length: 50 }, (_, i) => [`Stage ${i + 1}`]);
       const lotsCol = Array.from({ length: 50 }, () => [""]);
-      for (let i = 1; i <= 50; i++) setOne(wsSet, `H${21 + i}`, `Stage ${i}`);
       for (const item of st.stages || []) {
         const idx = Number(item.idx);
         if (idx >= 1 && idx <= 50) {
-          if (item.name !== undefined) setOne(wsSet, `H${21 + idx}`, item.name);
+          if (item.name !== undefined) stgNames[idx - 1][0] = item.name;
           if (item.lots !== undefined && item.lots !== null) lotsCol[idx - 1][0] = item.lots;
           if (item.nda !== undefined && item.nda !== null) setOne(wsSet, `M${21 + idx}`, item.nda);
         }
@@ -3777,12 +3827,14 @@ async function importDealJSON(deal) {
           lotsCol[idx - 1][0] = s.lots;
         }
       }
+      wsSet.getRange("H22:H71").formulas = stgNames;
       wsSet.getRange("L22:L71").formulas = lotsCol;
       wsC.getRange(cc.liveCols).columnHidden = !isLive;
       wsA.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
       wsCR.visibility = isLive ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
       await ctx.sync();
 
+      safeSuspendScreenOnly(app);
       // 2. Critical Path & Revenue
       setStatus("2/6 Importing Critical Path & Revenue...");
       const cp = deal.critical_path || {};
@@ -3862,6 +3914,7 @@ async function importDealJSON(deal) {
       }
       await ctx.sync();
 
+      safeSuspendScreenOnly(app);
       // 3. Costs
       setStatus("3/6 Importing Costs...");
       const cs = deal.costs || {};
@@ -4084,6 +4137,7 @@ async function importDealJSON(deal) {
       writeCostBlock(lay.bondStart, 300, cs.bond_rows, cc.notesCol, cc.fundCol, "N", Number(sel.bond_g) || 0);
       await ctx.sync();
 
+      safeSuspendScreenOnly(app);
       // 4. Loans
       setStatus("4/6 Importing Loans...");
       const ln = deal.loans || {};
@@ -4148,6 +4202,7 @@ async function importDealJSON(deal) {
       wsL.getRange("D177:E416").formulas = finMat;
       await ctx.sync();
 
+      safeSuspendScreenOnly(app);
       // 5. Lots & Actuals
       setStatus("5/6 Importing Lots & Actuals...");
       const lotsArr = deal.lots || [];
@@ -4178,15 +4233,17 @@ async function importDealJSON(deal) {
       wsA.getRange("C8:I5007").values = aAct;
       await ctx.sync();
 
-      // 6. Rebuild Sub-Stage List, Recalc & Visibility Sync
+      // 6. Rebuild Sub-Stage List, Recalc & Visibility Sync (keep Manual calc until after row/col hides!)
       setStatus("6/6 Recalculating & syncing layout...");
+      safeSuspendScreenOnly(app);
       await rebuildSubStageListInContext(ctx, true);
-      app.calculationMode = Excel.CalculationMode.automatic;
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
 
       await syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode);
       await reprotectSheets(ctx, protState);
+      app.calculationMode = Excel.CalculationMode.automatic;
+      await ctx.sync();
     });
 
     pendingDeal = null;
@@ -4245,11 +4302,12 @@ async function syncSingleSheet(sheetName) {
       const ws = ctx.workbook.worksheets.getItem(sheetName);
       const rg = ws.getRange(sp.range).load("values");
       await ctx.sync();
-      safeSuspendScreenOnly(app);
-      try { ws.protection.unprotect(); } catch (_) {}
-      applyHideRuns(ws, rg.values, sp.startRow);
-      try { ws.protection.protect(protectOptsFor(sheetName)); } catch (_) {}
-      await ctx.sync();
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        try { ws.protection.unprotect(); } catch (_) {}
+        applyHideRuns(ws, rg.values, sp.startRow);
+        try { ws.protection.protect(protectOptsFor(sheetName)); } catch (_) {}
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
     });
     setStatus(`${sheetName} rows synced in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
   } catch (err) {
@@ -4324,13 +4382,16 @@ async function syncLayoutOnly() {
 
       const targets = ["Setup", "Costs", "Revenue", "Critical Path", "Cost Report", "Gantt", "Loans", "Stage Summary", "Calc", "Funding", "Cashflow"];
       const reprot = await unprotectSheets(ctx, targets);
-      await syncVisibilityInContext(
-        ctx,
-        Number(rS.values[0][0]) || 10,
-        Number(rN.values[0][0]) || 0,
-        Number(rH.values[0][0]) || 120,
-        String(rE.values[0][0] || "Simple")
-      );
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        await syncVisibilityInContext(
+          ctx,
+          Number(rS.values[0][0]) || 10,
+          Number(rN.values[0][0]) || 0,
+          Number(rH.values[0][0]) || 120,
+          String(rE.values[0][0] || "Simple")
+        );
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
       await reprotectSheets(ctx, reprot);
     });
     setStatus(`Full layout synced in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
