@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.9";
+const SIDEBAR_VERSION = "0.9.1";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -553,8 +553,8 @@ function adaptCostFormula(val, rn, srcSchemaV11, dstV24) {
   if (typeof out === "string" && out.startsWith("=") && srcSchemaV11 !== dstV24) {
     const parts = out.split(/("[^"]*")/);
     const pat = dstV24
-      ? /(?<![A-Za-z0-9_!])(\$?)S\{R\}\b/g
-      : /(?<![A-Za-z0-9_!])(\$?)T\{R\}\b/g;
+      ? /(?<![A-Za-z0-9_!])(\$?)S\{R\}(?![A-Za-z0-9_])/g
+      : /(?<![A-Za-z0-9_!])(\$?)T\{R\}(?![A-Za-z0-9_])/g;
     const rep = dstV24 ? "$1T{R}" : "$1S{R}";
     for (let i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(pat, rep);
     out = parts.join("");
