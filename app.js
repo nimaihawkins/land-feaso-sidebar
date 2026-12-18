@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.11.3";
+const SIDEBAR_VERSION = "0.12";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -20,8 +20,12 @@ let isV24CostGST = true;
 let isV25MarginCol = true;
 let isV26MultiLand = true;
 let isV27InlineLand = true;
+let isV28Polish = true;
 let isRevenueTiedToLots = false;
 let settingsOpen = false;
+let prefDialog = null;
+let cachedParcelNames = Array.from({ length: 8 }, (_, i) => `Parcel ${i + 1}`);
+let cachedParcelsSnapshot = [];
 let selectedEscMode = "Simple";
 let selectedLandMode = "Simple";
 let activeSheetName = "Setup";
@@ -146,10 +150,10 @@ async function checkSidebarVersion() {
 }
 
 function wireUI() {
-  $("btn-settings").addEventListener("click", () => setSettingsOpen(!settingsOpen));
+  $("btn-settings").addEventListener("click", () => openPreferencesDialog("model"));
   $("btn-settings-back").addEventListener("click", () => setSettingsOpen(false));
-  $("btn-open-gst-settings").addEventListener("click", () => setSettingsOpen(true));
-  $("btn-setup-open-settings").addEventListener("click", () => setSettingsOpen(true));
+  $("btn-open-gst-settings").addEventListener("click", () => openPreferencesDialog("gst"));
+  $("btn-setup-open-settings").addEventListener("click", () => openPreferencesDialog("model"));
   $("btn-settings-goto-setup").addEventListener("click", () => {
     setSettingsOpen(false);
     jumpToSheet("Setup");
@@ -436,6 +440,21 @@ async function attachWorkbookListeners() {
       await ctx.sync();
     });
   } catch (_) {}
+
+  // 5. Costs!C35,C46,...,C112 parcel name rename watcher -> cascade to manual Revenue!T7:T56 & T62:T111
+  try {
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      wsC.onChanged.add((evt) => {
+        if (busy || !isV27InlineLand || !evt || !evt.address) return;
+        const parcelRows = [35, 46, 57, 68, 79, 90, 101, 112];
+        if (parcelRows.some((r) => addressIntersectsRange(evt.address, "C", r, r))) {
+          setTimeout(() => handleCostsParcelRename(), 150);
+        }
+      });
+      await ctx.sync();
+    });
+  } catch (_) {}
 }
 
 async function handleSheetActivated(eventArgs) {
@@ -630,6 +649,101 @@ function setStatus(msg, tone = "") {
   el.className = "status" + (tone ? ` ${tone}` : "");
   $("status-text").textContent = msg;
   el.classList.remove("hidden");
+  if (prefDialog) {
+    try { prefDialog.messageChild(JSON.stringify({ type: "status", msg, kind: tone })); } catch (_) {}
+  }
+}
+
+function buildSettingsSnapshot(initialTab = null) {
+  const gstCategories = [];
+  for (const key of GST_CATEGORY_KEYS) {
+    if (key === "land" && !isV26MultiLand) continue;
+    const spec = getCostSections()[key];
+    gstCategories.push({
+      key,
+      label: spec.label,
+      basis: currentGstBasis[key] || (key === "land" ? "Inc GST" : "Ex GST"),
+    });
+  }
+  return {
+    initialTab,
+    templateLabel: $("tpl-ver").textContent || "v28",
+    projectTitle: $("project-subtitle").textContent || "NH Feaso",
+    horizon: selectedHorizon,
+    projectMode: selectedMode,
+    escMode: selectedEscMode,
+    landMode: selectedLandMode,
+    nParcels: currentNParcels,
+    dutyAgg: currentDutyAgg,
+    parcels: cachedParcelsSnapshot,
+    gstCategories,
+    gstTreat: currentGstTreat,
+    gstRateText: fmtPercent(currentGstRate),
+    status: $("status-text").textContent || "Ready",
+  };
+}
+
+function pushSettingsSnapshot(initialTab = null) {
+  if (!prefDialog) return;
+  try {
+    prefDialog.messageChild(JSON.stringify({ type: "snapshot", data: buildSettingsSnapshot(initialTab) }));
+  } catch (_) {}
+}
+
+async function handleDialogAction(msg) {
+  if (!msg || msg.type !== "action") return;
+  switch (msg.cmd) {
+    case "horizon": await applyHorizon(msg.val); break;
+    case "projectMode": await applyProjectMode(msg.val); break;
+    case "escMode": await applyEscalationMode(msg.val); break;
+    case "copyEscMatrix": await copySimpleToEscalationMatrix(); break;
+    case "landMode": await applyLandMode(msg.val); break;
+    case "landParcels":
+      $("in-lp-cnt").value = String(msg.val);
+      await applyLandParcelsCount();
+      break;
+    case "dutyAgg": await applyDutyAgg(msg.val); break;
+    case "gstCat": await applyCategoryGstBasis(msg.cat, msg.val); break;
+    case "gstAll": await applyAllGstBasis(msg.val); break;
+    case "syncLayout": await syncLayoutOnly(); break;
+    case "relinkParcels": await relinkOrphanedRevenueParcels(); break;
+  }
+  pushSettingsSnapshot();
+}
+
+function openPreferencesDialog(initialTab = "model") {
+  if (!inExcel || !Office?.context?.ui?.displayDialogAsync) {
+    setSettingsOpen(true);
+    return;
+  }
+  if (prefDialog) {
+    pushSettingsSnapshot(initialTab);
+    return;
+  }
+  const baseUrl = location.href.split("?")[0].replace(/[^/]+$/, "");
+  const dlgUrl = `${baseUrl}settings.html?v=${encodeURIComponent(SIDEBAR_VERSION)}`;
+  Office.context.ui.displayDialogAsync(dlgUrl, { height: 74, width: 56, displayInIframe: false }, (res) => {
+    if (res.status !== Office.AsyncResultStatus.Succeeded) {
+      setSettingsOpen(true);
+      return;
+    }
+    prefDialog = res.value;
+    prefDialog.addEventHandler(Office.EventType.DialogMessageReceived, (arg) => {
+      try {
+        const msg = JSON.parse(arg.message || "{}");
+        if (msg.type === "ready") pushSettingsSnapshot(initialTab);
+        else if (msg.type === "close") {
+          try { prefDialog.close(); } catch (_) {}
+          prefDialog = null;
+        } else if (msg.type === "action") {
+          handleDialogAction(msg);
+        }
+      } catch (_) {}
+    });
+    prefDialog.addEventHandler(Office.EventType.DialogEventReceived, () => {
+      prefDialog = null;
+    });
+  });
 }
 
 function setSettingsOpen(open) {
@@ -998,6 +1112,7 @@ async function refreshKpisOnly() {
         rChecksLbl.values,
         rChecksVal.values
       );
+      pushSettingsSnapshot();
     });
   } catch (_) {}
 }
@@ -1067,6 +1182,9 @@ async function refreshDashboard(silent = false) {
       const rProbeL4 = wsSet.getRange("L4").load("values");
       const rProbeR = wsR.getRange("E7").load("formulas");
       const rProbeRF7 = wsR.getRange("F7").load("formulas");
+      const rProbeRX7 = wsR.getRange("X7").load("formulas");
+      const rParcelSnap = wsC.getRange("Z35:AG42").load("values");
+      const rParcelRowBasis = Array.from({ length: 8 }, (_, i) => wsC.getRange(`F${35 + i * 11}`).load("values"));
       const rTieC4 = wsR.getRange("C4").load("values");
       const rTieD4 = wsR.getRange("D4").load(["values", "formulas"]);
       const rName = wsSet.getRange("C5").load("values");
@@ -1153,14 +1271,16 @@ async function refreshDashboard(silent = false) {
       const escL4 = String(rProbeL4.values[0][0] || "").trim();
       const fE7 = String(rProbeR.formulas[0][0] || "").toUpperCase();
       const fF7 = String(rProbeRF7.formulas[0][0] || "").toUpperCase();
+      const fX7 = String(rProbeRX7.formulas[0][0] || "").toUpperCase();
 
       isV19Decoupled = isV27InlineLand || (f121.includes("$C$69") && !f121.includes("$C$68"));
       isV20LinkedLots = fE7.startsWith("=") && fE7.includes("SETUP!L22");
       isV22OverrideCont = isV27InlineLand || fG64.includes("G65");
       isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
+      isV28Polish = isV27InlineLand && fX7.includes("LP_NAMES");
 
-      $("tpl-ver").textContent = isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String(rGstTreat.values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1176,6 +1296,15 @@ async function refreshDashboard(silent = false) {
       if (isV27InlineLand) {
         currentNParcels = Math.max(1, Math.min(8, l3Num || 2));
         setDutyAggUI(rProbeJ125.values[0][0]);
+        const snapVals = rParcelSnap.values || [];
+        cachedParcelNames = Array.from({ length: 8 }, (_, i) => String((snapVals[i] && snapVals[i][0]) || `Parcel ${i + 1}`).trim());
+        cachedParcelsSnapshot = Array.from({ length: currentNParcels }, (_, i) => ({
+          idx: i + 1,
+          name: cachedParcelNames[i],
+          treatment: String((snapVals[i] && snapVals[i][7]) || "Taxable Supply (Full GST)"),
+          basis: normGstBasis(rParcelRowBasis[i]?.values?.[0]?.[0] || "Inc GST"),
+          price: Number(snapVals[i] && snapVals[i][2]) || 0,
+        }));
       } else if (isV26MultiLand) {
         try {
           const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
@@ -1239,6 +1368,7 @@ async function refreshDashboard(silent = false) {
         rChecksLbl.values,
         rChecksVal.values
       );
+      pushSettingsSnapshot();
     });
   } catch (err) {
     if (!silent) setStatus(`Refresh warning: ${friendlyErr(err)}`, "err");
@@ -1290,7 +1420,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v27";
+  $("tpl-ver").textContent = "v28";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -1509,6 +1639,7 @@ async function applyLandMode(mode) {
   if (!inExcel || !isV26MultiLand || busy) return;
   busy = true;
   const t0 = performance.now();
+  let migratedToP1 = false;
   setStatus(`Switching Land Acquisition to ${target} mode...`);
   try {
     await Excel.run(async (ctx) => {
@@ -1516,20 +1647,112 @@ async function applyLandMode(mode) {
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
       if (isV27InlineLand) {
         const lay = getCostLayout(true);
+        const wsSet = ctx.workbook.worksheets.getItem("Setup");
         const rL3 = wsC.getRange("L3").load("values");
         const rC9 = wsC.getRange("C9").load("values");
         const rC34 = wsC.getRange("C34").load("values");
         const rC126 = wsC.getRange("C126").load("values");
         const rC149 = wsC.getRange("C149").load("values");
+        const rPPrices = isComplex ? Array.from({ length: 8 }, (_, i) => wsC.getRange(`C${36 + i * 11}`).load("values")) : null;
+        const rC4 = isComplex ? wsC.getRange("C4").load(["values", "formulas"]) : null;
+        const rG3 = isComplex ? wsC.getRange("G3").load("values") : null;
+        const rTreat = isComplex ? wsSet.getRange("C21").load("values") : null;
+        const rMs = isComplex ? wsSet.getRange("C23").load(["values", "formulas"]) : null;
+        const rTrSimple = isComplex ? wsC.getRange("B11:H15").load(["values", "formulas"]) : null;
+        const rBalSimple = isComplex ? wsC.getRange("H31").load(["values", "formulas"]) : null;
+        const rAcqSimple = isComplex ? wsC.getRange("B128:R135").load(["values", "formulas"]) : null;
         await ctx.sync();
+
         const nParcels = Math.max(1, Math.min(8, Number(rL3.values[0][0]) || 2));
         const selLand = Number(rC9.values[0][0]) || 2;
-        const selTrC = Number(rC34.values[0][0]) || 2;
+        let selTrC = Number(rC34.values[0][0]) || 2;
         const selAcq = Number(rC126.values[0][0]) || 5;
-        const selAcqC = Number(rC149.values[0][0]) || 4;
+        let selAcqC = Number(rC149.values[0][0]) || 4;
+
+        const allComplexZero = isComplex && rPPrices.every((rg) => (Number(rg.values[0][0]) || 0) <= 0);
+        const simplePriceVal = isComplex ? (Number(rC4.values[0][0]) || 0) : 0;
+        const shouldMigrate = isComplex && allComplexZero && simplePriceVal > 0;
+
+        const cleanMigExpr = (formula, val, modeKind) => {
+          if (typeof formula === "string" && formula.startsWith("=")) {
+            let out = formula.replace(/\bIn_PriceInc\b/g, "C36");
+            out = out.replace(/(?<![A-Za-z0-9_!])(\$?[A-Z]{1,3}\$?)(\d+)(?![A-Za-z0-9_!(])/g, (full, p, rStr) => {
+              const r = Number(rStr);
+              if (modeKind === "land" && r >= 11 && r <= 15) return `${p}${r + 27}`;
+              if (modeKind === "land" && r === 31) return `${p}43`;
+              if (r >= 11 && r <= 31) return "__HIDDEN_SIMPLE__";
+              if (r >= 128 && r <= 147) return "__HIDDEN_SIMPLE__";
+              return full;
+            });
+            if (!out.includes("__HIDDEN_SIMPLE__")) return out;
+          }
+          return (val === null || val === undefined || (typeof val === "string" && val.startsWith("#"))) ? "" : val;
+        };
+
         await runWithManualCalc(ctx, async (app, wasManual) => {
           try { wsC.protection.unprotect(); } catch (_) {}
           try { wsR.protection.unprotect(); } catch (_) {}
+
+          if (shouldMigrate) {
+            migratedToP1 = true;
+            wsC.getRange("D35").values = [[rTreat.values[0][0] || "Taxable Supply (Full GST)"]];
+            wsC.getRange("F35").values = [[normGstBasis(rG3.values[0][0] || "Inc GST")]];
+            const msF = rMs.formulas[0][0];
+            wsC.getRange("H35").formulas = [[typeof msF === "string" && msF.startsWith("=") ? cleanMigExpr(msF, rMs.values[0][0], "land") : (rMs.values[0][0] ?? "")]];
+            wsC.getRange("C36").formulas = [[cleanMigExpr(rC4.formulas[0][0], simplePriceVal, "land")]];
+
+            const trCnt = Math.max(1, Math.min(5, selLand));
+            selTrC = Math.max(selTrC, trCnt);
+            wsC.getRange("C34").values = [[selTrC]];
+            for (let t = 0; t < trCnt; t++) {
+              const rn = 38 + t;
+              const fv = rTrSimple.formulas[t];
+              const vv = rTrSimple.values[t];
+              wsC.getRange(`B${rn}`).values = [[vv[0] ?? ""]];
+              wsC.getRange(`D${rn}`).values = [[vv[2] ?? ""]];
+              const typ = String(vv[3] || "Progress Pmt").trim();
+              wsC.getRange(`E${rn}`).values = [[typ === "Settlement" ? "Progress Pmt" : (typ || "Progress Pmt")]];
+              wsC.getRange(`F${rn}`).formulas = [[cleanMigExpr(fv[4], vv[4], "land")]];
+              wsC.getRange(`G${rn}`).formulas = [[cleanMigExpr(fv[5], vv[5], "land")]];
+              wsC.getRange(`H${rn}`).formulas = [[cleanMigExpr(fv[6], vv[6], "land")]];
+            }
+            wsC.getRange("H43").formulas = [[cleanMigExpr(rBalSimple.formulas[0][0], rBalSimple.values[0][0], "land")]];
+
+            // Transfer duty (row 128 -> 152, manual override row 129 -> 153)
+            wsC.getRange("I152").formulas = [[cleanMigExpr(rAcqSimple.formulas[0][7], rAcqSimple.values[0][7], "acq")]];
+            const ovrDutyVal = Number(rAcqSimple.values[1][5]) || 0;
+            if (ovrDutyVal > 0) {
+              wsC.getRange("G153").values = [[ovrDutyVal]];
+              wsC.getRange("R153").values = [[rAcqSimple.values[1][16] ?? ""]];
+            } else {
+              wsC.getRange("G153").values = [[""]];
+            }
+
+            // Other acq rows (130..135 -> 154..159)
+            const otherCnt = Math.max(0, Math.min(6, selAcq - 2));
+            if (otherCnt > 0) {
+              selAcqC = Math.max(selAcqC, Math.min(8, 2 + otherCnt));
+              wsC.getRange("C149").values = [[selAcqC]];
+              for (let k = 0; k < otherCnt; k++) {
+                const src = 2 + k;
+                const rk = 154 + k;
+                const fv = rAcqSimple.formulas[src];
+                const vv = rAcqSimple.values[src];
+                wsC.getRange(`B${rk}`).values = [[vv[0] ?? ""]];
+                wsC.getRange(`D${rk}`).values = [[vv[2] ?? ""]];
+                wsC.getRange(`E${rk}`).values = [[vv[3] ?? ""]];
+                wsC.getRange(`F${rk}`).formulas = [[cleanMigExpr(fv[4], vv[4], "acq")]];
+                wsC.getRange(`G${rk}`).formulas = [[cleanMigExpr(fv[5], vv[5], "acq")]];
+                wsC.getRange(`I${rk}`).formulas = [[cleanMigExpr(fv[7], vv[7], "acq")]];
+                wsC.getRange(`J${rk}`).formulas = [[cleanMigExpr(fv[8], vv[8], "acq")]];
+                wsC.getRange(`K${rk}`).values = [[vv[9] || "N"]];
+                wsC.getRange(`L${rk}`).values = [[vv[10] || "Y"]];
+                wsC.getRange(`M${rk}`).values = [[normGstFlag(vv[11], "Y")]];
+                wsC.getRange(`R${rk}`).values = [[vv[16] ?? ""]];
+              }
+            }
+          }
+
           wsC.getRange("J3").values = [[target]];
           wsR.getRange(`${lay.revParcelCol}:${lay.revParcelCol}`).columnHidden = !isComplex;
           syncComplexLandRowsV27(wsC, isComplex, nParcels, selLand, selTrC, selAcq, selAcqC);
@@ -1558,13 +1781,143 @@ async function applyLandMode(mode) {
     });
     setStatus(
       isComplex
-        ? `Complex Land Mode active (multi-parcel Costs & Revenue Parent Parcel shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        ? (migratedToP1
+            ? `Complex Land Mode active — migrated Simple land data into Parcel 1 in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+            : `Complex Land Mode active (multi-parcel Costs & Revenue Parent Parcel shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`)
         : `Simple Land Mode active in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
       "ok"
     );
-    refreshKpisOnly();
+    await refreshDashboard(true);
   } catch (err) {
     setStatus(`Land mode switch failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function handleCostsParcelRename() {
+  if (!inExcel || busy || !isV27InlineLand) return;
+  busy = true;
+  try {
+    let updatedCount = 0;
+    let lastMsg = "";
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const rNames = Array.from({ length: 8 }, (_, i) => wsC.getRange(`C${35 + i * 11}`).load("values"));
+      const rStgT = wsR.getRange("T7:T56").load(["values", "formulas"]);
+      const rSupT = wsR.getRange("T62:T111").load(["values", "formulas"]);
+      await ctx.sync();
+
+      const nextNames = rNames.map((rg, i) => String(rg.values[0][0] || `Parcel ${i + 1}`).trim());
+      const renames = [];
+      for (let i = 0; i < 8; i++) {
+        const oldN = String(cachedParcelNames[i] || `Parcel ${i + 1}`).trim();
+        const newN = nextNames[i];
+        if (oldN && newN && oldN.toLowerCase() !== newN.toLowerCase()) {
+          renames.push([oldN, newN]);
+        }
+      }
+      cachedParcelNames = nextNames;
+      if (renames.length === 0) return;
+
+      const patchBlock = (rg) => {
+        const out = [];
+        let changed = false;
+        for (let r = 0; r < rg.values.length; r++) {
+          const f = String(rg.formulas[r][0] || "");
+          const v = String(rg.values[r][0] || "").trim();
+          if (f.startsWith("=")) {
+            out.push([f]);
+          } else {
+            const hit = renames.find(([o]) => o.toLowerCase() === v.toLowerCase());
+            if (hit) {
+              out.push([hit[1]]);
+              changed = true;
+              updatedCount++;
+            } else {
+              out.push([rg.formulas[r][0] ?? ""]);
+            }
+          }
+        }
+        return { changed, out };
+      };
+
+      const pStg = patchBlock(rStgT);
+      const pSup = patchBlock(rSupT);
+      if (!pStg.changed && !pSup.changed) return;
+
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        try { wsR.protection.unprotect(); } catch (_) {}
+        if (pStg.changed) wsR.getRange("T7:T56").formulas = pStg.out;
+        if (pSup.changed) wsR.getRange("T62:T111").formulas = pSup.out;
+        try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      lastMsg = `Updated "${renames[0][0]}" -> "${renames[0][1]}" on ${updatedCount} Revenue row${updatedCount === 1 ? "" : "s"}`;
+    });
+    if (lastMsg) setStatus(lastMsg, "ok");
+    pushSettingsSnapshot();
+  } catch (_) {
+  } finally {
+    busy = false;
+  }
+}
+
+async function relinkOrphanedRevenueParcels() {
+  if (!inExcel || !isV27InlineLand || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus("Checking Revenue Parent Parcels...");
+  try {
+    let fixed = 0;
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const rL3 = wsC.getRange("L3").load("values");
+      const rSnap = wsC.getRange("Z35:Z42").load("values");
+      const rStgT = wsR.getRange("T7:T56").load(["values", "formulas"]);
+      const rSupT = wsR.getRange("T62:T111").load(["values", "formulas"]);
+      await ctx.sync();
+
+      const nP = Math.max(1, Math.min(8, Number(rL3.values[0][0]) || 2));
+      const validSet = new Set(rSnap.values.slice(0, nP).map((row) => String(row[0] || "").trim().toLowerCase()).filter(Boolean));
+      const fixArr = (rg) => {
+        let ch = false;
+        const out = [];
+        for (let r = 0; r < rg.values.length; r++) {
+          const val = String(rg.values[r][0] || "").trim().toLowerCase();
+          if (!val || !validSet.has(val)) {
+            out.push(["=Costs!$C$35"]);
+            ch = true;
+            fixed++;
+          } else {
+            out.push([rg.formulas[r][0] ?? rg.values[r][0]]);
+          }
+        }
+        return { ch, out };
+      };
+      const f1 = fixArr(rStgT);
+      const f2 = fixArr(rSupT);
+      if (f1.ch || f2.ch) {
+        await runWithManualCalc(ctx, async (app, wasManual) => {
+          try { wsR.protection.unprotect(); } catch (_) {}
+          if (f1.ch) wsR.getRange("T7:T56").formulas = f1.out;
+          if (f2.ch) wsR.getRange("T62:T111").formulas = f2.out;
+          try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
+          if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+        });
+      }
+    });
+    setStatus(
+      fixed > 0
+        ? `Re-linked ${fixed} Revenue row${fixed === 1 ? "" : "s"} to Parcel 1 (=Costs!$C$35) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        : "All Revenue Parent Parcels are already linked.",
+      "ok"
+    );
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Re-link failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
   }
@@ -3987,18 +4340,24 @@ async function importDealJSON(deal) {
             if (ar.notes !== undefined) setOne(wsC, `R${rk}`, ar.notes);
           }
         }
-        const stgP = Array.from({ length: 50 }, () => ["Parcel 1"]);
+        const p1Name = String((lpObj.parcels || []).find((p) => Number(p.idx) === 1)?.name || "Parcel 1").trim();
+        const toParcelFormula = (rawName) => {
+          const s = String(rawName || "").trim();
+          if (!s || s === p1Name || s === "Parcel 1") return "=Costs!$C$35";
+          return s;
+        };
+        const stgP = Array.from({ length: 50 }, () => ["=Costs!$C$35"]);
         for (const s of rv.stages || []) {
           const idx = Number(s.idx);
-          if (idx >= 1 && idx <= 50 && s.parent_parcel) stgP[idx - 1][0] = s.parent_parcel;
+          if (idx >= 1 && idx <= 50 && s.parent_parcel) stgP[idx - 1][0] = toParcelFormula(s.parent_parcel);
         }
-        const supP = Array.from({ length: 50 }, () => ["Parcel 1"]);
+        const supP = Array.from({ length: 50 }, () => ["=Costs!$C$35"]);
         for (const sl of rv.superlots || []) {
           const idx = Number(sl.idx);
-          if (idx >= 1 && idx <= 50 && sl.parent_parcel) supP[idx - 1][0] = sl.parent_parcel;
+          if (idx >= 1 && idx <= 50 && sl.parent_parcel) supP[idx - 1][0] = toParcelFormula(sl.parent_parcel);
         }
-        wsR.getRange("T7:T56").values = stgP;
-        wsR.getRange("T62:T111").values = supP;
+        wsR.getRange("T7:T56").formulas = stgP;
+        wsR.getRange("T62:T111").formulas = supP;
         wsR.getRange("T:T").columnHidden = landMode !== "Complex";
       } else if (v26) {
         wsC.getRange("J3").values = [[landMode]];

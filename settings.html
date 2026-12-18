@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>NH Feaso — Preferences</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="styles.css?v=0.12" />
+  <style>
+    body { margin: 0; background: var(--bg); color: var(--fg); }
+    .dlg-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .dlg-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; background: var(--surface); border-bottom: 1.5px solid var(--fg);
+      flex-shrink: 0;
+    }
+    .dlg-title-wrap { display: flex; align-items: center; gap: 10px; }
+    .dlg-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    .dlg-nav {
+      width: 175px; flex-shrink: 0; background: var(--surface);
+      border-right: 1px solid var(--border); padding: 10px 8px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .dlg-nav-btn {
+      text-align: left; border: 1px solid transparent; background: transparent;
+      color: var(--fg); font: inherit; font-size: 12px; font-weight: 600;
+      padding: 8px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .dlg-nav-btn:hover { background: #F4F4F1; }
+    .dlg-nav-btn.active { background: var(--fg); color: #FFF; }
+    .dlg-main { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .dlg-tab { display: flex; flex-direction: column; gap: 10px; }
+    .dlg-tab.hidden { display: none; }
+    .parcel-tbl { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+    .parcel-tbl th, .parcel-tbl td {
+      padding: 5px 6px; border-bottom: 1px solid var(--border); text-align: left;
+    }
+    .parcel-tbl th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .parcel-tbl td.num, .parcel-tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .dlg-ftr {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 14px; background: var(--surface); border-top: 1px solid var(--border);
+      font-size: 11px; flex-shrink: 0;
+    }
+    .dlg-status { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dlg-status.ok { color: #14532D; font-weight: 600; }
+    .dlg-status.err { color: #991B1B; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="dlg-shell">
+    <header class="dlg-hdr">
+      <div class="dlg-title-wrap">
+        <div class="brand-mark" aria-hidden="true">NH</div>
+        <div>
+          <div class="brand-title">MODEL PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v28</span></div>
+          <div id="dlg-proj-sub" class="brand-sub">NH Feaso v0.12</div>
+        </div>
+      </div>
+      <button id="btn-dlg-close" class="btn btn-ghost btn-sm" type="button">Done</button>
+    </header>
+
+    <div class="dlg-body">
+      <nav class="dlg-nav" aria-label="Preferences Sections">
+        <button id="tab-btn-model" class="dlg-nav-btn active" data-tab="model" type="button">1. Model &amp; Modes</button>
+        <button id="tab-btn-land" class="dlg-nav-btn" data-tab="land" type="button">2. Land Acquisition</button>
+        <button id="tab-btn-gst" class="dlg-nav-btn" data-tab="gst" type="button">3. GST &amp; Tax Basis</button>
+        <button id="tab-btn-sync" class="dlg-nav-btn" data-tab="sync" type="button">4. Data &amp; Sync</button>
+      </nav>
+
+      <main class="dlg-main">
+        <!-- TAB 1: MODEL & MODES -->
+        <div id="tab-model" class="dlg-tab">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">HORIZON &amp; PROJECT MODE</span>
+              <span class="meta-text">Global</span>
+            </div>
+            <div class="toggle-grid">
+              <div class="field">
+                <span class="field-lbl">Horizon</span>
+                <div class="seg">
+                  <button id="dlg-h120" class="seg-btn" type="button">120m</button>
+                  <button id="dlg-h240" class="seg-btn" type="button">240m</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-lbl">Project Mode</span>
+                <div class="seg">
+                  <button id="dlg-mode-feas" class="seg-btn" type="button">Feasibility</button>
+                  <button id="dlg-mode-live" class="seg-btn" type="button">Live</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">ESCALATION ENGINE</span>
+              <span class="meta-text">Setup</span>
+            </div>
+            <div class="field">
+              <span class="field-lbl">Escalation Mode</span>
+              <div class="seg">
+                <button id="dlg-esc-simple" class="seg-btn active" type="button">Simple</button>
+                <button id="dlg-esc-complex" class="seg-btn" type="button">Complex (Matrix)</button>
+              </div>
+            </div>
+            <button id="dlg-copy-esc-mat" class="btn btn-ghost btn-sm hidden" type="button">
+              Fill 6&times;20 Matrix from Simple Rates
+            </button>
+          </section>
+        </div>
+
+        <!-- TAB 2: LAND ACQUISITION -->
+        <div id="tab-land" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">MULTI-PARCEL LAND MODE</span>
+              <span class="meta-text">Costs &amp; Revenue</span>
+            </div>
+            <div class="field">
+              <span class="field-lbl">Land Acquisition Mode</span>
+              <div class="seg">
+                <button id="dlg-land-simple" class="seg-btn active" type="button">Simple</button>
+                <button id="dlg-land-complex" class="seg-btn" type="button">Complex (Parcels)</button>
+              </div>
+            </div>
+            <p class="hint-text">Switching from <strong>Simple &rarr; Complex</strong> automatically copies your Simple Purchase Price, Tranches, Settlement &amp; Duty into <strong>Parcel 1</strong> when Complex prices are blank.</p>
+
+            <div id="dlg-land-complex-opts" class="view-stack hidden">
+              <div class="stepper">
+                <span class="stepper-lbl">Active Parcels (1&ndash;8)</span>
+                <div class="stepper-btns">
+                  <button id="dlg-lp-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+                  <input id="dlg-lp-cnt" type="number" min="1" max="8" step="1" class="stepper-input mono" aria-label="Active Parcels" />
+                  <button id="dlg-lp-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+                </div>
+              </div>
+              <button id="dlg-apply-lp" class="btn btn-primary btn-sm" type="button">Apply Parcel Count</button>
+
+              <div class="field">
+                <span class="field-lbl">Transfer Duty Mode</span>
+                <div class="seg">
+                  <button id="dlg-duty-indiv" class="seg-btn active" type="button">Per Parcel</button>
+                  <button id="dlg-duty-agg" class="seg-btn" type="button">Aggregated</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">PARCEL OVERVIEW</span>
+              <span class="meta-text">Costs!C35+</span>
+            </div>
+            <div id="dlg-parcel-wrap" class="hint-text">Switch to Complex mode to view multi-parcel breakdown.</div>
+          </section>
+        </div>
+
+        <!-- TAB 3: GST & TAX BASIS -->
+        <div id="tab-gst" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">COST ENTRY GST BASIS</span>
+              <span class="meta-text">Estate Master Style</span>
+            </div>
+            <p class="hint-text">Choose whether unit rates in each category are entered <strong>Ex GST</strong> or <strong>Inc GST</strong>. Individual lines use Col <strong>M</strong> (<code>GST Y/N</code>).</p>
+            <div id="dlg-gst-list" class="gst-pref-list"></div>
+            <div class="row-actions">
+              <button id="dlg-gst-all-ex" class="btn btn-ghost btn-sm" type="button">All Ex GST</button>
+              <button id="dlg-gst-all-inc" class="btn btn-ghost btn-sm" type="button">All Inc GST</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">ACQUISITION GST</span>
+              <span class="meta-text">Setup</span>
+            </div>
+            <div class="kv-row">
+              <span class="meta-text">Treatment</span>
+              <span id="dlg-gst-treat" class="mono">&mdash;</span>
+            </div>
+            <div class="kv-row">
+              <span class="meta-text">GST Rate</span>
+              <span id="dlg-gst-rate" class="mono">10.0%</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 4: DATA & SYNC -->
+        <div id="tab-sync" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">WORKBOOK MAINTENANCE</span>
+              <span class="meta-text">Layout &amp; Links</span>
+            </div>
+            <button id="dlg-sync-layout" class="btn btn-secondary btn-sm" type="button">Sync All Rows &amp; Columns</button>
+            <button id="dlg-relink-parcels" class="btn btn-ghost btn-sm" type="button">Re-link Unlinked Parent Parcels on Revenue</button>
+            <p class="hint-text">Re-link resets any orphaned or blank <code>Revenue!T</code> Parent Parcel cell back to live <code>=Costs!$C$35</code> (Parcel 1).</p>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">DIAGNOSTICS</span>
+              <span class="meta-text">NH Feaso</span>
+            </div>
+            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.12</span></div>
+            <div class="kv-row"><span class="meta-text">Template Detected</span><span id="dlg-diag-tpl" class="mono">&mdash;</span></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <footer class="dlg-ftr">
+      <span id="dlg-status" class="dlg-status">Ready</span>
+      <span class="meta-text">Changes apply directly to workbook</span>
+    </footer>
+  </div>
+
+  <script src="settings.js?v=0.12"></script>
+</body>
+</html>
