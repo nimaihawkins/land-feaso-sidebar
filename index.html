@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.12" />
+  <link rel="stylesheet" href="styles.css?v=0.13" />
 </head>
 <body>
   <div class="app">
@@ -19,7 +19,7 @@
         <div>
           <div class="brand-title">
             NH FEASO
-            <span id="tpl-ver" class="ver-tag">v28</span>
+            <span id="tpl-ver" class="ver-tag">v29</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -170,6 +170,10 @@
       </div>
       <div class="kpi-grid">
         <div class="kpi">
+          <div class="kpi-lbl">Lots</div>
+          <div id="kpi-lots" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi">
           <div class="kpi-lbl">NRV</div>
           <div id="kpi-nrv" class="kpi-val mono">—</div>
         </div>
@@ -185,10 +189,10 @@
           <div class="kpi-lbl">Dev Margin</div>
           <div id="kpi-margin" class="kpi-val mono">—</div>
         </div>
-      </div>
-      <div class="kpi kpi-wide">
-        <span class="kpi-lbl">Equity IRR</span>
-        <span id="kpi-irr" class="kpi-val mono">—</span>
+        <div class="kpi">
+          <div class="kpi-lbl">Equity IRR</div>
+          <div id="kpi-irr" class="kpi-val mono">—</div>
+        </div>
       </div>
     </section>
 
@@ -315,40 +319,54 @@
             </div>
             <button id="btn-apply-lp" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
           </div>
-          <div class="field">
-            <span class="field-lbl">Transfer Duty Mode</span>
-            <div class="seg">
-              <button id="btn-duty-indiv" class="seg-btn active" type="button">Per Parcel</button>
-              <button id="btn-duty-agg" class="seg-btn" type="button">Aggregated</button>
-            </div>
-          </div>
-        </div>
-        <div id="cost-gst-shortcut" class="gst-shortcut-row">
-          <div class="health-left">
-            <span class="meta-text">Prices:</span>
-            <span id="cost-gst-pill" class="badge badge-muted">Ex GST</span>
-          </div>
-          <button id="btn-open-gst-settings" class="link-btn" type="button">GST Settings &#9881;</button>
         </div>
       </section>
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">CRITICAL PATH TIMING</span>
-          <span class="meta-text">Sales-Rate Driven</span>
+          <span class="section-label">LINKS &amp; TEMPLATES</span>
+          <span class="meta-text">Green = Linked</span>
         </div>
-        <p class="hint-text">Link Start &amp; Span of active Prof, Civil &amp; Statutory rows (plus Revenue pre-sale / settle) to the Critical Path tab.</p>
-        <button id="btn-timing-costs" class="btn btn-secondary btn-sm" type="button">
-          Link Timing from Critical Path
-        </button>
+        <div class="row-actions">
+          <button id="btn-open-links-settings" class="btn btn-secondary btn-sm" type="button">Links &amp; GST &#9881;</button>
+          <button id="btn-timing-costs" class="btn btn-ghost btn-sm" type="button">Link Timing (CP)</button>
+        </div>
         <div id="confirm-timing-costs" class="confirm-box hidden">
-          <div class="confirm-text">Replace Start/Span on active Prof, Civil, Statutory &amp; Revenue rows with live Critical Path links? (Individual cells can still be overtyped later.)</div>
+          <div class="confirm-text">Replace Start/Span on active Prof, Civil, Statutory &amp; Revenue rows with live Critical Path links?</div>
           <div class="confirm-actions">
             <button id="btn-timing-costs-yes" class="btn btn-primary btn-sm" type="button">Yes, Link Timing</button>
             <button id="btn-timing-costs-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
           </div>
         </div>
-        <button id="btn-sync-costs" class="btn btn-ghost btn-sm" type="button">Sync Costs Row Visibility</button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: STANDARD FEES -->
+    <div id="ctx-stdfees" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">STANDARD FEES LINKER</span>
+          <span class="meta-text">Costs</span>
+        </div>
+        <p class="hint-text">Copies GL &amp; Description as text and links Qty, Rate, S-Curve &amp; Escalate as live <strong>mint-green</strong> formulas.</p>
+        <div class="field">
+          <span class="field-lbl">Sync Scope</span>
+          <div class="seg">
+            <button id="btn-sf-scope-g" class="seg-btn" type="button">Global</button>
+            <button id="btn-sf-scope-s" class="seg-btn" type="button">Stages</button>
+            <button id="btn-sf-scope-both" class="seg-btn active" type="button">Both</button>
+          </div>
+        </div>
+        <div class="chk-grid">
+          <label class="chk-item"><input id="chk-sf-prof" type="checkbox" checked /> Prof</label>
+          <label class="chk-item"><input id="chk-sf-civil" type="checkbox" checked /> Civil</label>
+          <label class="chk-item"><input id="chk-sf-stat" type="checkbox" checked /> Stat</label>
+          <label class="chk-item"><input id="chk-sf-mkt" type="checkbox" checked /> Mkt</label>
+          <label class="chk-item"><input id="chk-sf-hold" type="checkbox" checked /> Hold</label>
+          <label class="chk-item"><input id="chk-sf-bond" type="checkbox" checked /> Bonds</label>
+        </div>
+        <label class="chk-item"><input id="chk-sf-rows" type="checkbox" checked /> Match Costs row counts to Standard Fees</label>
+        <button id="btn-sf-link" class="btn btn-primary btn-sm" type="button">Link Standard Fees &rarr; Costs</button>
       </section>
     </div>
 
@@ -370,7 +388,6 @@
             <button id="btn-timing-cp-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
           </div>
         </div>
-        <button id="btn-sync-cp" class="btn btn-ghost btn-sm" type="button">Sync Critical Path Rows</button>
       </section>
     </div>
 
@@ -430,9 +447,6 @@
           </div>
         </div>
         <button id="btn-apply-ln" class="btn btn-primary btn-sm" type="button">Apply Facilities</button>
-        <button id="btn-sync-loans" class="btn btn-ghost btn-sm" type="button">
-          Sync Loan Rows &amp; Active Months
-        </button>
       </section>
     </div>
 
@@ -486,7 +500,7 @@
           Solve Residual Land Value (RLV)
         </button>
         <div class="row-actions">
-          <button id="btn-sync-layout-def" class="btn btn-secondary btn-sm" type="button">Sync Full Layout</button>
+          <button id="btn-open-prefs-def" class="btn btn-secondary btn-sm" type="button">Preferences &#9881;</button>
           <button id="btn-goto-setup" class="btn btn-ghost btn-sm" type="button">Setup &amp; JSON &rarr;</button>
         </div>
       </section>
@@ -503,6 +517,7 @@
         <button class="nav-btn" data-sheet="Setup" type="button">Setup</button>
         <button class="nav-btn" data-sheet="Costs" type="button">Costs</button>
         <button class="nav-btn" data-sheet="Revenue" type="button">Revenue</button>
+        <button class="nav-btn" data-sheet="Standard Fees" type="button">Standard Fees</button>
         <button class="nav-btn" data-sheet="Critical Path" type="button">Critical Path</button>
         <button class="nav-btn" data-sheet="Loans" type="button">Loans</button>
         <button class="nav-btn" data-sheet="Lots" type="button">Lots</button>
@@ -516,7 +531,7 @@
     </div>
 
     <footer class="ftr">
-      <span>NH Feaso v0.12</span>
+      <span>NH Feaso v0.13</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -524,6 +539,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.12"></script>
+  <script src="app.js?v=0.13"></script>
 </body>
 </html>
