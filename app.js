@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.13.1";
+const SIDEBAR_VERSION = "0.14";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -22,6 +22,9 @@ let isV26MultiLand = true;
 let isV27InlineLand = true;
 let isV28Polish = true;
 let isV29StdFees = true;
+let isV30Lots5k = true;
+let lotsMaxRows = 5000;
+const lotsEndRow = () => 9 + lotsMaxRows;
 let isRevenueTiedToLots = false;
 let settingsOpen = false;
 let prefDialog = null;
@@ -421,7 +424,7 @@ async function attachWorkbookListeners() {
     });
   } catch (_) {}
 
-  // 3. Lots tab Row-8 dropdown filter watcher (B8 Stage, C8 Sub Stage, J8 Status) + C10:C1509 Sub Stage list rebuild
+  // 3. Lots tab Row-8 dropdown filter watcher (B8 Stage, C8 Sub Stage, J8 Status) + Sub Stage list rebuild
   try {
     await Excel.run(async (ctx) => {
       const wsLo = ctx.workbook.worksheets.getItem("Lots");
@@ -431,7 +434,7 @@ async function attachWorkbookListeners() {
           addressIntersectsRange(evt.address, "B", 8, 8) ||
           addressIntersectsRange(evt.address, "C", 8, 8) ||
           addressIntersectsRange(evt.address, "J", 8, 8);
-        const hitSubCol = addressIntersectsRange(evt.address, "C", 10, 1509);
+        const hitSubCol = addressIntersectsRange(evt.address, "C", 10, lotsEndRow());
         if (hitFilter) {
           clearTimeout(lotsFilterTimer);
           lotsFilterTimer = setTimeout(() => applyLotsRow8Filter(), 120);
@@ -693,7 +696,7 @@ function buildSettingsSnapshot(initialTab = null) {
   }
   return {
     initialTab,
-    templateLabel: $("tpl-ver").textContent || "v29",
+    templateLabel: $("tpl-ver").textContent || "v30",
     projectTitle: $("project-subtitle").textContent || "NH Feaso",
     horizon: selectedHorizon,
     projectMode: selectedMode,
@@ -1219,6 +1222,7 @@ async function refreshDashboard(silent = false) {
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
       const wsLn = ctx.workbook.worksheets.getItem("Loans");
       const wsList = ctx.workbook.worksheets.getItem("Lists");
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
 
       const rProbeC = wsC.getRange("S121").load("formulas");
       const rProbeT121 = wsC.getRange("T121").load("formulas");
@@ -1237,6 +1241,7 @@ async function refreshDashboard(silent = false) {
       const rProbeRF7 = wsR.getRange("F7").load("formulas");
       const rProbeRX7 = wsR.getRange("X7").load("formulas");
       const rProbeV1 = wsC.getRange("V1").load("values");
+      const rProbeLoB5 = wsLo.getRange("B5").load("formulas");
       const rTargetMargin = wsSet.getRange("C16").load("values");
       const rSumShapes = wsSum.shapes.load("items/name");
       const rParcelSnap = wsC.getRange("Z35:AG42").load("values");
@@ -1335,14 +1340,18 @@ async function refreshDashboard(silent = false) {
       isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       isV28Polish = isV27InlineLand && fX7.includes("LP_NAMES");
-      isV29StdFees = isV28Polish && String(rProbeV1.values[0][0] || "").trim().toLowerCase() === "v29";
+      const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
+      const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV30Lots5k = (isV28Polish && v1Tag === "v30") || fLoB5.includes("5009");
+      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30");
+      lotsMaxRows = isV30Lots5k ? 5000 : 1500;
       const tmNum = Number(rTargetMargin.values[0][0]);
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
       const shapeNames = new Set((rSumShapes.items || []).map((sh) => String(sh.name || "")));
       hasDevLogo = shapeNames.has("DevLogo");
       hasEstateLogo = shapeNames.has("EstateLogo");
 
-      $("tpl-ver").textContent = isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String(rGstTreat.values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1467,13 +1476,15 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v29";
+  $("tpl-ver").textContent = "v30";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
   isV27InlineLand = true;
   isV28Polish = true;
   isV29StdFees = true;
+  isV30Lots5k = true;
+  lotsMaxRows = 5000;
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = k === "land" ? "Inc GST" : "Ex GST";
   setLandModeUI("Simple");
   setDutyAggUI("N");
@@ -2422,7 +2433,7 @@ async function setTieRevenueToLots(turnOn) {
       const rNStg = wsSet.getRange("H20").load("values");
       const rSetupL = wsSet.getRange("L22:L71").load("values");
       const rRevFG = wsR.getRange("F7:G56").load("values");
-      const rLotStage = turnOn ? wsLo.getRange("B10:B1509").load("values") : null;
+      const rLotStage = turnOn ? wsLo.getRange(`B10:B${lotsEndRow()}`).load("values") : null;
       await ctx.sync();
 
       const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
@@ -2605,7 +2616,7 @@ async function applyLotsRow8Filter() {
       const rStgF = wsLo.getRange("B8").load("values");
       const rSubF = wsLo.getRange("C8").load("values");
       const rStatF = wsLo.getRange("J8").load("values");
-      const rBlk = wsLo.getRange("B10:J1509").load("values");
+      const rBlk = wsLo.getRange(`B10:J${lotsEndRow()}`).load("values");
       await ctx.sync();
 
       const sF = String(rStgF.values[0][0] || "All Stages").trim();
@@ -2621,7 +2632,7 @@ async function applyLotsRow8Filter() {
         try { wsLo.protection.unprotect(); } catch (_) {}
 
         if (allMode) {
-          wsLo.getRange("10:1509").rowHidden = false;
+          wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
         } else {
           const vals = rBlk.values; // B=0 (Stage), C=1 (Sub Stage), J=8 (Status)
           const sLow = sF.toLowerCase(), uLow = uF.toLowerCase(), tLow = tF.toLowerCase();
@@ -2686,7 +2697,7 @@ async function resetLotsRow8Filters() {
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
-      wsLo.getRange("10:1509").rowHidden = false;
+      wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
       app.calculate(Excel.CalculationType.recalculate);
       await ctx.sync();
@@ -2702,7 +2713,7 @@ async function resetLotsRow8Filters() {
 async function rebuildSubStageListInContext(ctx, skipProtect = false) {
   const wsLo = ctx.workbook.worksheets.getItem("Lots");
   const wsList = ctx.workbook.worksheets.getItem("Lists");
-  const rSub = wsLo.getRange("C10:C1509").load("values");
+  const rSub = wsLo.getRange(`C10:C${lotsEndRow()}`).load("values");
   const rCurF = wsLo.getRange("C8").load("values");
   await ctx.sync();
 
@@ -2772,7 +2783,7 @@ async function syncLotsWithSetup(autoFromSetup = false) {
       const rNStg = wsSet.getRange("H20").load("values");
       const rNames = wsSet.getRange("H22:H71").load("values");
       const rTgtLots = wsSet.getRange("L22:L71").load("values");
-      const rLots = wsLo.getRange("B10:K1509").load("values");
+      const rLots = wsLo.getRange(`B10:K${lotsEndRow()}`).load("values");
       await ctx.sync();
 
       const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
@@ -2857,8 +2868,8 @@ async function syncLotsWithSetup(autoFromSetup = false) {
         for (const rec of otherRows) finalRows.push(rec);
       }
 
-      if (finalRows.length > 1500) {
-        throw new Error(`Needs ${finalRows.length} rows on Lots tab, exceeding 1,500 row limit.`);
+      if (finalRows.length > lotsMaxRows) {
+        throw new Error(`Needs ${finalRows.length} rows on Lots tab, exceeding ${lotsMaxRows.toLocaleString("en-AU")} row limit.`);
       }
 
       plan = {
@@ -2912,11 +2923,11 @@ async function commitLotSyncPlan(plan) {
       const app = ctx.workbook.application;
       const wsLo = ctx.workbook.worksheets.getItem("Lots");
 
-      const aBF = Array.from({ length: 1500 }, () => ["", "", "", "", ""]);
-      const aH = Array.from({ length: 1500 }, () => [""]);
-      const aJK = Array.from({ length: 1500 }, () => ["", ""]);
+      const aBF = Array.from({ length: lotsMaxRows }, () => ["", "", "", "", ""]);
+      const aH = Array.from({ length: lotsMaxRows }, () => [""]);
+      const aJK = Array.from({ length: lotsMaxRows }, () => ["", ""]);
 
-      for (let i = 0; i < Math.min(1500, plan.finalRows.length); i++) {
+      for (let i = 0; i < Math.min(lotsMaxRows, plan.finalRows.length); i++) {
         const r = plan.finalRows[i];
         aBF[i] = [r[0] ?? "", r[1] ?? "", r[2] ?? "", r[3] ?? "", r[4] ?? ""];
         aH[i][0] = r[5] ?? "";
@@ -2925,10 +2936,10 @@ async function commitLotSyncPlan(plan) {
 
       safeSuspend(app);
       try { wsLo.protection.unprotect(); } catch (_) {}
-      wsLo.getRange("10:1509").rowHidden = false;
-      wsLo.getRange("B10:F1509").values = aBF;
-      wsLo.getRange("H10:H1509").values = aH;
-      wsLo.getRange("J10:K1509").values = aJK;
+      wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
+      wsLo.getRange(`B10:F${lotsEndRow()}`).values = aBF;
+      wsLo.getRange(`H10:H${lotsEndRow()}`).values = aH;
+      wsLo.getRange(`J10:K${lotsEndRow()}`).values = aJK;
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
       await ctx.sync();
 
@@ -3259,13 +3270,14 @@ async function populateLotsFromRevenue() {
         if (cnt > 0) { rowsNeeded += cnt; stagesWithLots++; }
       }
       if (rowsNeeded <= 0) throw new Error("Revenue / Setup has 0 residential lots. Enter stage lot counts first.");
-      if (rowsNeeded + Math.max(0, stagesWithLots - 1) > 1500) {
-        throw new Error(`Needs ${rowsNeeded + stagesWithLots - 1} rows, exceeding 1,500 lot limit.`);
+      if (rowsNeeded + Math.max(0, stagesWithLots - 1) > lotsMaxRows) {
+        throw new Error(`Needs ${rowsNeeded + stagesWithLots - 1} rows, exceeding ${lotsMaxRows.toLocaleString("en-AU")} lot limit.`);
       }
 
-      const aBF = Array.from({ length: 1500 }, () => ["", "", "", "", ""]);
-      const aH = Array.from({ length: 1500 }, () => [""]);
-      const aJK = Array.from({ length: 1500 }, () => ["", ""]);
+      const aBF = Array.from({ length: lotsMaxRows }, () => ["", "", "", "", ""]);
+      const aH = Array.from({ length: lotsMaxRows }, () => [""]);
+      const aJK = Array.from({ length: lotsMaxRows }, () => ["", ""]);
+      const lotStride = Math.max(...stageCounts) >= 1000 ? 10000 : 1000;
 
       let p = 0;
       for (let s = 0; s < nStages; s++) {
@@ -3276,12 +3288,12 @@ async function populateLotsFromRevenue() {
         const avgPrice = isBlank(rRev.values[s][2]) ? "" : rRev.values[s][2];
         stagesPop++;
         for (let i = 1; i <= cnt; i++) {
-          aBF[p] = [stgName, "", (s + 1) * 1000 + i, avgSize, avgPrice];
+          aBF[p] = [stgName, "", (s + 1) * lotStride + i, avgSize, avgPrice];
           aJK[p] = ["Unsold", ""];
           p++;
           totalCreated++;
         }
-        if (p < 1500) p++;
+        if (p < lotsMaxRows) p++;
       }
 
       safeSuspend(app);
@@ -3289,10 +3301,10 @@ async function populateLotsFromRevenue() {
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
-      wsLo.getRange("10:1509").rowHidden = false;
-      wsLo.getRange("B10:F1509").values = aBF;
-      wsLo.getRange("H10:H1509").values = aH;
-      wsLo.getRange("J10:K1509").values = aJK;
+      wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
+      wsLo.getRange(`B10:F${lotsEndRow()}`).values = aBF;
+      wsLo.getRange(`H10:H${lotsEndRow()}`).values = aH;
+      wsLo.getRange(`J10:K${lotsEndRow()}`).values = aJK;
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
       await ctx.sync();
 
@@ -3328,7 +3340,7 @@ async function populateRevenueFromLots() {
       const rNames = wsSet.getRange("H22:H71").load("values");
       const rSetupLots = wsSet.getRange("L22:L71").load("values");
       const rRevEFG = wsR.getRange("E7:G56").load("formulas");
-      const rLots = wsLo.getRange("B10:I1509").load("values");
+      const rLots = wsLo.getRange(`B10:I${lotsEndRow()}`).load("values");
       await ctx.sync();
 
       const nStages = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || 10));
@@ -3676,7 +3688,9 @@ async function readWorkbookDeal(ctx) {
   const rProbeL3 = wsC.getRange("L3").load("values");
   const rProbeJ125 = wsC.getRange("J125").load("values");
   const rProbeL4 = wsSet.getRange("L4").load("values");
+  const rProbeLoB5 = wsLo.getRange("B5").load("formulas");
   await ctx.sync();
+  const dealLotsMax = String(rProbeLoB5.formulas[0][0] || "").includes("5009") ? 5000 : 1500;
 
   const g256Val = String(rProbeG256.values[0][0] || "").trim();
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
@@ -3763,7 +3777,7 @@ async function readWorkbookDeal(ctx) {
   const rLnUseOvr = wsL.getRange("D174").load("formulas");
   const rLnFinOvr = wsL.getRange("D177:E416").load("formulas");
 
-  const rLots = wsLo.getRange("B10:K1509").load("values");
+  const rLots = wsLo.getRange(`B10:K${9 + dealLotsMax}`).load("values");
   const rAct = wsA.getRange("C8:I5007").load("values");
 
   await ctx.sync();
@@ -4381,7 +4395,12 @@ async function importDealJSON(deal) {
       const pL3 = wsC.getRange("L3").load("values");
       const pL4 = wsSet.getRange("L4").load("values");
       const pR = wsR.getRange("E7").load("formulas");
+      const pLoB5 = wsLo.getRange("B5").load("formulas");
       await ctx.sync();
+      const dstLotsMax = String(pLoB5.formulas[0][0] || "").includes("5009") ? 5000 : 1500;
+      const dstLotsEnd = 9 + dstLotsMax;
+      lotsMaxRows = dstLotsMax;
+      isV30Lots5k = dstLotsMax === 5000;
       const g256Now = String(pG256.values[0][0] || "").trim();
       const j3Now = String(pJ3.values[0][0] || "").trim();
       const l3Now = Number(pL3.values[0][0]);
@@ -4918,10 +4937,10 @@ async function importDealJSON(deal) {
       // 5. Lots & Actuals
       setStatus("5/6 Importing Lots & Actuals...");
       const lotsArr = deal.lots || [];
-      const aBF = Array.from({ length: 1500 }, () => ["", "", "", "", ""]);
-      const aH = Array.from({ length: 1500 }, () => [""]);
-      const aJK = Array.from({ length: 1500 }, () => ["", ""]);
-      for (let i = 0; i < Math.min(1500, lotsArr.length); i++) {
+      const aBF = Array.from({ length: dstLotsMax }, () => ["", "", "", "", ""]);
+      const aH = Array.from({ length: dstLotsMax }, () => [""]);
+      const aJK = Array.from({ length: dstLotsMax }, () => ["", ""]);
+      for (let i = 0; i < Math.min(dstLotsMax, lotsArr.length); i++) {
         const r = lotsArr[i];
         aBF[i] = [r[0] ?? "", r[1] ?? "", r[2] ?? "", r[3] ?? "", r[4] ?? ""];
         aH[i][0] = r[5] ?? "";
@@ -4930,10 +4949,10 @@ async function importDealJSON(deal) {
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
-      wsLo.getRange("10:1509").rowHidden = false;
-      wsLo.getRange("B10:F1509").values = aBF;
-      wsLo.getRange("H10:H1509").values = aH;
-      wsLo.getRange("J10:K1509").values = aJK;
+      wsLo.getRange(`10:${dstLotsEnd}`).rowHidden = false;
+      wsLo.getRange(`B10:F${dstLotsEnd}`).values = aBF;
+      wsLo.getRange(`H10:H${dstLotsEnd}`).values = aH;
+      wsLo.getRange(`J10:K${dstLotsEnd}`).values = aJK;
 
       const actArr = deal.actuals || [];
       const aAct = Array.from({ length: 5000 }, () => ["", "", "", "", "", "", ""]);

@@ -124,7 +124,7 @@ Never deviate from these exact strings (Excel data validation checks exact text,
 
 ## 5. Compact Arrays (`lots` & `actuals`)
 
-* **`lots`:** Array of 8-element rows (max 1,500 rows):
+* **`lots`:** Array of 8-element rows (max 5,000 rows on `v30`, 1,500 on `<= v29`):
   `[stage_name, sub_stage, lot_no, area_sqm, list_price_inc_gst, contract_price_or_null, status, notes_or_null]`
 * **`actuals`:** Array of 7-element rows (max 5,000 rows):
   `[gl_code, "YYYY-MM-DD", stage_name, supplier, description, amount_ex_gst, reference]`
