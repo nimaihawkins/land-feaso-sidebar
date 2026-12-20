@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.15";
+const SIDEBAR_VERSION = "0.16";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -23,6 +23,7 @@ let isV27InlineLand = true;
 let isV28Polish = true;
 let isV29StdFees = true;
 let isV30Lots5k = true;
+let isV31SpreadFreq = true;
 let lotsMaxRows = 5000;
 const lotsEndRow = () => 9 + lotsMaxRows;
 let isRevenueTiedToLots = false;
@@ -749,7 +750,7 @@ function buildSettingsSnapshot(initialTab = null) {
   }
   return {
     initialTab,
-    templateLabel: $("tpl-ver").textContent || "v30",
+    templateLabel: $("tpl-ver").textContent || "v31",
     projectTitle: $("project-subtitle").textContent || "NH Feaso",
     horizon: selectedHorizon,
     projectMode: selectedMode,
@@ -1396,8 +1397,9 @@ async function refreshDashboard(silent = false) {
       isV28Polish = isV27InlineLand && fX7.includes("LP_NAMES");
       const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
-      isV30Lots5k = (isV28Polish && v1Tag === "v30") || fLoB5.includes("5009");
-      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30");
+      isV31SpreadFreq = isV28Polish && v1Tag === "v31";
+      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31")) || fLoB5.includes("5009");
+      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31");
       lotsMaxRows = isV30Lots5k ? 5000 : 1500;
       const tmNum = Number(rTargetMargin.values[0][0]);
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
@@ -1405,7 +1407,7 @@ async function refreshDashboard(silent = false) {
       hasDevLogo = shapeNames.has("DevLogo");
       hasEstateLogo = shapeNames.has("EstateLogo");
 
-      $("tpl-ver").textContent = isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String(rGstTreat.values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1539,7 +1541,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v30";
+  $("tpl-ver").textContent = "v31";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -1547,6 +1549,7 @@ function renderPreviewSample() {
   isV28Polish = true;
   isV29StdFees = true;
   isV30Lots5k = true;
+  isV31SpreadFreq = true;
   lotsMaxRows = 5000;
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = k === "land" ? "Inc GST" : "Ex GST";
   setLandModeUI("Simple");
@@ -2302,7 +2305,7 @@ async function linkStandardFeesToCosts({ scope = "both", categories = ["prof", "
                   `=IF('Standard Fees'!E${sfRow}="","",'Standard Fees'!E${sfRow})`,
                 ]);
                 colKL.push([
-                  `=IF('Standard Fees'!G${sfRow}="","N",'Standard Fees'!G${sfRow})`,
+                  `=IF('Standard Fees'!G${sfRow}="","${(isV31SpreadFreq && k !== "bond") ? "M" : "N"}",'Standard Fees'!G${sfRow})`,
                   `=IF('Standard Fees'!H${sfRow}="","Y",'Standard Fees'!H${sfRow})`,
                 ]);
                 linkedRows++;
@@ -2354,13 +2357,13 @@ async function linkStandardFeesToCosts({ scope = "both", categories = ["prof", "
                       `=IF('Standard Fees'!E${sfRow}="","",'Standard Fees'!E${sfRow})`,
                     ]);
                     colKL.push([
-                      `=IF('Standard Fees'!G${sfRow}="","N",'Standard Fees'!G${sfRow})`,
+                      `=IF('Standard Fees'!G${sfRow}="","${(isV31SpreadFreq && k !== "bond") ? "M" : "N"}",'Standard Fees'!G${sfRow})`,
                       `=IF('Standard Fees'!H${sfRow}="","Y",'Standard Fees'!H${sfRow})`,
                     ]);
                     linkedRows++;
                   } else {
                     colB.push([""]); colD.push([""]); colW.push([""]);
-                    colEG.push(["", "", ""]); colKL.push(["N", "Y"]);
+                    colEG.push(["", "", ""]); colKL.push([`${(isV31SpreadFreq && k !== "bond") ? "M" : "N"}`, "Y"]);
                   }
                 }
               }
@@ -2821,7 +2824,7 @@ async function transformStages({ mode, stageIdx }) {
 
       const rOldN = wsSet.getRange("H20").load("values");
       const rSetHM = wsSet.getRange("H22:M71").load(["formulas", "values"]);
-      const rRevFU = wsR.getRange("F7:U56").load("formulas");
+      const rRevFU = wsR.getRange("F7:V56").load("formulas");
       const rCPFG = wsCP.getRange("F19:G68").load("formulas");
       const rLnCE = wsL.getRange("C14:E33").load("formulas");
       const rLotsBK = wsLo.getRange(`B10:K${lotsEndRow()}`).load("values");
@@ -2963,6 +2966,7 @@ async function transformStages({ mode, stageIdx }) {
       const newRevOP = Array.from({ length: 50 }, () => [0.75, "Y"]);
       const newRevR = Array.from({ length: 50 }, () => ["41003 – Land Subdivision"]);
       const newRevTU = Array.from({ length: 50 }, () => (isV27InlineLand ? ["=Costs!$C$35", ""] : isV26MultiLand ? ["", "Parcel 1"] : ["", ""]));
+      const newRevV = Array.from({ length: 50 }, () => ["M"]);
 
       const mapRevCell = (val, oldRn, newRn) => expandRowFormula(normRowFormula(val, oldRn), newRn);
       for (let j = 0; j < newN; j++) {
@@ -2979,6 +2983,7 @@ async function transformStages({ mode, stageIdx }) {
         newRevOP[j] = [mapRevCell(rRow[9], oldRn, newRn), mapRevCell(rRow[10], oldRn, newRn)];
         newRevR[j] = [mapRevCell(rRow[12], oldRn, newRn)];
         newRevTU[j] = [mapRevCell(rRow[14], oldRn, newRn), mapRevCell(rRow[15], oldRn, newRn)];
+        if (isV31SpreadFreq) newRevV[j] = [String(rRow[16] || "M").trim() || "M"];
       }
 
       // Build Critical Path overrides (F19:G68)
@@ -2992,10 +2997,11 @@ async function transformStages({ mode, stageIdx }) {
       // Build Costs stage blocks
       const costWrites = costBlocks.map((cb) => {
         const defGst = cb.sec.defaultGst || "Y";
+        const defSpread = (isV31SpreadFreq && cb.k !== "bond") ? "M" : "N";
         const emptyRow = () => ({
           b: "",
           dg: ["", "", "", ""],
-          il: isV24CostGST ? ["", "", "N", "Y", defGst] : ["", "", "N", "Y"],
+          il: isV24CostGST ? ["", "", defSpread, "Y", defGst] : ["", "", defSpread, "Y"],
           fund: "",
           notes: "",
         });
@@ -3141,6 +3147,7 @@ async function transformStages({ mode, stageIdx }) {
         wsR.getRange("O7:P56").formulas = newRevOP;
         wsR.getRange("R7:R56").formulas = newRevR;
         wsR.getRange("T7:U56").formulas = newRevTU;
+        if (isV31SpreadFreq) wsR.getRange("V7:V56").values = newRevV;
 
         wsCP.getRange("F19:G68").formulas = newCP;
 
@@ -4293,14 +4300,17 @@ async function readWorkbookDeal(ctx) {
   const rProbeL3 = wsC.getRange("L3").load("values");
   const rProbeJ125 = wsC.getRange("J125").load("values");
   const rProbeL4 = wsSet.getRange("L4").load("values");
+  const rProbeV1 = wsC.getRange("V1").load("values");
   const rProbeLoB5 = wsLo.getRange("B5").load("formulas");
   await ctx.sync();
   const dealLotsMax = String(rProbeLoB5.formulas[0][0] || "").includes("5009") ? 5000 : 1500;
+  const v1DealTag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
 
   const g256Val = String(rProbeG256.values[0][0] || "").trim();
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+  const v31 = v27 && v1DealTag === "v31";
   const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
   const cc = getCostCols(v24, v27);
   const lay = getCostLayout(v27);
@@ -4363,14 +4373,17 @@ async function readWorkbookDeal(ctx) {
   const cStat = wsC.getRange(`B${lay.statStart}:${cc.rowEndCol}${lay.statStart + 299}`).load("formulas");
   const cMkt = wsC.getRange(`B${lay.mktStart}:${cc.rowEndCol}${lay.mktStart + 27}`).load("formulas");
   const cHoldOvr = wsC.getRange(lay.holdOvrRange).load("formulas");
+  const cHoldFreqs = v31 ? wsC.getRange("K1216:K1219").load("values") : null;
   const cHold = wsC.getRange(`B${lay.holdStart}:${cc.rowEndCol}${lay.holdStart + 25}`).load("formulas");
   const cBond = wsC.getRange(`B${lay.bondStart}:${cc.rowEndCol}${lay.bondStart + 299}`).load("formulas");
 
   const rRevStg = wsR.getRange("E7:R56").load(["formulas", "values"]);
+  const rRevStgV = v31 ? wsR.getRange("V7:V56").load("values") : null;
   const rTieC4 = wsR.getRange("C4").load("values");
   const rTieD4 = wsR.getRange("D4").load("values");
   const rNSup = wsR.getRange("F60").load("values");
   const rRevSup = wsR.getRange("C62:R111").load("formulas");
+  const rRevSupV = v31 ? wsR.getRange("V62:V111").load("values") : null;
 
   const rCPAssump = wsCP.getRange("G5:G14").load("formulas");
   const rCPOvr = wsCP.getRange("F19:G68").load("formulas");
@@ -4501,6 +4514,9 @@ async function readWorkbookDeal(ctx) {
       const pp = clean(rRevStgP.values[i][0]);
       if (pp !== null) st.parent_parcel = pp;
     }
+    if (v31 && rRevStgV) {
+      st.settle_freq = String(rRevStgV.values[i][0] || "M").trim().toUpperCase() || "M";
+    }
     revStages.push(st);
   }
 
@@ -4519,6 +4535,9 @@ async function readWorkbookDeal(ctx) {
     if (v26 && rRevSupP) {
       const pp = clean(rRevSupP.values[i][0]);
       if (pp !== null) sl.parent_parcel = pp;
+    }
+    if (v31 && rRevSupV) {
+      sl.settle_freq = String(rRevSupV.values[i][0] || "M").trim().toUpperCase() || "M";
     }
     revSuperlots.push(sl);
   }
@@ -4653,7 +4672,7 @@ async function readWorkbookDeal(ctx) {
 
   return {
     meta: {
-      schema_version: v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -4722,6 +4741,14 @@ async function readWorkbookDeal(ctx) {
       stat_rows: readMultiCostRows(cStat.formulas, lay.statStart, sel.stat_g, sel.stat_r, "N"),
       mkt_rows: readSimpleCostRows(cMkt.formulas, lay.mktStart, Math.max(0, sel.mkt - 2), true, stdNotesIdx, "Y"),
       hold_overrides: { lt_override: clean(cHoldOvr.formulas[0][0]), cr_override: clean(cHoldOvr.formulas[2][0]) },
+      ...(v31 && cHoldFreqs ? {
+        hold_freqs: {
+          lt_calc: String(cHoldFreqs.values[0][0] || "A").trim().toUpperCase() || "A",
+          lt_ovr: String(cHoldFreqs.values[1][0] || "A").trim().toUpperCase() || "A",
+          cr_calc: String(cHoldFreqs.values[2][0] || "Q").trim().toUpperCase() || "Q",
+          cr_ovr: String(cHoldFreqs.values[3][0] || "Q").trim().toUpperCase() || "Q",
+        },
+      } : {}),
       hold_rows: readSimpleCostRows(cHold.formulas, lay.holdStart, Math.max(0, sel.hold - 4), true, stdNotesIdx, "Y"),
       bond_rows: readMultiCostRows(cBond.formulas, lay.bondStart, sel.bond_g, sel.bond_r, "N"),
     },
@@ -5001,6 +5028,7 @@ async function importDealJSON(deal) {
       const pL4 = wsSet.getRange("L4").load("values");
       const pR = wsR.getRange("E7").load("formulas");
       const pLoB5 = wsLo.getRange("B5").load("formulas");
+      const pV1 = wsC.getRange("V1").load("values");
       await ctx.sync();
       const dstLotsMax = String(pLoB5.formulas[0][0] || "").includes("5009") ? 5000 : 1500;
       const dstLotsEnd = 9 + dstLotsMax;
@@ -5010,6 +5038,8 @@ async function importDealJSON(deal) {
       const j3Now = String(pJ3.values[0][0] || "").trim();
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
+      const v31 = v27 && String(pV1.values[0][0] || "").trim().toLowerCase() === "v31";
+      isV31SpreadFreq = v31;
       const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(pG67.values[0][0] || "").trim());
       const cc = getCostCols(v24, v27);
       const lay = getCostLayout(v27);
@@ -5187,6 +5217,7 @@ async function importDealJSON(deal) {
 
       const rvE = Array.from({ length: 50 }, () => [""]);
       const rvFG = Array.from({ length: 50 }, () => ["", ""]);
+      const rvV = Array.from({ length: 50 }, () => ["M"]);
       for (const s of rv.stages || []) {
         const idx = Number(s.idx);
         if (idx >= 1 && idx <= 50) {
@@ -5200,8 +5231,10 @@ async function importDealJSON(deal) {
           if (s.m1_settle_pct !== undefined) setOne(wsR, `O${rn}`, s.m1_settle_pct, rn);
           if (s.esc !== undefined) setOne(wsR, `P${rn}`, s.esc, rn);
           if (s.gl !== undefined) setOne(wsR, `R${rn}`, s.gl, rn);
+          if (s.settle_freq !== undefined) rvV[idx - 1][0] = String(s.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
+      if (v31) wsR.getRange("V7:V56").values = rvV;
       if (rv.tie_to_lots === true) {
         const setLF = Array.from({ length: 50 }, (_, i) => [`=IF(ROW()-21<=In_NStages,COUNTIF(Lot_Stage,H${22 + i}),"")`]);
         const revFGF = Array.from({ length: 50 }, (_, i) => {
@@ -5227,6 +5260,7 @@ async function importDealJSON(deal) {
       const nSup = Number(rv.num_superlots) || 0;
       setOne(wsR, "F60", nSup);
       for (const col of ["E", "G", "J", "L", "O"]) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
+      const supV = Array.from({ length: 50 }, () => ["M"]);
       for (const sl of rv.superlots || []) {
         const idx = Number(sl.idx);
         if (idx >= 1 && idx <= 50) {
@@ -5240,8 +5274,10 @@ async function importDealJSON(deal) {
           if (sl.m1_settle_pct !== undefined) setOne(wsR, `O${rn}`, sl.m1_settle_pct, rn);
           if (sl.esc !== undefined) setOne(wsR, `P${rn}`, sl.esc, rn);
           if (sl.gl !== undefined) setOne(wsR, `R${rn}`, sl.gl, rn);
+          if (sl.settle_freq !== undefined) supV[idx - 1][0] = String(sl.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
+      if (v31) wsR.getRange("V62:V111").values = supV;
       await ctx.sync();
 
       safeSuspendScreenOnly(app);
@@ -5469,6 +5505,15 @@ async function importDealJSON(deal) {
       writeCostBlock(lay.mktStart, 28, cs.mkt_rows, cc.notesCol, cc.fundCol, "Y");
       const ho = cs.hold_overrides || {};
       setOne(wsC, lay.ltOvrCell, shiftBareCostsFormula(ho.lt_override)); setOne(wsC, lay.crOvrCell, shiftBareCostsFormula(ho.cr_override));
+      if (v31) {
+        const hf = cs.hold_freqs || {};
+        wsC.getRange("K1216:K1219").values = [
+          [String(hf.lt_calc || "A").trim().toUpperCase() || "A"],
+          [String(hf.lt_ovr || "A").trim().toUpperCase() || "A"],
+          [String(hf.cr_calc || "Q").trim().toUpperCase() || "Q"],
+          [String(hf.cr_ovr || "Q").trim().toUpperCase() || "Q"],
+        ];
+      }
       writeCostBlock(lay.holdStart, 26, cs.hold_rows, cc.notesCol, cc.fundCol, "Y");
       writeCostBlock(lay.bondStart, 300, cs.bond_rows, cc.notesCol, cc.fundCol, "N", Number(sel.bond_g) || 0);
       await ctx.sync();

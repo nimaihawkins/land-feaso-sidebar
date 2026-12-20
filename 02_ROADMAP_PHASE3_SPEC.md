@@ -54,10 +54,14 @@ Locked-in design decisions for Wave 4B:
 
 ---
 
-## 3. Future Backlog (Post-Wave 4B)
+## 3. Completed Since Wave 4B & Remaining Rollout
 
-Prioritize only when requested by the user:
-1. **Live Mode Budget Snapshots (`Cost Report` / `Actuals` sidebar panel):** Port `LockOriginalBudget`, `CopyForecastToPrev`, and `RollMonth` from legacy VBA into Office.js for live project tracking.
-2. **Mid-List Stage Insert / Remove (`Setup` sidebar panel):** Port `AddStage` / `RemoveStage` (shifting stage costs, revenue, critical path overrides, and lots when inserting a stage in the middle rather than at the end).
-3. **`Cashflow` View Switcher (`Cashflow` sidebar panel):** Port Categories vs. Detail view & Stage filter dropdown (`ApplyCashflowView`) so `Cashflow` can be sliced by stage without VBA.
-4. **Microsoft AppSource / Office Store Packaging:** Replace sideload `manifest.xml` with production HTTPS hosting + AppSource validation if distributing commercially.
+### Completed
+* **`v30` + Sidebar `v0.14`:** Zero-`#VALUE!` blank-stage guards (`Setup!M`, `Costs!H`, `Stage Summary!E`, `Calc` timing) and **5,000-row `Lots` tab** (`10:5009`).
+* **Sidebar `v0.15`:** Context-Aware Stage Manager (**Move Up / Move Down / Insert Below / Remove Stage**) with fixed slot numbers and cross-sheet sync.
+* **`v31` + Sidebar `v0.16` + JSON `v1.4`:** Cost **Spread (`M/Q/A/S` + `DS` on Holding user rows)**, default **`A` (Land Tax) / `Q` (Council Rates)** diminishing with settlements, and Revenue **Settlement Freq (`M/Q/A`)** in `Revenue` Col `V`.
+
+### Remaining Backlog
+1. **Live Mode Budget Snapshots (`Cost Report` / `Actuals` / `Cashflow` sidebar panels — Sidebar `v0.17`):** Port `LockOriginalBudget`, `CopyForecastToPrev`, `RollMonth`, `Actuals` Row-6 filter runner, and `Cashflow` view switcher / stage filter (`ApplyCashflowView`).
+2. **Workflow Polish & Docs (Sidebar `v0.18`):** One-click "Copy AI Schema (`v1.4`)", Scenario Snapshot Compare in Preferences, bump `deploy/manifest*.xml` & `deploy/setup-sideload.ps1`, and refresh `GEMINI.md`.
+3. **Microsoft AppSource / Office Store Packaging:** Replace sideload `manifest.xml` with production HTTPS hosting + AppSource validation if distributing commercially.

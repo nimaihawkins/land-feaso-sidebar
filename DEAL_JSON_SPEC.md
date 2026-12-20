@@ -215,3 +215,21 @@ All existing `v1.0`, `v1.1`, and `v1.2` JSON deal files import cleanly into `v27
 * **`costs.land_parcels.tranches_per_parcel`** (`1–5`, `Costs!$C$34`) & **`costs.land_parcels.acq_rows_per_parcel`** (`2–8`, `Costs!$C$149`).
 * **`costs.land_parcels.parcels[]`**: Each parcel object now carries its own `gst_basis` (`"Inc GST"` | `"Ex GST"`), `tranches[]` (`idx, gl, desc, type, pct, amt, month` — `type` is `"Deposit"` or `"Progress Pmt"`), `settlement_month`, `duty_month`, `duty_override`, `duty_notes`, and `acq_rows[]`.
 * **`revenue.stages[].parent_parcel`** & **`revenue.superlots[].parent_parcel`**: Stored in `Revenue` Col `T` (left of `Notes` in Col `U`).
+
+---
+
+## Cashflow Spread & Frequency Additions (`v31` / Sidebar `v0.16` / Schema `v1.4` — Backwards Compatible with `v1.0`–`v1.3`)
+
+All existing `v1.0`–`v1.3` JSON deal files import cleanly into `v31`. Exporting from `v31` sets `meta.schema_version` to `"1.4"` and adds:
+
+* **`costs.*_rows[].scurve` (Col `K` — `Spread`):** Now accepts `"M"` (Monthly even), `"Q"` (Quarterly), `"A"` (Annual), `"S"` (S-Curve monthly), plus `"DS"` (Diminish with Settlements — user Holding rows `1220:1245` only). Legacy `"N"` = `"M"` and `"Y"` = `"S"` remain fully supported.
+* **`costs.hold_freqs`**: Frequencies for auto Land Tax & Council Rates (`Costs!K1216:K1219`, all diminishing with settlements):
+  ```json
+  "hold_freqs": {
+    "lt_calc": "A",
+    "lt_ovr": "A",
+    "cr_calc": "Q",
+    "cr_ovr": "Q"
+  }
+  ```
+* **`revenue.stages[].settle_freq`** & **`revenue.superlots[].settle_freq`**: `"M"` (default), `"Q"` (Quarterly), or `"A"` (Annual), stored in visible `Revenue` Col `V`.
