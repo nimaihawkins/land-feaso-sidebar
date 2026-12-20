@@ -265,3 +265,5 @@ html, body {
   padding: 7px 8px; display: flex; flex-direction: column; gap: 6px;
 }
 .tie-banner-txt { font-size: 11px; color: #14532d; line-height: 1.35; }
+.btn-danger-ghost { color: var(--warn); border-color: #fecaca; }
+.btn-danger-ghost:hover:not(:disabled) { background: var(--warn-bg); border-color: var(--warn); }

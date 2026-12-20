@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>NH Feaso — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.14" />
+  <link rel="stylesheet" href="styles.css?v=0.15" />
 </head>
 <body>
   <div class="app">
@@ -230,6 +230,33 @@
         <button id="btn-solve-rlv-setup" class="btn btn-secondary btn-sm" type="button">
           Solve Residual Land Value (RLV)
         </button>
+      </section>
+
+      <section class="card" id="stage-mgr-card">
+        <div class="card-hdr">
+          <span class="section-label">STAGE ORDER &amp; EDIT</span>
+          <span id="stg-sel-meta" class="meta-text">Click a stage row</span>
+        </div>
+        <label class="field">
+          <span class="field-lbl">Selected Stage</span>
+          <select id="sel-active-stg" class="input"></select>
+        </label>
+        <div class="row-actions">
+          <button id="btn-stg-up" class="btn btn-secondary btn-sm" type="button">&uarr; Move Up</button>
+          <button id="btn-stg-down" class="btn btn-secondary btn-sm" type="button">&darr; Move Down</button>
+        </div>
+        <div class="row-actions">
+          <button id="btn-stg-ins" class="btn btn-ghost btn-sm" type="button">+ Insert Below</button>
+          <button id="btn-stg-del" class="btn btn-ghost btn-sm btn-danger-ghost" type="button">&times; Remove Stage</button>
+        </div>
+        <div id="stg-del-confirm" class="warn-box hidden">
+          <div class="warn-title">Confirm Stage Removal</div>
+          <div id="stg-del-msg" class="confirm-text"></div>
+          <div class="confirm-actions">
+            <button id="btn-stg-del-yes" class="btn btn-danger btn-sm" type="button">Remove Stage</button>
+            <button id="btn-stg-del-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
       </section>
 
       <section class="card">
@@ -531,7 +558,7 @@
     </div>
 
     <footer class="ftr">
-      <span>NH Feaso v0.14</span>
+      <span>NH Feaso v0.15</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -539,6 +566,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.14"></script>
+  <script src="app.js?v=0.15"></script>
 </body>
 </html>

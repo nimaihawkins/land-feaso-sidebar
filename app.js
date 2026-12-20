@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.14";
+const SIDEBAR_VERSION = "0.15";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -42,6 +42,10 @@ let pendingDeal = null;
 let pendingFileName = "";
 let pendingExportText = "";
 let pendingLotSyncPlan = null;
+let selectedStageIdx = 1;
+let cachedStageList = [];
+let setupSelTimer = null;
+let pendingRemoveStageIdx = null;
 let selectedHorizon = 120;
 let selectedMode = "FEASIBILITY";
 let calcTimer = null;
@@ -250,6 +254,33 @@ function wireUI() {
   $("in-stages").addEventListener("keydown", (e) => { if (e.key === "Enter") applyStagesCount(); });
   $("btn-apply-stages").addEventListener("click", () => applyStagesCount());
   $("btn-setup-untie").addEventListener("click", () => setTieRevenueToLots(false));
+
+  // Stage Order & Edit Manager
+  $("sel-active-stg").addEventListener("change", () => {
+    const v = parseInt($("sel-active-stg").value, 10);
+    if (!Number.isFinite(v) || v < 1) return;
+    selectedStageIdx = Math.max(1, Math.min(currentNStages, v));
+    pendingRemoveStageIdx = null;
+    $("stg-del-confirm").classList.add("hidden");
+    renderStageManagerUI();
+    if (inExcel && !busy) selectSetupStageRow(selectedStageIdx);
+  });
+  $("btn-stg-up").addEventListener("click", () => moveSelectedStage(-1));
+  $("btn-stg-down").addEventListener("click", () => moveSelectedStage(1));
+  $("btn-stg-ins").addEventListener("click", () => insertStageBelowSelected());
+  $("btn-stg-del").addEventListener("click", () => promptRemoveSelectedStage());
+  $("btn-stg-del-yes").addEventListener("click", () => {
+    if (pendingRemoveStageIdx !== null) {
+      const idx = pendingRemoveStageIdx;
+      pendingRemoveStageIdx = null;
+      $("stg-del-confirm").classList.add("hidden");
+      transformStages({ mode: "remove", stageIdx: idx });
+    }
+  });
+  $("btn-stg-del-no").addEventListener("click", () => {
+    pendingRemoveStageIdx = null;
+    $("stg-del-confirm").classList.add("hidden");
+  });
 
   $("btn-h120").addEventListener("click", () => applyHorizon(120));
   $("btn-h240").addEventListener("click", () => applyHorizon(240));
@@ -471,6 +502,28 @@ async function attachWorkbookListeners() {
         const parcelRows = [35, 46, 57, 68, 79, 90, 101, 112];
         if (parcelRows.some((r) => addressIntersectsRange(evt.address, "C", r, r))) {
           setTimeout(() => handleCostsParcelRename(), 150);
+        }
+      });
+      await ctx.sync();
+    });
+  } catch (_) {}
+
+  // 6. Setup stage row selection watcher -> sync Stage Order & Edit Manager
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      wsSet.onSelectionChanged.add((evt) => {
+        if (busy || !evt || !evt.address) return;
+        const rn = parseFirstRowFromAddress(evt.address);
+        if (rn !== null && rn >= 22 && rn <= 21 + currentNStages) {
+          const idx = rn - 21;
+          if (idx !== selectedStageIdx) {
+            selectedStageIdx = idx;
+            pendingRemoveStageIdx = null;
+            $("stg-del-confirm").classList.add("hidden");
+            clearTimeout(setupSelTimer);
+            setupSelTimer = setTimeout(() => renderStageManagerUI(), 80);
+          }
         }
       });
       await ctx.sync();
@@ -1252,6 +1305,7 @@ async function refreshDashboard(silent = false) {
       const rGstTreat = wsSet.getRange("C21").load("values");
       const rGstRate = wsList.getRange("Z4").load("values");
       const rStages = wsSet.getRange("H20").load("values");
+      const rSetupStageHL = wsSet.getRange("H22:L71").load("values");
       const rHoriz = wsSet.getRange("C17").load("values");
       const rMode18 = wsSet.getRange("C18").load("values");
       const rMode20 = wsSet.getRange("C20").load("values");
@@ -1410,6 +1464,15 @@ async function refreshDashboard(silent = false) {
       const nLoans = Number(rLoans.values[0][0]) || 0;
 
       currentNStages = nStages;
+      cachedStageList = Array.from({ length: Math.min(50, nStages) }, (_, i) => {
+        const row = rSetupStageHL.values[i] || [];
+        return {
+          idx: i + 1,
+          name: String(row[0] || `Stage ${i + 1}`).trim(),
+          lots: Number(row[4]) || 0,
+        };
+      });
+      renderStageManagerUI();
       currentNSuper = nSuper;
       currentNLoans = nLoans;
       currentSelectors = {};
@@ -1505,6 +1568,9 @@ function renderPreviewSample() {
   $("in-stages").value = "10";
   currentSelectors = { land: 2, acq: 5, prof_g: 10, prof_r: 6, civil_g: 6, civil_r: 5, stat_g: 0, stat_r: 6, mkt: 6, hold: 6, bond_g: 2, bond_r: 2 };
   currentNStages = 10;
+  cachedStageList = Array.from({ length: 10 }, (_, i) => ({ idx: i + 1, name: `Stage ${i + 1}`, lots: 0 }));
+  selectedStageIdx = 1;
+  renderStageManagerUI();
   currentNSuper = 0;
   currentNLoans = 11;
   $("in-sup-cnt").value = "0";
@@ -2592,6 +2658,545 @@ async function applyStagesCount() {
     currentNStages = nStages;
     setStatus(`Active stages set to ${nStages} in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
     refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Stage update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- 2B. CONTEXT-AWARE STAGE MANAGER (MOVE UP/DOWN, INSERT, REMOVE) ----------
+
+function parseFirstRowFromAddress(addr) {
+  if (!addr) return null;
+  const clean = String(addr).replace(/\$/g, "").split("!").pop().split(",")[0].split(":")[0].trim();
+  const m = /^[A-Z]+(\d+)$/i.exec(clean);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+function renderStageManagerUI() {
+  const selEl = $("sel-active-stg");
+  const n = Math.max(1, Math.min(50, Number(currentNStages) || 1));
+  if (selectedStageIdx < 1 || selectedStageIdx > n) selectedStageIdx = Math.max(1, Math.min(n, selectedStageIdx || 1));
+
+  const list = cachedStageList.length >= n
+    ? cachedStageList.slice(0, n)
+    : Array.from({ length: n }, (_, i) => cachedStageList[i] || { idx: i + 1, name: `Stage ${i + 1}`, lots: 0 });
+
+  selEl.innerHTML = "";
+  for (const s of list) {
+    const opt = document.createElement("option");
+    opt.value = String(s.idx);
+    const isGeneric = s.name.toLowerCase() === `stage ${s.idx}`;
+    const lotSuffix = s.lots > 0 ? ` (${Math.round(s.lots)} lots)` : "";
+    opt.textContent = isGeneric ? `${s.name}${lotSuffix}` : `#${s.idx} · ${s.name}${lotSuffix}`;
+    selEl.appendChild(opt);
+  }
+  selEl.value = String(selectedStageIdx);
+  $("stg-sel-meta").textContent = `Stage ${selectedStageIdx} of ${n}`;
+  $("btn-stg-up").disabled = selectedStageIdx <= 1;
+  $("btn-stg-down").disabled = selectedStageIdx >= n;
+  $("btn-stg-ins").disabled = n >= 50;
+  $("btn-stg-del").disabled = n <= 1;
+}
+
+async function selectSetupStageRow(idx) {
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      wsSet.getRange(`H${21 + idx}`).select();
+      await ctx.sync();
+    });
+  } catch (_) {}
+}
+
+function moveSelectedStage(delta) {
+  if (!inExcel) { setStatus("Open inside Excel to reorder stages.", "err"); return; }
+  const mode = delta < 0 ? "moveUp" : "moveDown";
+  transformStages({ mode, stageIdx: selectedStageIdx });
+}
+
+function insertStageBelowSelected() {
+  if (!inExcel) { setStatus("Open inside Excel to insert stages.", "err"); return; }
+  transformStages({ mode: "insertBelow", stageIdx: selectedStageIdx });
+}
+
+async function promptRemoveSelectedStage() {
+  if (!inExcel) { setStatus("Open inside Excel to remove stages.", "err"); return; }
+  if (busy) return;
+  if (currentNStages <= 1) {
+    setStatus("Cannot remove the last remaining stage.", "err");
+    return;
+  }
+  const idx = Math.max(1, Math.min(currentNStages, selectedStageIdx));
+  busy = true;
+  try {
+    let stgName = `Stage ${idx}`;
+    let setupLots = 0;
+    let lotRowsCnt = 0;
+    let costRowsCnt = 0;
+
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+      const secs = getCostSections(isV27InlineLand, selectedLandMode);
+
+      const rName = wsSet.getRange(`H${21 + idx}`).load("values");
+      const rLotsCnt = wsSet.getRange(`L${21 + idx}`).load("values");
+      const rLoB = wsLo.getRange(`B10:B${lotsEndRow()}`).load("values");
+      const costProbes = ["prof", "civil", "stat", "bond"].map((k) => ({
+        k,
+        sec: secs[k],
+        rgG: wsC.getRange(secs[k].gCell).load("values"),
+        rgR: wsC.getRange(secs[k].rCell).load("values"),
+      }));
+      await ctx.sync();
+
+      stgName = String(rName.values[0][0] || `Stage ${idx}`).trim();
+      setupLots = Number(rLotsCnt.values[0][0]) || 0;
+      const nmLow = stgName.toLowerCase();
+      for (const r of rLoB.values) {
+        if (String(r[0] || "").trim().toLowerCase() === nmLow) lotRowsCnt++;
+      }
+
+      const dataLoads = [];
+      for (const cp of costProbes) {
+        const rVal = Number(cp.rgR.values[0][0]) || 0;
+        const gVal = Number(cp.rgG.values[0][0]) || 0;
+        if (rVal <= 0) continue;
+        const base = cp.sec.rStart + (isV19Decoupled ? 50 : gVal) + (idx - 1) * rVal;
+        dataLoads.push(wsC.getRange(`D${base}:G${base + rVal - 1}`).load("values"));
+      }
+      if (dataLoads.length > 0) {
+        await ctx.sync();
+        for (const rg of dataLoads) {
+          for (const row of rg.values) {
+            if (!isBlank(row[0]) || !isBlank(row[3])) costRowsCnt++;
+          }
+        }
+      }
+    });
+
+    pendingRemoveStageIdx = idx;
+    const lotCountToShow = lotRowsCnt > 0 ? lotRowsCnt : setupLots;
+    const details = [];
+    if (lotCountToShow > 0) details.push(`${lotCountToShow.toLocaleString("en-AU")} lot row${lotCountToShow === 1 ? "" : "s"}`);
+    if (costRowsCnt > 0) details.push(`${costRowsCnt} stage cost entr${costRowsCnt === 1 ? "y" : "ies"}`);
+    $("stg-del-msg").innerHTML =
+      `Removing <strong>Stage ${idx} (&ldquo;${escapeHtml(stgName)}&rdquo;)</strong>` +
+      (details.length > 0 ? ` will permanently remove <strong>${details.join(" and ")}</strong>.` : ` will shift all following stages up by one position.`);
+    $("stg-del-confirm").classList.remove("hidden");
+  } catch (err) {
+    setStatus(`Could not inspect stage: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function transformStages({ mode, stageIdx }) {
+  if (!inExcel || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  const modeLabel = mode === "moveUp" ? "Moving stage up" : mode === "moveDown" ? "Moving stage down" : mode === "insertBelow" ? "Inserting stage" : "Removing stage";
+  setStatus(`${modeLabel}...`);
+
+  try {
+    let statusMsg = "";
+    let nextSelected = stageIdx;
+    let finalN = currentNStages;
+
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const wsSS = ctx.workbook.worksheets.getItem("Stage Summary");
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+
+      const secs = getCostSections(isV27InlineLand, selectedLandMode);
+      const cc = getCostCols();
+      const ilEndCol = isV24CostGST ? "M" : "L";
+
+      const rOldN = wsSet.getRange("H20").load("values");
+      const rSetHM = wsSet.getRange("H22:M71").load(["formulas", "values"]);
+      const rRevFU = wsR.getRange("F7:U56").load("formulas");
+      const rCPFG = wsCP.getRange("F19:G68").load("formulas");
+      const rLnCE = wsL.getRange("C14:E33").load("formulas");
+      const rLotsBK = wsLo.getRange(`B10:K${lotsEndRow()}`).load("values");
+      const costMeta = ["prof", "civil", "stat", "bond"].map((k) => ({
+        k,
+        sec: secs[k],
+        rgG: wsC.getRange(secs[k].gCell).load("values"),
+        rgR: wsC.getRange(secs[k].rCell).load("values"),
+      }));
+      await ctx.sync();
+
+      const oldN = Math.max(1, Math.min(50, Number(rOldN.values[0][0]) || currentNStages));
+      let newN = oldN;
+      let newSlots = []; // length newN, values are 1-based old stage index or null (inserted)
+      let followStage = stageIdx;
+
+      if (mode === "moveUp") {
+        if (stageIdx < 2 || stageIdx > oldN) return;
+        newSlots = Array.from({ length: oldN }, (_, i) => i + 1);
+        const tmp = newSlots[stageIdx - 2];
+        newSlots[stageIdx - 2] = newSlots[stageIdx - 1];
+        newSlots[stageIdx - 1] = tmp;
+        followStage = stageIdx - 1;
+      } else if (mode === "moveDown") {
+        if (stageIdx < 1 || stageIdx >= oldN) return;
+        newSlots = Array.from({ length: oldN }, (_, i) => i + 1);
+        const tmp = newSlots[stageIdx - 1];
+        newSlots[stageIdx - 1] = newSlots[stageIdx];
+        newSlots[stageIdx] = tmp;
+        followStage = stageIdx + 1;
+      } else if (mode === "insertBelow") {
+        if (oldN >= 50) throw new Error("Maximum 50 stages reached.");
+        for (const cm of costMeta) {
+          const rVal = Number(cm.rgR.values[0][0]) || 0;
+          if ((oldN + 1) * rVal > 250) {
+            throw new Error(`${cm.sec.label} rows/stage (${rVal}) x ${oldN + 1} stages exceeds 250 capacity. Reduce per-stage rows on Costs first.`);
+          }
+        }
+        newN = oldN + 1;
+        for (let s = 1; s <= oldN; s++) {
+          newSlots.push(s);
+          if (s === stageIdx) newSlots.push(null);
+        }
+        followStage = stageIdx + 1;
+      } else if (mode === "remove") {
+        if (oldN <= 1) throw new Error("Cannot remove the last remaining stage.");
+        if (stageIdx < 1 || stageIdx > oldN) return;
+        newN = oldN - 1;
+        for (let s = 1; s <= oldN; s++) {
+          if (s !== stageIdx) newSlots.push(s);
+        }
+        followStage = Math.min(stageIdx, newN);
+      } else {
+        return;
+      }
+
+      const oldToNew = new Map();
+      for (let j = 0; j < newSlots.length; j++) {
+        if (newSlots[j] !== null) oldToNew.set(newSlots[j], j + 1);
+      }
+
+      // Load active stage slices from Costs for any category with rVal > 0
+      const costBlocks = [];
+      for (const cm of costMeta) {
+        const curG = Number(cm.rgG.values[0][0]) || 0;
+        const rVal = Number(cm.rgR.values[0][0]) || 0;
+        if (rVal <= 0) continue;
+        const stageBase = cm.sec.rStart + (isV19Decoupled ? 50 : curG);
+        const touchCount = Math.min(250, Math.max(oldN, newN) * rVal);
+        const wR1 = stageBase;
+        const wR2 = stageBase + touchCount - 1;
+        costBlocks.push({
+          ...cm,
+          rVal,
+          stageBase,
+          touchCount,
+          wR1,
+          wR2,
+          rgB: wsC.getRange(`B${wR1}:B${wR2}`).load("formulas"),
+          rgDG: wsC.getRange(`D${wR1}:G${wR2}`).load("formulas"),
+          rgIL: wsC.getRange(`I${wR1}:${ilEndCol}${wR2}`).load("formulas"),
+          rgFund: wsC.getRange(`${cc.fundCol}${wR1}:${cc.fundCol}${wR2}`).load("formulas"),
+          rgNotes: wsC.getRange(`${cc.notesCol}${wR1}:${cc.notesCol}${wR2}`).load("formulas"),
+        });
+      }
+      if (costBlocks.length > 0) await ctx.sync();
+
+      // Build Setup arrays
+      const oldSetF = rSetHM.formulas;
+      const oldSetV = rSetHM.values;
+      const usedNamesLow = new Set();
+      for (let i = 0; i < oldN; i++) {
+        usedNamesLow.add(String(oldSetV[i][0] || `Stage ${i + 1}`).trim().toLowerCase());
+      }
+      const nextGenericName = () => {
+        for (let m = 1; m <= 99; m++) {
+          const cand = `Stage ${m}`;
+          if (!usedNamesLow.has(cand.toLowerCase())) {
+            usedNamesLow.add(cand.toLowerCase());
+            return cand;
+          }
+        }
+        return `Stage ${newN}`;
+      };
+
+      const newSetH = Array.from({ length: 50 }, (_, i) => [`Stage ${i + 1}`]);
+      const newSetL = Array.from({ length: 50 }, () => [""]);
+      const newSetM = Array.from({ length: 50 }, (_, i) => {
+        const rn = 22 + i;
+        return [`=IF(OR(ROW()-21>In_NStages,SUM($L$22:$L$71)=0),0,(N(L${rn})/SUM($L$22:$L$71))*In_NDA)`];
+      });
+      const oldStageNames = Array.from({ length: oldN }, (_, i) => String(oldSetV[i][0] || `Stage ${i + 1}`).trim());
+      const removedStageName = mode === "remove" ? oldStageNames[stageIdx - 1] : "";
+      const movedStageName = (mode === "moveUp" || mode === "moveDown") ? oldStageNames[stageIdx - 1] : "";
+
+      for (let j = 0; j < newN; j++) {
+        const oldS = newSlots[j];
+        const rn = 22 + j;
+        if (oldS === null) {
+          newSetH[j][0] = nextGenericName();
+          newSetL[j][0] = "";
+        } else {
+          newSetH[j][0] = oldSetF[oldS - 1][0] !== "" ? oldSetF[oldS - 1][0] : oldSetV[oldS - 1][0] || `Stage ${j + 1}`;
+          newSetL[j][0] = oldSetF[oldS - 1][4] ?? "";
+          const mF = oldSetF[oldS - 1][5];
+          if (!isBlank(mF) && !(typeof mF === "string" && mF.startsWith("="))) {
+            newSetM[j][0] = mF;
+          } else {
+            newSetM[j][0] = `=IF(OR(ROW()-21>In_NStages,SUM($L$22:$L$71)=0),0,(N(L${rn})/SUM($L$22:$L$71))*In_NDA)`;
+          }
+        }
+      }
+
+      // Build Revenue editable arrays (F:G, J, L:M, O:P, R, T:U — NEVER touch formula cols!)
+      const oldRev = rRevFU.formulas; // F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10,Q=11,R=12,S=13,T=14,U=15
+      const newRevFG = Array.from({ length: 50 }, () => ["", ""]);
+      const newRevJ = Array.from({ length: 50 }, (_, i) => [`=N(INDEX(Prog_PreSale,$B${7 + i}))`]);
+      const newRevLM = Array.from({ length: 50 }, (_, i) => [`=N(INDEX(Prog_Settle,$B${7 + i}))`, 2]);
+      const newRevOP = Array.from({ length: 50 }, () => [0.75, "Y"]);
+      const newRevR = Array.from({ length: 50 }, () => ["41003 – Land Subdivision"]);
+      const newRevTU = Array.from({ length: 50 }, () => (isV27InlineLand ? ["=Costs!$C$35", ""] : isV26MultiLand ? ["", "Parcel 1"] : ["", ""]));
+
+      const mapRevCell = (val, oldRn, newRn) => expandRowFormula(normRowFormula(val, oldRn), newRn);
+      for (let j = 0; j < newN; j++) {
+        const oldS = newSlots[j];
+        if (oldS === null) continue;
+        const oldRn = 6 + oldS;
+        const newRn = 7 + j;
+        const rRow = oldRev[oldS - 1];
+        if (!isRevenueTiedToLots) {
+          newRevFG[j] = [mapRevCell(rRow[0], oldRn, newRn), mapRevCell(rRow[1], oldRn, newRn)];
+        }
+        newRevJ[j] = [mapRevCell(rRow[4], oldRn, newRn)];
+        newRevLM[j] = [mapRevCell(rRow[6], oldRn, newRn), mapRevCell(rRow[7], oldRn, newRn)];
+        newRevOP[j] = [mapRevCell(rRow[9], oldRn, newRn), mapRevCell(rRow[10], oldRn, newRn)];
+        newRevR[j] = [mapRevCell(rRow[12], oldRn, newRn)];
+        newRevTU[j] = [mapRevCell(rRow[14], oldRn, newRn), mapRevCell(rRow[15], oldRn, newRn)];
+      }
+
+      // Build Critical Path overrides (F19:G68)
+      const oldCP = rCPFG.formulas;
+      const newCP = Array.from({ length: 50 }, () => ["", ""]);
+      for (let j = 0; j < newN; j++) {
+        const oldS = newSlots[j];
+        if (oldS !== null) newCP[j] = [oldCP[oldS - 1][0] ?? "", oldCP[oldS - 1][1] ?? ""];
+      }
+
+      // Build Costs stage blocks
+      const costWrites = costBlocks.map((cb) => {
+        const defGst = cb.sec.defaultGst || "Y";
+        const emptyRow = () => ({
+          b: "",
+          dg: ["", "", "", ""],
+          il: isV24CostGST ? ["", "", "N", "Y", defGst] : ["", "", "N", "Y"],
+          fund: "",
+          notes: "",
+        });
+        const oldSlices = [];
+        for (let s = 0; s < oldN; s++) {
+          const sl = [];
+          for (let k = 0; k < cb.rVal; k++) {
+            const idx0 = s * cb.rVal + k;
+            if (idx0 >= cb.touchCount) { sl.push(emptyRow()); continue; }
+            const rn = cb.wR1 + idx0;
+            sl.push({
+              b: normRowFormula(cb.rgB.formulas[idx0][0], rn),
+              dg: cb.rgDG.formulas[idx0].map((v) => normRowFormula(v, rn)),
+              il: cb.rgIL.formulas[idx0].map((v) => normRowFormula(v, rn)),
+              fund: normRowFormula(cb.rgFund.formulas[idx0][0], rn),
+              notes: normRowFormula(cb.rgNotes.formulas[idx0][0], rn),
+            });
+          }
+          oldSlices.push(sl);
+        }
+
+        const outB = Array.from({ length: cb.touchCount }, () => [""]);
+        const outDG = Array.from({ length: cb.touchCount }, () => ["", "", "", ""]);
+        const outIL = Array.from({ length: cb.touchCount }, () => (isV24CostGST ? ["", "", "N", "Y", defGst] : ["", "", "N", "Y"]));
+        const outFund = Array.from({ length: cb.touchCount }, () => [""]);
+        const outNotes = Array.from({ length: cb.touchCount }, () => [""]);
+
+        for (let j = 0; j < newN; j++) {
+          const oldS = newSlots[j];
+          const sl = oldS === null ? null : oldSlices[oldS - 1];
+          for (let k = 0; k < cb.rVal; k++) {
+            const idx0 = j * cb.rVal + k;
+            if (idx0 >= cb.touchCount) break;
+            const rn = cb.wR1 + idx0;
+            const obj = sl ? sl[k] : emptyRow();
+            outB[idx0][0] = expandRowFormula(obj.b, rn);
+            outDG[idx0] = obj.dg.map((v) => expandRowFormula(v, rn));
+            outIL[idx0] = obj.il.map((v) => expandRowFormula(v, rn));
+            outFund[idx0][0] = expandRowFormula(obj.fund, rn);
+            outNotes[idx0][0] = expandRowFormula(obj.notes, rn);
+          }
+        }
+        return { wR1: cb.wR1, wR2: cb.wR2, outB, outDG, outIL, outFund, outNotes };
+      });
+
+      // Remap Loans C14:E33 positional INDEX(StgName, k) references
+      const newLnCE = rLnCE.formulas.map((r) => [r[0], r[1], r[2]]);
+      let loansDirty = false;
+      for (let i = 0; i < newLnCE.length; i++) {
+        let removedHit = false;
+        for (let c = 0; c < 3; c++) {
+          const f = newLnCE[i][c];
+          if (typeof f === "string" && /INDEX\(\s*StgName\s*,\s*\d+\s*\)/i.test(f)) {
+            const updated = f.replace(/INDEX\(\s*StgName\s*,\s*(\d+)\s*\)/gi, (_m, numStr) => {
+              const oldIdx = parseInt(numStr, 10);
+              if (oldIdx < 1 || oldIdx > oldN) return _m;
+              const mapped = oldToNew.get(oldIdx);
+              if (mapped === undefined) {
+                removedHit = true;
+                return _m;
+              }
+              return `INDEX(StgName,${mapped})`;
+            });
+            if (updated !== f) {
+              newLnCE[i][c] = updated;
+              loansDirty = true;
+            }
+          }
+        }
+        if (removedHit) {
+          newLnCE[i][0] = "Removed Stage";
+          newLnCE[i][2] = "";
+          loansDirty = true;
+        }
+      }
+
+      // Reorder Lots tab if populated rows exist
+      const lotsVals = rLotsBK.values;
+      const oldNameLowSet = new Set(oldStageNames.map((nm) => nm.toLowerCase()));
+      const lotBuckets = new Map();
+      const otherLotRows = [];
+      let hasAnyLotRows = false;
+      for (const r of lotsVals) {
+        const rec = [r[0], r[1], r[2], r[3], r[4], r[6], r[8], r[9]]; // B,C,D,E,F,H,J,K
+        if (!rec.some((x) => !isBlank(x))) continue;
+        hasAnyLotRows = true;
+        const bLow = String(r[0] || "").trim().toLowerCase();
+        if (oldNameLowSet.has(bLow)) {
+          if (!lotBuckets.has(bLow)) lotBuckets.set(bLow, []);
+          lotBuckets.get(bLow).push(rec);
+        } else {
+          otherLotRows.push(rec);
+        }
+      }
+
+      let lotsDirty = false;
+      let aBF = null, aH = null, aJK = null;
+      if (hasAnyLotRows) {
+        const rebuilt = [];
+        for (let j = 0; j < newN; j++) {
+          const nmLow = String(newSetH[j][0] || "").trim().toLowerCase();
+          const bkt = lotBuckets.get(nmLow);
+          if (bkt && bkt.length > 0) {
+            if (rebuilt.length > 0) rebuilt.push(["", "", "", "", "", "", "", ""]);
+            for (const rec of bkt) rebuilt.push(rec);
+          }
+        }
+        if (otherLotRows.length > 0) {
+          if (rebuilt.length > 0) rebuilt.push(["", "", "", "", "", "", "", ""]);
+          for (const rec of otherLotRows) rebuilt.push(rec);
+        }
+        if (rebuilt.length > lotsMaxRows) {
+          throw new Error(`Reordering lots needs ${rebuilt.length} rows, exceeding ${lotsMaxRows.toLocaleString("en-AU")} limit.`);
+        }
+        aBF = Array.from({ length: lotsMaxRows }, () => ["", "", "", "", ""]);
+        aH = Array.from({ length: lotsMaxRows }, () => [""]);
+        aJK = Array.from({ length: lotsMaxRows }, () => ["", ""]);
+        for (let i = 0; i < rebuilt.length; i++) {
+          const rec = rebuilt[i];
+          aBF[i] = [rec[0] ?? "", rec[1] ?? "", rec[2] ?? "", rec[3] ?? "", rec[4] ?? ""];
+          aH[i][0] = rec[5] ?? "";
+          aJK[i] = [rec[6] ?? "", rec[7] ?? ""];
+        }
+        lotsDirty = true;
+      }
+
+      // Commit atomically in a single manual-calc batch
+      const sheetsToUnprot = ["Setup", "Costs", "Revenue", "Critical Path", "Stage Summary"];
+      if (loansDirty) sheetsToUnprot.push("Loans");
+      if (lotsDirty) sheetsToUnprot.push("Lots", "Lists");
+      const protState = await unprotectSheets(ctx, sheetsToUnprot);
+
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsSet.getRange("H20").values = [[newN]];
+        wsSet.getRange("H22:H71").formulas = newSetH;
+        if (!isRevenueTiedToLots) wsSet.getRange("L22:L71").formulas = newSetL;
+        wsSet.getRange("M22:M71").formulas = newSetM;
+        syncSetupStageRows(wsSet, newN);
+
+        if (!isRevenueTiedToLots) wsR.getRange("F7:G56").formulas = newRevFG;
+        wsR.getRange("J7:J56").formulas = newRevJ;
+        wsR.getRange("L7:M56").formulas = newRevLM;
+        wsR.getRange("O7:P56").formulas = newRevOP;
+        wsR.getRange("R7:R56").formulas = newRevR;
+        wsR.getRange("T7:U56").formulas = newRevTU;
+
+        wsCP.getRange("F19:G68").formulas = newCP;
+
+        for (const cw of costWrites) {
+          wsC.getRange(`B${cw.wR1}:B${cw.wR2}`).formulas = cw.outB;
+          wsC.getRange(`D${cw.wR1}:G${cw.wR2}`).formulas = cw.outDG;
+          wsC.getRange(`I${cw.wR1}:${ilEndCol}${cw.wR2}`).formulas = cw.outIL;
+          wsC.getRange(`${cc.fundCol}${cw.wR1}:${cc.fundCol}${cw.wR2}`).formulas = cw.outFund;
+          wsC.getRange(`${cc.notesCol}${cw.wR1}:${cc.notesCol}${cw.wR2}`).formulas = cw.outNotes;
+        }
+
+        if (isV19Decoupled && newN !== oldN) {
+          for (const cm of costMeta) {
+            const rVal = Number(cm.rgR.values[0][0]) || 0;
+            hideBlockDelta(wsC, cm.sec.rStart + 50, oldN * rVal, newN * rVal, 250);
+          }
+        }
+        hideBlockDelta(wsR, 7, oldN, newN, 50);
+        hideBlockDelta(wsCP, 19, oldN, newN, 50);
+        hideBlockDelta(wsSS, 6, Math.min(12, oldN), Math.min(12, newN), 12);
+
+        if (loansDirty) wsL.getRange("C14:E33").formulas = newLnCE;
+        if (lotsDirty) {
+          wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
+          wsLo.getRange(`B10:F${lotsEndRow()}`).values = aBF;
+          wsLo.getRange(`H10:H${lotsEndRow()}`).values = aH;
+          wsLo.getRange(`J10:K${lotsEndRow()}`).values = aJK;
+        }
+
+        try { wsSet.getRange(`H${21 + followStage}`).select(); } catch (_) {}
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+
+      if (lotsDirty) {
+        await rebuildSubStageListInContext(ctx, true);
+      }
+      await reprotectSheets(ctx, protState);
+
+      nextSelected = followStage;
+      finalN = newN;
+      const secStr = ((performance.now() - t0) / 1000).toFixed(1);
+      if (mode === "moveUp") statusMsg = `Moved "${movedStageName}" up to Stage ${followStage} (${secStr}s)`;
+      else if (mode === "moveDown") statusMsg = `Moved "${movedStageName}" down to Stage ${followStage} (${secStr}s)`;
+      else if (mode === "insertBelow") statusMsg = `Inserted "${newSetH[followStage - 1][0]}" as Stage ${followStage} (${secStr}s)`;
+      else statusMsg = `Removed "${removedStageName}" — ${newN} active stages (${secStr}s)`;
+    });
+
+    if (statusMsg) {
+      selectedStageIdx = nextSelected;
+      currentNStages = finalN;
+      $("in-stages").value = String(finalN);
+      setStatus(statusMsg, "ok");
+      busy = false;
+      await refreshDashboard(true);
+      return;
+    }
   } catch (err) {
     setStatus(`Stage update failed: ${friendlyErr(err)}`, "err");
   } finally {
