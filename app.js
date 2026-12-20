@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.13";
+const SIDEBAR_VERSION = "0.13.1";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -656,7 +656,14 @@ function adaptCostFormula(val, rn, srcSchemaV11, dstV24) {
     for (let i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(pat, rep);
     out = parts.join("");
   }
-  return expandRowFormula(out, rn);
+  let expanded = expandRowFormula(out, rn);
+  if (typeof expanded === "string" && expanded.startsWith("=")) {
+    expanded = expanded.replace(
+      /^=N\(INDEX\((Prog_[A-Za-z]+),\s*(\$?[ST]\d+)\)\)$/i,
+      "=IF($2>0,N(INDEX($1,$2)),1)"
+    );
+  }
+  return expanded;
 }
 
 function escapeHtml(s) {
@@ -2192,15 +2199,18 @@ async function linkStandardFeesToCosts({ scope = "both", categories = ["prof", "
           const ld = loaded[k];
 
           if (doGlobal) {
-            const sfGCnt = Math.max(cs.minG, Math.min(sf.sfGMax, Number(ld.sfGCnt.values[0][0]) || 0));
-            const targetG = syncRowCounts ? sfGCnt : Math.max(cs.minG, Math.min(sf.sfGMax, Number(ld.cGCnt.values[0][0]) || 0));
+            const fixedHdrRows = sf.hasStages ? 0 : cs.minG;
+            const sfGCnt = Math.max(0, Math.min(sf.sfGMax, Number(ld.sfGCnt.values[0][0]) || 0));
+            const curUserG = Math.max(0, Math.min(sf.sfGMax, (Number(ld.cGCnt.values[0][0]) || 0) - fixedHdrRows));
+            const targetUserG = syncRowCounts ? sfGCnt : curUserG;
+            const targetTotalG = fixedHdrRows + targetUserG;
             if (syncRowCounts) {
-              wsC.getRange(cs.gCell).values = [[targetG]];
-              hideBlockRange(wsC, cs.rStart, targetG, sf.hasStages ? 50 : sf.sfGMax);
+              wsC.getRange(cs.gCell).values = [[targetTotalG]];
+              hideBlockRange(wsC, cs.rStart, targetTotalG, sf.hasStages ? 50 : cs.maxRows);
             }
-            const writeCnt = Math.min(targetG, sfGCnt);
+            const r1 = cs.rStart + fixedHdrRows;
+            const writeCnt = Math.min(targetUserG, sfGCnt);
             if (writeCnt > 0) {
-              const r1 = cs.rStart;
               const r2 = r1 + writeCnt - 1;
               const colB = [], colD = [], colEG = [], colKL = [], colW = [];
               for (let i = 0; i < writeCnt; i++) {
@@ -2225,6 +2235,17 @@ async function linkStandardFeesToCosts({ scope = "both", categories = ["prof", "
               wsC.getRange(`E${r1}:G${r2}`).formulas = colEG;
               wsC.getRange(`K${r1}:L${r2}`).formulas = colKL;
               wsC.getRange(`${cc.notesCol}${r1}:${cc.notesCol}${r2}`).values = colW;
+            }
+            const gClearR1 = r1 + targetUserG;
+            const gClearR2 = cs.rStart + (sf.hasStages ? 50 : cs.maxRows) - 1;
+            if (gClearR1 <= gClearR2) {
+              wsC.getRange(`I${gClearR1}:J${gClearR2}`).clear(Excel.ClearApplyTo.contents);
+              if (syncRowCounts) {
+                wsC.getRange(`B${gClearR1}:B${gClearR2}`).clear(Excel.ClearApplyTo.contents);
+                wsC.getRange(`D${gClearR1}:G${gClearR2}`).clear(Excel.ClearApplyTo.contents);
+                wsC.getRange(`${cc.fundCol}${gClearR1}:${cc.fundCol}${gClearR2}`).clear(Excel.ClearApplyTo.contents);
+                wsC.getRange(`${cc.notesCol}${gClearR1}:${cc.notesCol}${gClearR2}`).clear(Excel.ClearApplyTo.contents);
+              }
             }
           }
 
@@ -2271,6 +2292,17 @@ async function linkStandardFeesToCosts({ scope = "both", categories = ["prof", "
               wsC.getRange(`E${r1}:G${r2}`).formulas = colEG;
               wsC.getRange(`K${r1}:L${r2}`).formulas = colKL;
               wsC.getRange(`${cc.notesCol}${r1}:${cc.notesCol}${r2}`).values = colW;
+            }
+            const sClearR1 = cs.rStart + 50 + nStages * targetR;
+            const sClearR2 = cs.rStart + 50 + 250 - 1;
+            if (sClearR1 <= sClearR2) {
+              wsC.getRange(`I${sClearR1}:J${sClearR2}`).clear(Excel.ClearApplyTo.contents);
+              if (syncRowCounts) {
+                wsC.getRange(`B${sClearR1}:B${sClearR2}`).clear(Excel.ClearApplyTo.contents);
+                wsC.getRange(`D${sClearR1}:G${sClearR2}`).clear(Excel.ClearApplyTo.contents);
+                wsC.getRange(`${cc.fundCol}${sClearR1}:${cc.fundCol}${sClearR2}`).clear(Excel.ClearApplyTo.contents);
+                wsC.getRange(`${cc.notesCol}${sClearR1}:${cc.notesCol}${sClearR2}`).clear(Excel.ClearApplyTo.contents);
+              }
             }
           }
         }
@@ -2523,6 +2555,17 @@ async function applyStagesCount() {
           hideBlockDelta(wsC, secs.civil.rStart + 50, oldStages * cr, nStages * cr, 250);
           hideBlockDelta(wsC, secs.stat.rStart + 50, oldStages * sr, nStages * sr, 250);
           hideBlockDelta(wsC, secs.bond.rStart + 50, oldStages * br, nStages * br, 250);
+          if (nStages < oldStages) {
+            for (const [sec, rVal] of [[secs.prof, pr], [secs.civil, cr], [secs.stat, sr], [secs.bond, br]]) {
+              const newSpan = nStages * rVal;
+              const oldSpan = Math.min(250, oldStages * rVal);
+              if (newSpan < oldSpan) {
+                const c1 = sec.rStart + 50 + newSpan;
+                const c2 = sec.rStart + 50 + oldSpan - 1;
+                wsC.getRange(`I${c1}:J${c2}`).clear(Excel.ClearApplyTo.contents);
+              }
+            }
+          }
         }
         hideBlockDelta(wsR, 7, oldStages, nStages, 50);
         hideBlockDelta(wsCP, 19, oldStages, nStages, 50);
@@ -3533,13 +3576,20 @@ async function linkTimingFromCriticalPath(scope = "all") {
           for (let i = 0; i < outIJ.length; i++) {
             const rn = blk.rStart + i;
             const stg = Number(blk.rgS.values[i][0]);
+            if (Number.isFinite(stg) && stg < 0) {
+              if (String(outIJ[i][0] || "").includes("INDEX(Prog_") || String(outIJ[i][1] || "").includes("INDEX(Prog_")) {
+                outIJ[i] = ["", ""];
+                dirty = true;
+              }
+              continue;
+            }
             const hasContent = !isBlank(blk.rgD.values[i][0]) || !isBlank(blk.rgG.values[i][0]);
             if (!Number.isFinite(stg) || !hasContent) continue;
 
             if (stg >= 1) {
-              if (blk.key === "PROF") outIJ[i] = [`=N(INDEX(Prog_ProfStart,$${stgCol}${rn}))`, `=N(INDEX(Prog_ProfSpan,$${stgCol}${rn}))`];
-              else if (blk.key === "CIVIL") outIJ[i] = [`=N(INDEX(Prog_CivStart,$${stgCol}${rn}))`, `=N(INDEX(Prog_CivSpan,$${stgCol}${rn}))`];
-              else outIJ[i] = [`=N(INDEX(Prog_StatM,$${stgCol}${rn}))`, 1];
+              if (blk.key === "PROF") outIJ[i] = [`=IF($${stgCol}${rn}>0,N(INDEX(Prog_ProfStart,$${stgCol}${rn})),1)`, `=IF($${stgCol}${rn}>0,N(INDEX(Prog_ProfSpan,$${stgCol}${rn})),1)`];
+              else if (blk.key === "CIVIL") outIJ[i] = [`=IF($${stgCol}${rn}>0,N(INDEX(Prog_CivStart,$${stgCol}${rn})),1)`, `=IF($${stgCol}${rn}>0,N(INDEX(Prog_CivSpan,$${stgCol}${rn})),1)`];
+              else outIJ[i] = [`=IF($${stgCol}${rn}>0,N(INDEX(Prog_StatM,$${stgCol}${rn})),1)`, 1];
               dirty = true; costCnt++;
             } else if (stg === 0 && (blk.key === "PROF" || blk.key === "CIVIL")) {
               outIJ[i] = blk.key === "PROF"
