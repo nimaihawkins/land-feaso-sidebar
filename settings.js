@@ -1,5 +1,5 @@
 /* ============================================================================
- * NH Feaso — Pop-Up Preferences Dialog Controller (v0.16)
+ * NH Feaso — Pop-Up Preferences Dialog Controller (v0.16.1)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -99,7 +99,7 @@ function applySnapshot(s) {
   if (s.initialTab) switchTab(s.initialTab);
   $("dlg-tpl-ver").textContent = s.templateLabel || "v31";
   $("dlg-diag-tpl").textContent = s.templateLabel || "v31";
-  $("dlg-proj-sub").textContent = s.projectTitle || "NH Feaso v0.16";
+  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.16.1";
   $("dlg-diag-net").textContent = `${navigator.onLine ? "Online" : "Offline"} · ${s.swCached ? "SW Cached" : "Live"}`;
 
   setActiveSeg("dlg-h120", "dlg-h240", Number(s.horizon) !== 240);

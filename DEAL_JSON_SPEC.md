@@ -218,7 +218,7 @@ All existing `v1.0`, `v1.1`, and `v1.2` JSON deal files import cleanly into `v27
 
 ---
 
-## Cashflow Spread & Frequency Additions (`v31` / Sidebar `v0.16` / Schema `v1.4` — Backwards Compatible with `v1.0`–`v1.3`)
+## Cashflow Spread & Frequency Additions (`v31` / Sidebar `v0.16.1` / Schema `v1.4` — Backwards Compatible with `v1.0`–`v1.3`)
 
 All existing `v1.0`–`v1.3` JSON deal files import cleanly into `v31`. Exporting from `v31` sets `meta.schema_version` to `"1.4"` and adds:
 
@@ -232,4 +232,4 @@ All existing `v1.0`–`v1.3` JSON deal files import cleanly into `v31`. Exportin
     "cr_ovr": "Q"
   }
   ```
-* **`revenue.stages[].settle_freq`** & **`revenue.superlots[].settle_freq`**: `"M"` (default), `"Q"` (Quarterly), or `"A"` (Annual), stored in visible `Revenue` Col `V`.
+* **`revenue.stages[].settle_freq`** & **`revenue.superlots[].settle_freq`**: `"M"` (default), `"Q"` (Quarterly), or `"A"` (Annual), stored in visible `Revenue` Col `P` (between `Month 1 settle (%)` and `Escalate`; cols `Q..Y` shifted right by 1, `Parent Parcel` is now Col `U`).

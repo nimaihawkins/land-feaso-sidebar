@@ -9,11 +9,13 @@
 #        - User Land Holding rows 1220:1245: dropdown "M,Q,A,S,DS" (DS = diminish w/ settlements).
 #        - Costs!N1216 / Costs!U1216 updated so DS shows In_LastSettle -> Rev_EndM (DS).
 #   2. Standard Fees Col G headers & dataValidations updated to match Costs.
-#   3. Revenue Col V (previously hidden) becomes visible "Freq (M/Q/A)" (default "M")
-#      for Residential Stages (V7:V56) and Superlots (V62:V111).
+#   3. Revenue inserts visible Col P "Freq (M/Q/A)" (default "M") between O
+#      ("Month 1 settle (%)") and Q ("Escalate"), shifting old P..X to Q..Y
+#      and updating all internal/cross-sheet refs and workbook definedNames.
+#      (Cols W..AG stay hidden.)
 #   4. Calc formulas upgraded across all 1,026 cost rows, 100 revenue rows,
 #      Land Tax/Rates (1062:1065), User Holding (1066:1091), and Contingency (1164).
-#   5. Sets hidden marker Costs!V1 = "v31" for Sidebar v0.16 detection.
+#   5. Sets hidden marker Costs!V1 = "v31" for Sidebar v0.16.1 detection.
 
 $ErrorActionPreference = "Stop"
 
@@ -131,7 +133,7 @@ function Set-SharedStringCell([System.Xml.Linq.XElement]$sd, [string]$col, [int]
         $rowEl.Add($cellEl)
     }
     $cellEl.RemoveNodes()
-    if ($null -ne $styleOverride) {
+    if (-not [string]::IsNullOrEmpty($styleOverride)) {
         $cellEl.SetAttributeValue("s", $styleOverride)
     }
     $cellEl.SetAttributeValue("t", "s")
@@ -167,7 +169,7 @@ try {
     foreach ($sh in $wbDoc.Descendants($NsM + "sheet")) {
         $sheetPaths[$sh.Attribute("name").Value] = "xl/" + $relMap[$sh.Attribute($NsR + "id").Value]
     }
-    foreach ($req in @("Costs", "Revenue", "Standard Fees", "Calc")) {
+    foreach ($req in @("Costs", "Revenue", "Standard Fees", "Calc", "Budget Lines", "GL Codes", "Loans", "Setup")) {
         if (-not $sheetPaths.ContainsKey($req)) { throw "Required sheet missing: $req" }
     }
 
@@ -186,15 +188,49 @@ try {
     $costsSd = $costsDoc.Root.Element($NsM + "sheetData")
     Set-SharedStringCell $costsSd "V" 1 $idxV31
 
-    $stdSpreadHdrRows = @(129, 153, 165, 177, 189, 201, 213, 225, 237, 252, 259, 566, 873, 1179)
+    $stdSpreadHdrRows = @(127, 151, 163, 175, 187, 199, 211, 223, 235, 252, 259, 566, 873, 1179)
     foreach ($rn in $stdSpreadHdrRows) { Set-SharedStringCell $costsSd "K" $rn $idxSpread }
     Set-SharedStringCell $costsSd "K" 1215 $idxSpreadHold
 
-    # Default Land Holding frequencies: Land Tax = A, Council Rates = Q
-    Set-SharedStringCell $costsSd "K" 1216 $idxA
-    Set-SharedStringCell $costsSd "K" 1217 $idxA
-    Set-SharedStringCell $costsSd "K" 1218 $idxQ
-    Set-SharedStringCell $costsSd "K" 1219 $idxQ
+    # Widen Costs Col K (11) from 9 to 12 so wrapped header never clips
+    $costsCols = $costsDoc.Root.Element($NsM + "cols")
+    $col9_12 = $costsCols.Elements($NsM + "col") | Where-Object { $_.Attribute("min").Value -eq "9" -and $_.Attribute("max").Value -eq "12" } | Select-Object -First 1
+    if ($null -eq $col9_12) { throw "Costs cols 9..12 not found" }
+    $c9_10 = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
+    $c9_10.SetAttributeValue("min", "9"); $c9_10.SetAttributeValue("max", "10"); $c9_10.SetAttributeValue("width", "9"); $c9_10.SetAttributeValue("customWidth", "1")
+    $c11 = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
+    $c11.SetAttributeValue("min", "11"); $c11.SetAttributeValue("max", "11"); $c11.SetAttributeValue("width", "12"); $c11.SetAttributeValue("customWidth", "1")
+    $c12 = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
+    $c12.SetAttributeValue("min", "12"); $c12.SetAttributeValue("max", "12"); $c12.SetAttributeValue("width", "9"); $c12.SetAttributeValue("customWidth", "1")
+    $col9_12.AddBeforeSelf($c9_10); $col9_12.AddBeforeSelf($c11); $col9_12.AddBeforeSelf($c12)
+    $col9_12.Remove()
+
+    # Bump wrapped header row heights so 2-line Spread header never clips
+    foreach ($rn in @(151, 163, 175, 187, 199, 211, 223, 235)) {
+        $hr = $costsSd.Elements($NsM + "row") | Where-Object { [int]$_.Attribute("r").Value -eq $rn } | Select-Object -First 1
+        if ($null -ne $hr) { $hr.SetAttributeValue("ht", "26.1"); $hr.SetAttributeValue("customHeight", "1") }
+    }
+    $hr1215 = $costsSd.Elements($NsM + "row") | Where-Object { [int]$_.Attribute("r").Value -eq 1215 } | Select-Object -First 1
+    if ($null -ne $hr1215) { $hr1215.SetAttributeValue("ht", "28"); $hr1215.SetAttributeValue("customHeight", "1") }
+
+    # Default Land Holding frequencies: Land Tax = A, Council Rates = Q (unlocked cream/cobalt s=48)
+    Set-SharedStringCell $costsSd "K" 1216 $idxA "48"
+    Set-SharedStringCell $costsSd "K" 1217 $idxA "48"
+    Set-SharedStringCell $costsSd "K" 1218 $idxQ "48"
+    Set-SharedStringCell $costsSd "K" 1219 $idxQ "48"
+
+    # Shift Costs references to Revenue!$Q$ -> Revenue!$R$ (16 formulas)
+    $cCostsRevRef = 0
+    foreach ($fEl in $costsSd.Descendants($NsM + "f")) {
+        if ($fEl.Value -match 'Revenue!\$Q\$') {
+            $fEl.Value = [regex]::Replace($fEl.Value, 'Revenue!\$Q\$(\d+):\$Q\$(\d+)', {
+                param($m)
+                $script:cCostsRevRef++
+                return "Revenue!`$R`$$($m.Groups[1].Value):`$R`$$($m.Groups[2].Value)"
+            })
+        }
+    }
+    if ($cCostsRevRef -ne 16) { throw "Expected 16 Costs Revenue!Q refs, got $cCostsRevRef" }
 
     # Update N1216 (si=148) and U1216 (si=152) shared formula masters for DS
     $enDash = [char]0x2013
@@ -242,6 +278,17 @@ try {
     foreach ($rn in @(5, 59, 214, 268, 423, 477, 582)) { Set-SharedStringCell $sfSd "G" $rn $idxSpread }
     Set-SharedStringCell $sfSd "G" 615 $idxSpreadHold
 
+    # Widen Standard Fees Col G (7) from 9 to 12
+    $sfCols = $sfDoc.Root.Element($NsM + "cols")
+    $sfCol7_8 = $sfCols.Elements($NsM + "col") | Where-Object { $_.Attribute("min").Value -eq "7" -and $_.Attribute("max").Value -eq "8" } | Select-Object -First 1
+    if ($null -eq $sfCol7_8) { throw "Standard Fees cols 7..8 not found" }
+    $sfC7 = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
+    $sfC7.SetAttributeValue("min", "7"); $sfC7.SetAttributeValue("max", "7"); $sfC7.SetAttributeValue("width", "12"); $sfC7.SetAttributeValue("customWidth", "1")
+    $sfC8 = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
+    $sfC8.SetAttributeValue("min", "8"); $sfC8.SetAttributeValue("max", "8"); $sfC8.SetAttributeValue("width", "9"); $sfC8.SetAttributeValue("customWidth", "1")
+    $sfCol7_8.AddBeforeSelf($sfC7); $sfCol7_8.AddBeforeSelf($sfC8)
+    $sfCol7_8.Remove()
+
     $sfDvs = $sfDoc.Root.Element($NsM + "dataValidations")
     foreach ($dv in @($sfDvs.Elements($NsM + "dataValidation"))) {
         $f1 = $dv.Element($NsM + "formula1")
@@ -267,69 +314,211 @@ try {
     Sort-WorksheetChildren $sfDoc.Root
     Write-Host "  [3/5] Standard Fees: G headers & DV updated (count=$($sfDvs.Attribute('count').Value))"
 
-    # 4. Patch Revenue (unhide Col V = Freq (M/Q/A), default "M")
-    $revDoc = [System.Xml.Linq.XDocument]::Parse((Read-ZipText $zin $sheetPaths["Revenue"]))
-    $revCols = $revDoc.Root.Element($NsM + "cols")
-    $col21 = $revCols.Elements($NsM + "col") | Where-Object { $_.Attribute("min").Value -eq "21" -and $_.Attribute("max").Value -eq "21" } | Select-Object -First 1
-    if ($null -eq $col21) { throw "Revenue col 21 (U) not found" }
-    $col21.SetAttributeValue("width", "34")
-
-    $col22_33 = $revCols.Elements($NsM + "col") | Where-Object { $_.Attribute("min").Value -eq "22" -and $_.Attribute("max").Value -eq "33" } | Select-Object -First 1
-    if ($null -eq $col22_33) { throw "Revenue cols 22..33 not found" }
-    $colV = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
-    $colV.SetAttributeValue("min", "22")
-    $colV.SetAttributeValue("max", "22")
-    $colV.SetAttributeValue("width", "11")
-    $colV.SetAttributeValue("customWidth", "1")
-    $col22_33.AddBeforeSelf($colV)
-    $col22_33.SetAttributeValue("min", "23")
-
-    $revSd = $revDoc.Root.Element($NsM + "sheetData")
-    function Col-Index([string]$cellRef) {
-        $letters = ($cellRef -replace '\d+', '').ToUpper()
+    # 4. Patch Revenue: insert visible Col P "Freq (M/Q/A)" (default "M"), shifting old P..X to Q..Y
+    function Col-ToNum([string]$letters) {
         $num = 0
-        foreach ($ch in $letters.ToCharArray()) { $num = $num * 26 + ([int]$ch - 64) }
+        foreach ($ch in $letters.ToUpper().ToCharArray()) { $num = $num * 26 + ([int]$ch - 64) }
         return $num
     }
-    function Insert-CellOrdered([System.Xml.Linq.XElement]$rowEl, [string]$col, [int]$rowNum, [string]$style, [int]$ssIdx) {
-        $ref = "$col$rowNum"
-        $targetIdx = Col-Index $ref
-        $existing = $rowEl.Elements($NsM + "c") | Where-Object { $_.Attribute("r").Value -eq $ref } | Select-Object -First 1
-        if ($null -ne $existing) {
-            $existing.RemoveNodes()
-            $existing.SetAttributeValue("s", $style)
-            $existing.SetAttributeValue("t", "s")
-            $existing.Add((New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("v"), [string]$ssIdx)))
-            return
+    function Num-ToCol([int]$n) {
+        $s = ""
+        while ($n -gt 0) {
+            $rem = ($n - 1) % 26
+            $s = [char](65 + $rem) + $s
+            $n = [math]::Floor(($n - 1) / 26)
         }
-        $newC = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("c"))
-        $newC.SetAttributeValue("r", $ref)
-        $newC.SetAttributeValue("s", $style)
-        $newC.SetAttributeValue("t", "s")
-        $newC.Add((New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("v"), [string]$ssIdx)))
-        $after = $rowEl.Elements($NsM + "c") | Where-Object { (Col-Index $_.Attribute("r").Value) -gt $targetIdx } | Select-Object -First 1
+        return $s
+    }
+
+    $revDoc = [System.Xml.Linq.XDocument]::Parse((Read-ZipText $zin $sheetPaths["Revenue"]))
+    $revDim = $revDoc.Root.Element($NsM + "dimension")
+    if ($null -ne $revDim -and $revDim.Attribute("ref").Value -eq "A1:X112") {
+        $revDim.SetAttributeValue("ref", "A1:Y112")
+    }
+
+    $revCols = $revDoc.Root.Element($NsM + "cols")
+    $insertedP = $false
+    foreach ($colEl in @($revCols.Elements($NsM + "col"))) {
+        $cMin = [int]$colEl.Attribute("min").Value
+        $cMax = [int]$colEl.Attribute("max").Value
+        if ($cMin -ge 16 -and $cMax -le 21) {
+            if (-not $insertedP -and $cMin -eq 16) {
+                $colP = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("col"))
+                $colP.SetAttributeValue("min", "16")
+                $colP.SetAttributeValue("max", "16")
+                $colP.SetAttributeValue("width", "11")
+                $colP.SetAttributeValue("customWidth", "1")
+                $colEl.AddBeforeSelf($colP)
+                $insertedP = $true
+            }
+            $colEl.SetAttributeValue("min", [string]($cMin + 1))
+            $colEl.SetAttributeValue("max", [string]($cMax + 1))
+        } elseif ($cMin -eq 22 -and $cMax -eq 33) {
+            $colEl.SetAttributeValue("min", "23")
+        }
+    }
+    if (-not $insertedP) { throw "Revenue col 16 (P) not found" }
+
+    $revSd = $revDoc.Root.Element($NsM + "sheetData")
+    function New-EmptyCell([string]$ref, [string]$style) {
+        $c = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("c"))
+        $c.SetAttributeValue("r", $ref)
+        $c.SetAttributeValue("s", $style)
+        return $c
+    }
+    function New-StrCell([string]$ref, [string]$style, [int]$ssIdx) {
+        $c = New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("c"))
+        $c.SetAttributeValue("r", $ref)
+        $c.SetAttributeValue("s", $style)
+        $c.SetAttributeValue("t", "s")
+        $c.Add((New-Object System.Xml.Linq.XElement -ArgumentList @($NsM.GetName("v"), [string]$ssIdx)))
+        return $c
+    }
+    function Insert-ElOrdered([System.Xml.Linq.XElement]$rowEl, [System.Xml.Linq.XElement]$newC) {
+        $targetIdx = Col-ToNum ($newC.Attribute("r").Value -replace '\d+', '')
+        $after = $rowEl.Elements($NsM + "c") | Where-Object { (Col-ToNum ($_.Attribute("r").Value -replace '\d+', '')) -gt $targetIdx } | Select-Object -First 1
         if ($null -ne $after) { $after.AddBeforeSelf($newC) } else { $rowEl.Add($newC) }
     }
 
     $revRowsAdded = 0
+    $revShifted = 0
     foreach ($rowEl in $revSd.Elements($NsM + "row")) {
         $rn = [int]$rowEl.Attribute("r").Value
-        if ($rn -eq 6 -or $rn -eq 61) {
-            $uCell = $rowEl.Elements($NsM + "c") | Where-Object { $_.Attribute("r").Value -eq "U$rn" } | Select-Object -First 1
-            if ($null -ne $uCell) { $uCell.SetAttributeValue("s", "462") }
-            Insert-CellOrdered $rowEl "V" $rn "465" $idxFreq
+        # Shift existing cells col >= 16 right by 1 in reverse order
+        $toShift = @($rowEl.Elements($NsM + "c") | Where-Object { (Col-ToNum ($_.Attribute("r").Value -replace '\d+', '')) -ge 16 })
+        [array]::Reverse($toShift)
+        foreach ($cellEl in $toShift) {
+            $oldRef = $cellEl.Attribute("r").Value
+            $oldCol = $oldRef -replace '\d+', ''
+            $oldNum = Col-ToNum $oldCol
+            $newCol = Num-ToCol ($oldNum + 1)
+            $cellEl.SetAttributeValue("r", "$newCol$rn")
+            $revShifted++
+
+            $fEl = $cellEl.Element($NsM + "f")
+            if ($null -ne $fEl) {
+                if ($oldRef -eq "Q57") { $fEl.Value = $fEl.Value -replace 'SUM\(Q7:Q56\)', 'SUM(R7:R56)' }
+                elseif ($oldRef -eq "Q112") { $fEl.Value = $fEl.Value -replace 'SUM\(Q62:Q111\)', 'SUM(R62:R111)' }
+                elseif ($oldCol -eq "S") {
+                    $refAttr = $fEl.Attribute("ref")
+                    if ($null -ne $refAttr) { $refAttr.Value = $refAttr.Value -replace 'S', 'T' }
+                } elseif ($oldCol -eq "W" -or $oldCol -eq "X") {
+                    $fEl.Value = [regex]::Replace($fEl.Value, '(?<![A-Z])T(\d+)', 'U$1')
+                }
+            }
+        }
+
+        # Insert new P{rn} cell in exact column order
+        if ($rn -eq 1) {
+            Insert-ElOrdered $rowEl (New-EmptyCell "P1" "32")
+        } elseif ($rn -eq 3 -or $rn -eq 4 -or $rn -eq 5 -or $rn -eq 58 -or $rn -eq 60) {
+            Insert-ElOrdered $rowEl (New-EmptyCell "P$rn" "360")
+            if ($rn -eq 58) {
+                $hasV58 = $rowEl.Elements($NsM + "c") | Where-Object { $_.Attribute("r").Value -eq "V58" } | Select-Object -First 1
+                if ($null -eq $hasV58) { Insert-ElOrdered $rowEl (New-EmptyCell "V58" "360") }
+            }
+        } elseif ($rn -eq 59) {
+            Insert-ElOrdered $rowEl (New-EmptyCell "P59" "36")
+            $hasV59 = $rowEl.Elements($NsM + "c") | Where-Object { $_.Attribute("r").Value -eq "V59" } | Select-Object -First 1
+            if ($null -eq $hasV59) { Insert-ElOrdered $rowEl (New-EmptyCell "V59" "36") }
+        } elseif ($rn -eq 6 -or $rn -eq 61) {
+            Insert-ElOrdered $rowEl (New-StrCell "P$rn" "462" $idxFreq)
         } elseif (($rn -ge 7 -and $rn -le 56) -or ($rn -ge 62 -and $rn -le 111)) {
-            Insert-CellOrdered $rowEl "V" $rn "48" $idxM
+            Insert-ElOrdered $rowEl (New-StrCell "P$rn" "48" $idxM)
             $revRowsAdded++
+        } elseif ($rn -eq 57 -or $rn -eq 112) {
+            Insert-ElOrdered $rowEl (New-EmptyCell "P$rn" "499")
         }
     }
-    if ($revRowsAdded -ne 100) { throw "Expected 100 Revenue V cells added, got $revRowsAdded" }
+    if ($revRowsAdded -ne 100) { throw "Expected 100 Revenue P cells added, got $revRowsAdded" }
 
+    # Update conditionalFormatting on Revenue
+    foreach ($cf in $revDoc.Root.Elements($NsM + "conditionalFormatting")) {
+        $sq = $cf.Attribute("sqref").Value
+        switch ($sq) {
+            "B7:T56"   { $cf.SetAttributeValue("sqref", "B7:U56") }
+            "B62:T111" { $cf.SetAttributeValue("sqref", "B62:U111") }
+            "T7:T56"   {
+                $cf.SetAttributeValue("sqref", "U7:U56")
+                foreach ($fm in $cf.Descendants($NsM + "formula")) { $fm.Value = $fm.Value -replace 'X7=1', 'Y7=1' }
+            }
+            "T62:T111" {
+                $cf.SetAttributeValue("sqref", "U62:U111")
+                foreach ($fm in $cf.Descendants($NsM + "formula")) { $fm.Value = $fm.Value -replace 'X62=1', 'Y62=1' }
+            }
+        }
+    }
+
+    # Update dataValidations on Revenue
     $revDvs = $revDoc.Root.Element($NsM + "dataValidations")
-    $revDvs.Add((New-ListDataValidation "V7:V56 V62:V111" '"M,Q,A"'))
+    foreach ($dv in $revDvs.Elements($NsM + "dataValidation")) {
+        $sq = $dv.Attribute("sqref").Value
+        if ($sq -eq "R7:R56 R62:R111") { $dv.SetAttributeValue("sqref", "S7:S56 S62:S111") }
+        elseif ($sq -eq "T7:T56 T62:T111") { $dv.SetAttributeValue("sqref", "U7:U56 U62:U111") }
+    }
+    $revDvs.Add((New-ListDataValidation "P7:P56 P62:P111" '"M,Q,A"'))
     $revDvs.SetAttributeValue("count", [string](@($revDvs.Elements($NsM + "dataValidation")).Count))
     Sort-WorksheetChildren $revDoc.Root
-    Write-Host "  [4/5] Revenue: unhid Col V 'Freq (M/Q/A)', populated $revRowsAdded rows='M', DV count=$($revDvs.Attribute('count').Value)"
+    Write-Host "  [4/5] Revenue: inserted Col P 'Freq (M/Q/A)', shifted $revShifted cells (P..X -> Q..Y), populated $revRowsAdded rows='M', DV count=$($revDvs.Attribute('count').Value)"
+
+    # 4b. Update workbook.xml definedNames for shifted Revenue columns
+    $dnMap = @{
+        "Blk_RevSL"     = 'Revenue!$B$62:$V$111'
+        "Blk_RevStg"    = 'Revenue!$B$7:$V$56'
+        "Hide_Revenue"  = 'Revenue!$T$7:$T$112'
+        "Rev_StgParcel" = 'Revenue!$U$7:$U$56'
+        "Rev_SupParcel" = 'Revenue!$U$62:$U$111'
+    }
+    $dnUpdated = 0
+    foreach ($dn in $wbDoc.Descendants($NsM + "definedName")) {
+        $nm = $dn.Attribute("name").Value
+        if ($dnMap.ContainsKey($nm)) {
+            $dn.Value = $dnMap[$nm]
+            $dnUpdated++
+        }
+    }
+    if ($dnUpdated -ne 5) { throw "Expected 5 workbook definedNames updated, got $dnUpdated" }
+
+    # 4c. Update cross-sheet Revenue! references on Budget Lines, GL Codes, Loans, Setup
+    $blRaw = Read-ZipText $zin $sheetPaths["Budget Lines"]
+    $cBL = 0
+    $blRaw = [regex]::Replace($blRaw, 'Revenue!([QR])(\d+)', {
+        param($m)
+        $script:cBL++
+        $nc = if ($m.Groups[1].Value -eq "Q") { "R" } else { "S" }
+        return "Revenue!$nc$($m.Groups[2].Value)"
+    })
+    if ($cBL -ne 551) { throw "Expected 551 Budget Lines Revenue refs, got $cBL" }
+
+    $glRaw = Read-ZipText $zin $sheetPaths["GL Codes"]
+    $cGL = 0
+    $glRaw = [regex]::Replace($glRaw, 'Revenue!\$([QR])\$(\d+):\$([QR])\$(\d+)', {
+        param($m)
+        $script:cGL++
+        $c1 = if ($m.Groups[1].Value -eq "Q") { "R" } else { "S" }
+        $c2 = if ($m.Groups[3].Value -eq "Q") { "R" } else { "S" }
+        return "Revenue!`$$c1`$$($m.Groups[2].Value):`$$c2`$$($m.Groups[4].Value)"
+    })
+    if ($cGL -ne 800) { throw "Expected 800 GL Codes Revenue refs, got $cGL" }
+
+    $lnRaw = Read-ZipText $zin $sheetPaths["Loans"]
+    $cLN = 0
+    $lnRaw = [regex]::Replace($lnRaw, 'Revenue!\$Q\$(\d+)', {
+        param($m)
+        $script:cLN++
+        return "Revenue!`$R`$$($m.Groups[1].Value)"
+    })
+    if ($cLN -ne 50) { throw "Expected 50 Loans Revenue refs, got $cLN" }
+
+    $suRaw = Read-ZipText $zin $sheetPaths["Setup"]
+    $cSU = 0
+    $suRaw = [regex]::Replace($suRaw, 'Revenue!X(\d+):X(\d+)', {
+        param($m)
+        $script:cSU++
+        return "Revenue!Y$($m.Groups[1].Value):Y$($m.Groups[2].Value)"
+    })
+    if ($cSU -ne 2) { throw "Expected 2 Setup Revenue refs, got $cSU" }
+    Write-Host "  [4b/5] Cross-sheet refs: definedNames=$dnUpdated Costs=$cCostsRevRef BudgetLines=$cBL GLCodes=$cGL Loans=$cLN Setup=$cSU"
 
     # 5. Patch Calc (raw XML regex for speed + exact count assertions + XmlReader check)
     $calcRaw = Read-ZipText $zin $sheetPaths["Calc"]
@@ -344,15 +533,24 @@ try {
     })
     if ($cCostH -ne 1026) { throw "Expected 1026 Calc cost H formulas, got $cCostH" }
 
-    # 5b. Calc!H for 100 revenue rows
+    # 5b. Calc!H for 100 revenue rows (Freq in Col P, Escalate in Col Q)
     $cRevH = 0
     $calcRaw = [regex]::Replace($calcRaw, 'IF\(Revenue!O(\d+)="Y","Y","N"\)&amp;IF\(Revenue!P\1="Y","Y","N"\)', {
         param($m)
         $script:cRevH++
         $rn = $m.Groups[1].Value
-        return "IF(Revenue!V$rn=`"Q`",`"Q`",IF(Revenue!V$rn=`"A`",`"A`",`"M`"))&amp;IF(Revenue!P$rn=`"Y`",`"Y`",`"N`")"
+        return "IF(Revenue!P$rn=`"Q`",`"Q`",IF(Revenue!P$rn=`"A`",`"A`",`"M`"))&amp;IF(Revenue!Q$rn=`"Y`",`"Y`",`"N`")"
     })
     if ($cRevH -ne 100) { throw "Expected 100 Calc revenue H formulas, got $cRevH" }
+
+    # 5b2. Calc Revenue!$W$ -> Revenue!$X$ (480 ranges)
+    $cCalcW = 0
+    $calcRaw = [regex]::Replace($calcRaw, 'Revenue!\$W\$(\d+):\$W\$(\d+)', {
+        param($m)
+        $script:cCalcW++
+        return "Revenue!`$X`$$($m.Groups[1].Value):`$X`$$($m.Groups[2].Value)"
+    })
+    if ($cCalcW -ne 480) { throw "Expected 480 Calc Revenue!W refs, got $cCalcW" }
 
     # 5c. Calc!K..IP for Land Tax & Council Rates (rows 1062:1065, 24 shared masters)
     $cHoldAuto = 0
@@ -416,13 +614,18 @@ try {
 
     $calcBytes = $Utf8NoBom.GetBytes($calcRaw)
     Assert-XmlWellFormed $calcBytes "Calc"
-    Write-Host "  [5/5] Calc: costH=$cCostH revH=$cRevH holdAuto=$cHoldAuto costK=$cCostK (holdUserDS=$cHoldUserDs) contK=$cContK revK=$cRevK"
+    Write-Host "  [5/5] Calc: costH=$cCostH revH=$cRevH calcW=$cCalcW holdAuto=$cHoldAuto costK=$cCostK (holdUserDS=$cHoldUserDs) contK=$cContK revK=$cRevK"
 
     $patched = @{
+        "xl/workbook.xml"             = To-XmlBytes $wbDoc
         "xl/sharedStrings.xml"        = To-XmlBytes $sstDoc
         $sheetPaths["Costs"]          = To-XmlBytes $costsDoc
         $sheetPaths["Standard Fees"]  = To-XmlBytes $sfDoc
         $sheetPaths["Revenue"]        = To-XmlBytes $revDoc
+        $sheetPaths["Budget Lines"]   = $Utf8NoBom.GetBytes($blRaw)
+        $sheetPaths["GL Codes"]       = $Utf8NoBom.GetBytes($glRaw)
+        $sheetPaths["Loans"]          = $Utf8NoBom.GetBytes($lnRaw)
+        $sheetPaths["Setup"]          = $Utf8NoBom.GetBytes($suRaw)
         $sheetPaths["Calc"]           = $calcBytes
     }
     foreach ($k in $patched.Keys) {

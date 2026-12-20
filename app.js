@@ -8,7 +8,7 @@
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.16";
+const SIDEBAR_VERSION = "0.16.1";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -102,6 +102,13 @@ function getCostLayout(v27 = isV27InlineLand) {
     profStart: 260, civilStart: 567, statStart: 874, mktStart: 1182, holdStart: 1220, bondStart: 1254,
     hideRange: "V2:V1565", revParcelCol: "T",
   };
+}
+
+function getRevLayout(v31 = isV31SpreadFreq, v27 = isV27InlineLand) {
+  if (v31) {
+    return { freqCol: "P", escCol: "Q", glCol: "S", hideRange: "T7:T112", parcelCol: "U", notesCol: "V", stgRange: "E7:S56", supRange: "C62:S111" };
+  }
+  return { freqCol: null, escCol: "P", glCol: "R", hideRange: "S7:S112", parcelCol: v27 ? "T" : "U", notesCol: "U", stgRange: "E7:R56", supRange: "C62:R111" };
 }
 
 function getCostSections(v27 = isV27InlineLand, landMode = selectedLandMode) {
@@ -1394,9 +1401,9 @@ async function refreshDashboard(silent = false) {
       isV22OverrideCont = isV27InlineLand || fG64.includes("G65");
       isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
-      isV28Polish = isV27InlineLand && fX7.includes("LP_NAMES");
       const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31");
       isV31SpreadFreq = isV28Polish && v1Tag === "v31";
       isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31")) || fLoB5.includes("5009");
       isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31");
@@ -1883,8 +1890,9 @@ async function applyLandMode(mode) {
             }
           }
 
+          const rl = getRevLayout();
           wsC.getRange("J3").values = [[target]];
-          wsR.getRange(`${lay.revParcelCol}:${lay.revParcelCol}`).columnHidden = !isComplex;
+          wsR.getRange(`${rl.parcelCol}:${rl.parcelCol}`).columnHidden = !isComplex;
           syncComplexLandRowsV27(wsC, isComplex, nParcels, selLand, selTrC, selAcq, selAcqC);
           try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
           try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
@@ -1934,9 +1942,10 @@ async function handleCostsParcelRename() {
     await Excel.run(async (ctx) => {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const pCol = getRevLayout().parcelCol;
       const rNames = Array.from({ length: 8 }, (_, i) => wsC.getRange(`C${35 + i * 11}`).load("values"));
-      const rStgT = wsR.getRange("T7:T56").load(["values", "formulas"]);
-      const rSupT = wsR.getRange("T62:T111").load(["values", "formulas"]);
+      const rStgT = wsR.getRange(`${pCol}7:${pCol}56`).load(["values", "formulas"]);
+      const rSupT = wsR.getRange(`${pCol}62:${pCol}111`).load(["values", "formulas"]);
       await ctx.sync();
 
       const nextNames = rNames.map((rg, i) => String(rg.values[0][0] || `Parcel ${i + 1}`).trim());
@@ -1979,8 +1988,8 @@ async function handleCostsParcelRename() {
 
       await runWithManualCalc(ctx, async (app, wasManual) => {
         try { wsR.protection.unprotect(); } catch (_) {}
-        if (pStg.changed) wsR.getRange("T7:T56").formulas = pStg.out;
-        if (pSup.changed) wsR.getRange("T62:T111").formulas = pSup.out;
+        if (pStg.changed) wsR.getRange(`${pCol}7:${pCol}56`).formulas = pStg.out;
+        if (pSup.changed) wsR.getRange(`${pCol}62:${pCol}111`).formulas = pSup.out;
         try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
         if (wasManual) app.calculate(Excel.CalculationType.recalculate);
       });
@@ -2004,10 +2013,11 @@ async function relinkOrphanedRevenueParcels() {
     await Excel.run(async (ctx) => {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
       const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const pCol = getRevLayout().parcelCol;
       const rL3 = wsC.getRange("L3").load("values");
       const rSnap = wsC.getRange("Z35:Z42").load("values");
-      const rStgT = wsR.getRange("T7:T56").load(["values", "formulas"]);
-      const rSupT = wsR.getRange("T62:T111").load(["values", "formulas"]);
+      const rStgT = wsR.getRange(`${pCol}7:${pCol}56`).load(["values", "formulas"]);
+      const rSupT = wsR.getRange(`${pCol}62:${pCol}111`).load(["values", "formulas"]);
       await ctx.sync();
 
       const nP = Math.max(1, Math.min(8, Number(rL3.values[0][0]) || 2));
@@ -2032,8 +2042,8 @@ async function relinkOrphanedRevenueParcels() {
       if (f1.ch || f2.ch) {
         await runWithManualCalc(ctx, async (app, wasManual) => {
           try { wsR.protection.unprotect(); } catch (_) {}
-          if (f1.ch) wsR.getRange("T7:T56").formulas = f1.out;
-          if (f2.ch) wsR.getRange("T62:T111").formulas = f2.out;
+          if (f1.ch) wsR.getRange(`${pCol}7:${pCol}56`).formulas = f1.out;
+          if (f2.ch) wsR.getRange(`${pCol}62:${pCol}111`).formulas = f2.out;
           try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
           if (wasManual) app.calculate(Excel.CalculationType.recalculate);
         });
@@ -2958,15 +2968,17 @@ async function transformStages({ mode, stageIdx }) {
         }
       }
 
-      // Build Revenue editable arrays (F:G, J, L:M, O:P, R, T:U — NEVER touch formula cols!)
-      const oldRev = rRevFU.formulas; // F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10,Q=11,R=12,S=13,T=14,U=15
+      // Build Revenue editable arrays (never touch formula cols!)
+      // <=v30: F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10(esc),Q=11,R=12(gl),S=13,T=14(parcel),U=15(notes)
+      //   v31: F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10(freq),Q=11(esc),R=12,S=13(gl),T=14,U=15(parcel),V=16(notes)
+      const oldRev = rRevFU.formulas;
       const newRevFG = Array.from({ length: 50 }, () => ["", ""]);
       const newRevJ = Array.from({ length: 50 }, (_, i) => [`=N(INDEX(Prog_PreSale,$B${7 + i}))`]);
       const newRevLM = Array.from({ length: 50 }, (_, i) => [`=N(INDEX(Prog_Settle,$B${7 + i}))`, 2]);
       const newRevOP = Array.from({ length: 50 }, () => [0.75, "Y"]);
+      const newRevOQ = Array.from({ length: 50 }, () => [0.75, "M", "Y"]);
       const newRevR = Array.from({ length: 50 }, () => ["41003 – Land Subdivision"]);
       const newRevTU = Array.from({ length: 50 }, () => (isV27InlineLand ? ["=Costs!$C$35", ""] : isV26MultiLand ? ["", "Parcel 1"] : ["", ""]));
-      const newRevV = Array.from({ length: 50 }, () => ["M"]);
 
       const mapRevCell = (val, oldRn, newRn) => expandRowFormula(normRowFormula(val, oldRn), newRn);
       for (let j = 0; j < newN; j++) {
@@ -2980,10 +2992,15 @@ async function transformStages({ mode, stageIdx }) {
         }
         newRevJ[j] = [mapRevCell(rRow[4], oldRn, newRn)];
         newRevLM[j] = [mapRevCell(rRow[6], oldRn, newRn), mapRevCell(rRow[7], oldRn, newRn)];
-        newRevOP[j] = [mapRevCell(rRow[9], oldRn, newRn), mapRevCell(rRow[10], oldRn, newRn)];
-        newRevR[j] = [mapRevCell(rRow[12], oldRn, newRn)];
-        newRevTU[j] = [mapRevCell(rRow[14], oldRn, newRn), mapRevCell(rRow[15], oldRn, newRn)];
-        if (isV31SpreadFreq) newRevV[j] = [String(rRow[16] || "M").trim() || "M"];
+        if (isV31SpreadFreq) {
+          newRevOQ[j] = [mapRevCell(rRow[9], oldRn, newRn), String(rRow[10] || "M").trim() || "M", mapRevCell(rRow[11], oldRn, newRn)];
+          newRevR[j] = [mapRevCell(rRow[13], oldRn, newRn)];
+          newRevTU[j] = [mapRevCell(rRow[15], oldRn, newRn), mapRevCell(rRow[16], oldRn, newRn)];
+        } else {
+          newRevOP[j] = [mapRevCell(rRow[9], oldRn, newRn), mapRevCell(rRow[10], oldRn, newRn)];
+          newRevR[j] = [mapRevCell(rRow[12], oldRn, newRn)];
+          newRevTU[j] = [mapRevCell(rRow[14], oldRn, newRn), mapRevCell(rRow[15], oldRn, newRn)];
+        }
       }
 
       // Build Critical Path overrides (F19:G68)
@@ -3144,10 +3161,15 @@ async function transformStages({ mode, stageIdx }) {
         if (!isRevenueTiedToLots) wsR.getRange("F7:G56").formulas = newRevFG;
         wsR.getRange("J7:J56").formulas = newRevJ;
         wsR.getRange("L7:M56").formulas = newRevLM;
-        wsR.getRange("O7:P56").formulas = newRevOP;
-        wsR.getRange("R7:R56").formulas = newRevR;
-        wsR.getRange("T7:U56").formulas = newRevTU;
-        if (isV31SpreadFreq) wsR.getRange("V7:V56").values = newRevV;
+        if (isV31SpreadFreq) {
+          wsR.getRange("O7:Q56").formulas = newRevOQ;
+          wsR.getRange("S7:S56").formulas = newRevR;
+          wsR.getRange("U7:V56").formulas = newRevTU;
+        } else {
+          wsR.getRange("O7:P56").formulas = newRevOP;
+          wsR.getRange("R7:R56").formulas = newRevR;
+          wsR.getRange("T7:U56").formulas = newRevTU;
+        }
 
         wsCP.getRange("F19:G68").formulas = newCP;
 
@@ -4361,8 +4383,8 @@ async function readWorkbookDeal(ctx) {
   const rLpHead = wsLP ? wsLP.getRange("C4:I4").load("values") : null;
   const rLpRows = wsLP ? wsLP.getRange("C8:P17").load("formulas") : null;
   const rV27ParcelCtrl = v27 ? [wsC.getRange("C34").load("values"), wsC.getRange("C149").load("values"), wsC.getRange("B35:N122").load("formulas"), wsC.getRange("B150:R245").load("formulas")] : null;
-  const rRevStgP = v26 ? wsR.getRange(`${lay.revParcelCol}7:${lay.revParcelCol}56`).load("values") : null;
-  const rRevSupP = v26 ? wsR.getRange(`${lay.revParcelCol}62:${lay.revParcelCol}111`).load("values") : null;
+  const rRevStgP = v26 ? wsR.getRange(`${getRevLayout(v31, v27).parcelCol}7:${getRevLayout(v31, v27).parcelCol}56`).load("values") : null;
+  const rRevSupP = v26 ? wsR.getRange(`${getRevLayout(v31, v27).parcelCol}62:${getRevLayout(v31, v27).parcelCol}111`).load("values") : null;
 
   const cLand = wsC.getRange(lay.landTranchesRange).load("formulas");
   const cAcq = wsC.getRange(`B${lay.acqStart}:${cc.acqEndCol}${lay.acqStart + 19}`).load("formulas");
@@ -4377,13 +4399,12 @@ async function readWorkbookDeal(ctx) {
   const cHold = wsC.getRange(`B${lay.holdStart}:${cc.rowEndCol}${lay.holdStart + 25}`).load("formulas");
   const cBond = wsC.getRange(`B${lay.bondStart}:${cc.rowEndCol}${lay.bondStart + 299}`).load("formulas");
 
-  const rRevStg = wsR.getRange("E7:R56").load(["formulas", "values"]);
-  const rRevStgV = v31 ? wsR.getRange("V7:V56").load("values") : null;
+  const rl = getRevLayout(v31, v27);
+  const rRevStg = wsR.getRange(rl.stgRange).load(["formulas", "values"]);
   const rTieC4 = wsR.getRange("C4").load("values");
   const rTieD4 = wsR.getRange("D4").load("values");
   const rNSup = wsR.getRange("F60").load("values");
-  const rRevSup = wsR.getRange("C62:R111").load("formulas");
-  const rRevSupV = v31 ? wsR.getRange("V62:V111").load("values") : null;
+  const rRevSup = wsR.getRange(rl.supRange).load("formulas");
 
   const rCPAssump = wsCP.getRange("G5:G14").load("formulas");
   const rCPOvr = wsCP.getRange("F19:G68").load("formulas");
@@ -4505,7 +4526,8 @@ async function readWorkbookDeal(ctx) {
       const vp = normRowFormula(rowF[2], rn); if (!isBlank(vp)) st.avg_price = vp;
     }
     for (const [k, ci] of [
-      ["presale_m", 5], ["settle_m", 7], ["settle_span", 8], ["m1_settle_pct", 10], ["esc", 11], ["gl", 13]
+      ["presale_m", 5], ["settle_m", 7], ["settle_span", 8], ["m1_settle_pct", 10],
+      ["esc", v31 ? 12 : 11], ["gl", v31 ? 14 : 13]
     ]) {
       const v = normRowFormula(rowF[ci], rn);
       if (!isBlank(v)) st[k] = v;
@@ -4514,8 +4536,8 @@ async function readWorkbookDeal(ctx) {
       const pp = clean(rRevStgP.values[i][0]);
       if (pp !== null) st.parent_parcel = pp;
     }
-    if (v31 && rRevStgV) {
-      st.settle_freq = String(rRevStgV.values[i][0] || "M").trim().toUpperCase() || "M";
+    if (v31) {
+      st.settle_freq = String(rowV[11] || "M").trim().toUpperCase() || "M";
     }
     revStages.push(st);
   }
@@ -4527,7 +4549,8 @@ async function readWorkbookDeal(ctx) {
     const sl = { idx: i + 1 };
     for (const [k, ci] of [
       ["name", 0], ["area_ha", 2], ["price_ex_gst", 4], ["presale_m", 7],
-      ["settle_m", 9], ["settle_span", 10], ["m1_settle_pct", 12], ["esc", 13], ["gl", 15]
+      ["settle_m", 9], ["settle_span", 10], ["m1_settle_pct", 12],
+      ["esc", v31 ? 14 : 13], ["gl", v31 ? 16 : 15]
     ]) {
       const v = normRowFormula(row[ci], rn);
       if (!isBlank(v)) sl[k] = v;
@@ -4536,8 +4559,8 @@ async function readWorkbookDeal(ctx) {
       const pp = clean(rRevSupP.values[i][0]);
       if (pp !== null) sl.parent_parcel = pp;
     }
-    if (v31 && rRevSupV) {
-      sl.settle_freq = String(rRevSupV.values[i][0] || "M").trim().toUpperCase() || "M";
+    if (v31) {
+      sl.settle_freq = String(row[13] || "M").trim().toUpperCase() || "M";
     }
     revSuperlots.push(sl);
   }
@@ -5215,9 +5238,10 @@ async function importDealJSON(deal) {
       }
       wsCP.getRange("F19:G68").formulas = cpMat;
 
+      const rl = getRevLayout(v31, v27);
       const rvE = Array.from({ length: 50 }, () => [""]);
       const rvFG = Array.from({ length: 50 }, () => ["", ""]);
-      const rvV = Array.from({ length: 50 }, () => ["M"]);
+      const rvP = Array.from({ length: 50 }, () => ["M"]);
       for (const s of rv.stages || []) {
         const idx = Number(s.idx);
         if (idx >= 1 && idx <= 50) {
@@ -5229,12 +5253,12 @@ async function importDealJSON(deal) {
           if (s.settle_m !== undefined) setOne(wsR, `L${rn}`, s.settle_m, rn);
           if (s.settle_span !== undefined) setOne(wsR, `M${rn}`, s.settle_span, rn);
           if (s.m1_settle_pct !== undefined) setOne(wsR, `O${rn}`, s.m1_settle_pct, rn);
-          if (s.esc !== undefined) setOne(wsR, `P${rn}`, s.esc, rn);
-          if (s.gl !== undefined) setOne(wsR, `R${rn}`, s.gl, rn);
-          if (s.settle_freq !== undefined) rvV[idx - 1][0] = String(s.settle_freq || "M").trim().toUpperCase() || "M";
+          if (s.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, s.esc, rn);
+          if (s.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, s.gl, rn);
+          if (s.settle_freq !== undefined) rvP[idx - 1][0] = String(s.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
-      if (v31) wsR.getRange("V7:V56").values = rvV;
+      if (v31) wsR.getRange("P7:P56").values = rvP;
       if (rv.tie_to_lots === true) {
         const setLF = Array.from({ length: 50 }, (_, i) => [`=IF(ROW()-21<=In_NStages,COUNTIF(Lot_Stage,H${22 + i}),"")`]);
         const revFGF = Array.from({ length: 50 }, (_, i) => {
@@ -5260,7 +5284,7 @@ async function importDealJSON(deal) {
       const nSup = Number(rv.num_superlots) || 0;
       setOne(wsR, "F60", nSup);
       for (const col of ["E", "G", "J", "L", "O"]) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
-      const supV = Array.from({ length: 50 }, () => ["M"]);
+      const supPFreq = Array.from({ length: 50 }, () => ["M"]);
       for (const sl of rv.superlots || []) {
         const idx = Number(sl.idx);
         if (idx >= 1 && idx <= 50) {
@@ -5272,12 +5296,12 @@ async function importDealJSON(deal) {
           if (sl.settle_m !== undefined) setOne(wsR, `L${rn}`, sl.settle_m, rn);
           if (sl.settle_span !== undefined) setOne(wsR, `M${rn}`, sl.settle_span, rn);
           if (sl.m1_settle_pct !== undefined) setOne(wsR, `O${rn}`, sl.m1_settle_pct, rn);
-          if (sl.esc !== undefined) setOne(wsR, `P${rn}`, sl.esc, rn);
-          if (sl.gl !== undefined) setOne(wsR, `R${rn}`, sl.gl, rn);
-          if (sl.settle_freq !== undefined) supV[idx - 1][0] = String(sl.settle_freq || "M").trim().toUpperCase() || "M";
+          if (sl.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, sl.esc, rn);
+          if (sl.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, sl.gl, rn);
+          if (sl.settle_freq !== undefined) supPFreq[idx - 1][0] = String(sl.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
-      if (v31) wsR.getRange("V62:V111").values = supV;
+      if (v31) wsR.getRange("P62:P111").values = supPFreq;
       await ctx.sync();
 
       safeSuspendScreenOnly(app);
@@ -5369,9 +5393,9 @@ async function importDealJSON(deal) {
           const idx = Number(sl.idx);
           if (idx >= 1 && idx <= 50 && sl.parent_parcel) supP[idx - 1][0] = toParcelFormula(sl.parent_parcel);
         }
-        wsR.getRange("T7:T56").formulas = stgP;
-        wsR.getRange("T62:T111").formulas = supP;
-        wsR.getRange("T:T").columnHidden = landMode !== "Complex";
+        wsR.getRange(`${rl.parcelCol}7:${rl.parcelCol}56`).formulas = stgP;
+        wsR.getRange(`${rl.parcelCol}62:${rl.parcelCol}111`).formulas = supP;
+        wsR.getRange(`${rl.parcelCol}:${rl.parcelCol}`).columnHidden = landMode !== "Complex";
       } else if (v26) {
         wsC.getRange("J3").values = [[landMode]];
         const wsLP = ctx.workbook.worksheets.getItem("Land Parcels");
@@ -5668,7 +5692,7 @@ async function syncSingleSheet(sheetName) {
   if (!inExcel || busy) return;
   const specMap = {
     "Costs": { range: getCostCols().hideRange, startRow: 2 },
-    "Revenue": { range: "S7:S112", startRow: 7 },
+    "Revenue": { range: getRevLayout().hideRange, startRow: 7 },
     "Critical Path": { range: "W1:W75", startRow: 1 },
   };
   const sp = specMap[sheetName];
@@ -5702,7 +5726,7 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode = 
   const app = ctx.workbook.application;
   const hideSpecs = [
     { sheet: "Costs", range: getCostCols().hideRange, startRow: 2 },
-    { sheet: "Revenue", range: "S7:S112", startRow: 7 },
+    { sheet: "Revenue", range: getRevLayout().hideRange, startRow: 7 },
     { sheet: "Critical Path", range: "W1:W75", startRow: 1 },
     { sheet: "Cost Report", range: "M12:M212", startRow: 12 },
     { sheet: "Gantt", range: "IN7:IN265", startRow: 7 },

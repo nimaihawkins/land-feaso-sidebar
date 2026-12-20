@@ -1,21 +1,21 @@
 /* ============================================================================
- * NH Feaso — Service Worker for Offline Sidebar & Preferences Pop-Up (v0.16)
+ * NH Feaso — Service Worker for Offline Sidebar & Preferences Pop-Up (v0.16.1)
  * Strategy: Network-first for same-origin app assets with local cache fallback.
  * ============================================================================ */
 
-const CACHE_NAME = "nhfeaso-v0.16";
+const CACHE_NAME = "nhfeaso-v0.16.1";
 const PRECACHE_URLS = [
   "./",
   "index.html",
-  "index.html?v=0.16",
+  "index.html?v=0.16.1",
   "styles.css",
-  "styles.css?v=0.16",
+  "styles.css?v=0.16.1",
   "app.js",
-  "app.js?v=0.16",
+  "app.js?v=0.16.1",
   "settings.html",
-  "settings.html?v=0.16",
+  "settings.html?v=0.16.1",
   "settings.js",
-  "settings.js?v=0.16",
+  "settings.js?v=0.16.1",
   "version.json",
 ];
 
