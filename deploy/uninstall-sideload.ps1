@@ -1,4 +1,4 @@
-# Cleanly remove NH Feaso Sidebar sideload registration
+# Cleanly remove xFEASO / NH Feaso Sidebar sideload registration
 $AddinId = "8f4e2a10-7c3b-4d9e-9a12-202612040001"
 $RegPath = "HKCU:\Software\Microsoft\Office\16.0\WEF\Developer"
 
@@ -13,4 +13,4 @@ foreach ($dir in @(
 )) {
     if (Test-Path $dir) { Remove-Item -Path $dir -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Write-Host "Removed NH Feaso sideload entry. Restart Excel to apply." -ForegroundColor Green
+Write-Host "Removed xFEASO sideload entry. Restart Excel to apply." -ForegroundColor Green

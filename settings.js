@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Pop-Up Preferences Dialog Controller (v0.17)
+ * xFEASO — Pop-Up Preferences Dialog Controller (v0.18)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -59,12 +59,14 @@ function applySnapshot(s) {
   if (!s) return;
   curSnap = s;
   if (s.initialTab) switchTab(s.initialTab);
-  $("dlg-tpl-ver").textContent = s.templateLabel || "v32";
-  $("dlg-diag-tpl").textContent = s.templateLabel || "v32";
-  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.17";
+  $("dlg-tpl-ver").textContent = s.templateLabel || "v33";
+  $("dlg-diag-tpl").textContent = s.templateLabel || "v33";
+  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.18";
   $("dlg-diag-net").textContent = `${navigator.onLine ? "Online" : "Offline"} · ${s.swCached ? "SW Cached" : "Live"}`;
 
-  setActiveSeg("dlg-h120", "dlg-h240", Number(s.horizon) !== 240);
+  const hYrs = Math.max(1, Math.min(20, Math.round((Number(s.horizon) || 120) / 12)));
+  $("dlg-hy-cnt").value = String(hYrs);
+  $("dlg-auto-horiz").checked = s.autoExpandHorizon !== false;
   setActiveSeg("dlg-mode-feas", "dlg-mode-live", String(s.projectMode || "").toUpperCase() !== "LIVE");
 
   const isEscComplex = String(s.escMode || "Simple").toLowerCase() === "complex";
@@ -127,8 +129,29 @@ function wireDialogUI() {
   }
   $("btn-dlg-close").addEventListener("click", () => sendParent({ type: "close" }));
 
-  $("dlg-h120").addEventListener("click", () => sendParent({ type: "action", cmd: "horizon", val: 120 }));
-  $("dlg-h240").addEventListener("click", () => sendParent({ type: "action", cmd: "horizon", val: 240 }));
+  $("dlg-hy-minus").addEventListener("click", () => {
+    const v = Math.max(1, Math.min(20, (parseInt($("dlg-hy-cnt").value, 10) || 10) - 1));
+    $("dlg-hy-cnt").value = String(v);
+  });
+  $("dlg-hy-plus").addEventListener("click", () => {
+    const v = Math.max(1, Math.min(20, (parseInt($("dlg-hy-cnt").value, 10) || 10) + 1));
+    $("dlg-hy-cnt").value = String(v);
+  });
+  $("dlg-hy-cnt").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const v = Math.max(1, Math.min(20, parseInt($("dlg-hy-cnt").value, 10) || 10));
+      $("dlg-hy-cnt").value = String(v);
+      sendParent({ type: "action", cmd: "horizon", val: v * 12 });
+    }
+  });
+  $("dlg-apply-hy").addEventListener("click", () => {
+    const v = Math.max(1, Math.min(20, parseInt($("dlg-hy-cnt").value, 10) || 10));
+    $("dlg-hy-cnt").value = String(v);
+    sendParent({ type: "action", cmd: "horizon", val: v * 12 });
+  });
+  $("dlg-auto-horiz").addEventListener("change", () => {
+    sendParent({ type: "action", cmd: "autoExpandHorizon", val: Boolean($("dlg-auto-horiz").checked) });
+  });
   $("dlg-mode-feas").addEventListener("click", () => sendParent({ type: "action", cmd: "projectMode", val: "FEASIBILITY" }));
   $("dlg-mode-live").addEventListener("click", () => sendParent({ type: "action", cmd: "projectMode", val: "LIVE" }));
   $("dlg-esc-simple").addEventListener("click", () => sendParent({ type: "action", cmd: "escMode", val: "Simple" }));

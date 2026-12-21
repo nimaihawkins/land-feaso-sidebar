@@ -244,3 +244,13 @@ All existing `v1.0`–`v1.4` JSON deal files import cleanly into `v32`. Exportin
 * `Setup` rows `20..42` shifted down by 1 row to `21..43` (GST `C22/C24/C25`, Land Tax `C31/C33`, Council Rates `C38/C40`). Backwards compatibility with `v18`–`v31` templates is handled automatically via `getSetupLayout()`.
 * `Loans`: Fixed `Nil (unsecured)` `#VALUE!`, added grey-out conditional formatting on inactive `S14:S33` / `N14:N33` / `Q14:Q33`, and custom Data Validation on `S14:S33` (`$F14="Fixed amount"`).
 * `Costs`: Legacy row-count selector rows (`9, 34, 126, 149, 257, 258, 564, 565, 871, 872, 1178, 1214, 1251, 1252`) hidden permanently; managed via the sidebar Costs Row Manager & Cost Line Manager.
+
+---
+
+## Unified Escalate (`N/S/R`), Year Horizon & Over-240m Guards (`v33` / Sidebar `v0.18` / Schema `v1.6` — Backwards Compatible with `v1.0`–`v1.5`)
+
+All existing `v1.0`–`v1.5` JSON deal files import cleanly into `v33`. Exporting from `v33` sets `meta.schema_version` to `"1.6"`:
+
+* **`costs.*_rows[].esc` (`Costs` Col `L`) & `revenue.*.esc` (`Revenue` Col `Q`):** Unified dropdown `"N"` (No escalation), `"S"` (Escalate to Start month / Pre-sale start then lock), or `"R"` (Escalate Running through every month of the cashflow span). Legacy `"Y"` remains supported automatically (`Costs Y → R`, `Revenue Y → S`).
+* **`setup.horizon_months`:** Supports `12–240` months in 1-year steps (`1–20` years, default `120` = 10 yrs), with optional auto-expand when `ProjEnd` exceeds the displayed horizon.
+* **Over-240m Red Warning:** `Costs` Col `N` and `Revenue` Col `N` turn soft red whenever any active cashflow exceeds Month `240`.

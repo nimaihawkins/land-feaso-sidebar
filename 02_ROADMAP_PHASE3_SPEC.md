@@ -61,8 +61,8 @@ Locked-in design decisions for Wave 4B:
 * **Sidebar `v0.15`:** Context-Aware Stage Manager (**Move Up / Move Down / Insert Below / Remove Stage**) with fixed slot numbers and cross-sheet sync.
 * **`v31` + Sidebar `v0.16.1` + JSON `v1.4`:** Cost **Spread (`M/Q/A/S` + `DS` on Holding user rows)**, default **`A` (Land Tax) / `Q` (Council Rates)** diminishing with settlements, `Revenue` **Settlement Freq (`M/Q/A`)** in Col `P`, and `xFEASO` A3 branding.
 * **`v32` + Sidebar `v0.17` + JSON `v1.5`:** `Bahnschrift` workbook headings & refreshed Settings dialog (Excel green + removed Branding & Logos tab + ergonomic buttons), status bar moved under Key Metrics, `Loans` `Nil (unsecured)` `#VALUE!` fix + inactive Limit Test CF/DV, **Costs Context-Aware Row Manager** + hidden legacy selector rows, and **State-filtered AU LGA Council Rates lookup** (`Setup!C19`, `Lists!AW3:AZ90`).
+* **`v33` + Sidebar `v0.18` + JSON `v1.6`:** Unified **`Escalate (N/S/R)`** across `Costs`, `Standard Fees`, and `Revenue` (legacy `Y` preserved), **Over-240m red warning CF**, **Horizon in Years (`1–20`, auto-expand)**, **State → LGA auto-reset watcher**, **Copy AI Import Prompt**, **Scenario Snapshots**, **Live Mode panels** (`Cost Report`, `Actuals`, `Cashflow`), prominent green **`SETTINGS`** button, and full **`xFEASO`** deploy/manifest rebrand.
 
 ### Remaining Backlog
-1. **Live Mode Budget Snapshots (`Cost Report` / `Actuals` / `Cashflow` sidebar panels — Sidebar `v0.18`):** Port `LockOriginalBudget`, `CopyForecastToPrev`, `RollMonth`, `Actuals` Row-6 filter runner, and `Cashflow` view switcher / stage filter (`ApplyCashflowView`).
-2. **Workflow Polish & Docs (Sidebar `v0.19`):** One-click "Copy AI Schema (`v1.5`)", Scenario Snapshot Compare in Preferences, bump `deploy/manifest*.xml` & `deploy/setup-sideload.ps1`, and refresh `GEMINI.md`.
-3. **Microsoft AppSource / Office Store Packaging:** Replace sideload `manifest.xml` with production HTTPS hosting + AppSource validation if distributing commercially.
+1. **Scenario & Reporting Polish (Sidebar `v0.19`):** One-click Excel Scenario Export sheet and custom `xfeaso.com` CNAME cutover if consolidating hosting.
+2. **Microsoft AppSource / Office Store Packaging:** Replace sideload `manifest.xml` with production HTTPS hosting + AppSource validation if distributing commercially.

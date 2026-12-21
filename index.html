@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.17" />
+  <link rel="stylesheet" href="styles.css?v=0.18" />
 </head>
 <body>
   <div class="app">
@@ -26,15 +26,14 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v32</span>
+            <span id="tpl-ver" class="ver-tag">v33</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
         </div>
       </div>
       <div class="hdr-actions">
-        <button id="btn-settings" class="icon-btn" title="Model Settings &amp; Preferences" aria-label="Settings">&#9881;</button>
-        <button id="btn-refresh" class="icon-btn" title="Refresh KPIs &amp; Checks" aria-label="Refresh">&#8635;</button>
+        <button id="btn-settings" class="btn-settings-cta" type="button" title="Open xFEASO Settings &amp; Preferences">SETTINGS</button>
       </div>
     </header>
 
@@ -66,20 +65,20 @@
           <span class="meta-text">Global</span>
         </div>
 
-        <div class="toggle-grid">
-          <div class="field">
-            <span class="field-lbl">Horizon</span>
-            <div class="seg">
-              <button id="btn-h120" class="seg-btn" type="button">120m</button>
-              <button id="btn-h240" class="seg-btn" type="button">240m</button>
-            </div>
+        <div class="inline-stages">
+          <span class="stepper-lbl">Horizon (yrs, 1&ndash;20)</span>
+          <div class="stepper-btns">
+            <button id="btn-hy-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+            <input id="in-hy-cnt" type="number" min="1" max="20" step="1" value="10" class="stepper-input mono" aria-label="Horizon Years" />
+            <button id="btn-hy-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
-          <div class="field">
-            <span class="field-lbl">Project Mode</span>
-            <div class="seg">
-              <button id="btn-mode-feas" class="seg-btn" type="button">Feasibility</button>
-              <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
-            </div>
+          <button id="btn-apply-hy" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
+        </div>
+        <div class="field">
+          <span class="field-lbl">Project Mode</span>
+          <div class="seg">
+            <button id="btn-mode-feas" class="seg-btn" type="button">Feasibility</button>
+            <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
           </div>
         </div>
 
@@ -268,12 +267,15 @@
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">DEAL DATA (JSON v1.5)</span>
+          <span class="section-label">DEAL DATA (JSON v1.6)</span>
           <span class="meta-text">AI-Ready</span>
         </div>
 
         <button id="btn-export" class="btn btn-primary" type="button">
           Export Deal JSON...
+        </button>
+        <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
+          Copy AI Import Prompt (Schema v1.6)
         </button>
 
         <!-- Fallback filename prompt if browser blocks Save As picker -->
@@ -541,14 +543,64 @@
           <span class="section-label">ACTUALS LEDGER TOOLS</span>
           <span class="meta-text">Live Mode</span>
         </div>
-        <p class="hint-text">Use Excel's native filter arrows on row 7 headers (<strong>GL code</strong>, <strong>Stage</strong>, <strong>Supplier</strong>) to filter transactions.</p>
-        <button id="btn-clear-act-filter" class="btn btn-secondary btn-sm" type="button">
-          Clear All Actuals Filters
-        </button>
+        <p class="hint-text">Filter transactions using Row-6 dropdowns (<strong>GL Code</strong> <code>C6</code>, <strong>Stage</strong> <code>E6</code>, <strong>Supplier</strong> <code>G6</code>) or Excel's native Row-7 filter arrows.</p>
+        <div class="row-actions">
+          <button id="btn-apply-act-filter" class="btn btn-primary btn-sm" type="button">Apply Row-6 Filters</button>
+          <button id="btn-clear-act-filter" class="btn btn-secondary btn-sm" type="button">Clear Filters</button>
+        </div>
       </section>
     </div>
 
-    <!-- CONTEXT: DEFAULT (Summary, Cashflow, Stage Summary, Gantt, Sensitivity, etc.) -->
+    <!-- CONTEXT: COST REPORT (Live Mode Snapshots) -->
+    <div id="ctx-costrep" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">COST REPORT &amp; SNAPSHOTS</span>
+          <span class="meta-text">Live Mode</span>
+        </div>
+        <div class="kv-row"><span class="meta-text">Actuals-To Month</span><span id="cr-act-m" class="mono">0</span></div>
+        <div class="kv-row"><span class="meta-text">Original Budget</span><span id="cr-ob-status" class="mono">&mdash;</span></div>
+        <div class="kv-row"><span class="meta-text">Previous Month</span><span id="cr-pm-status" class="mono">&mdash;</span></div>
+        <div class="field">
+          <span class="field-lbl">Report View</span>
+          <div class="seg">
+            <button id="btn-cr-cat" class="seg-btn active" type="button">Categories</button>
+            <button id="btn-cr-det" class="seg-btn" type="button">Detail (GL)</button>
+          </div>
+        </div>
+        <button id="btn-cr-lock-ob" class="btn btn-primary btn-sm" type="button">Lock Original Budget</button>
+        <div id="confirm-lock-ob" class="warn-box hidden">
+          <div class="warn-title">Overwrite Original Budget?</div>
+          <div class="confirm-text">Replaces the locked Original Budget snapshot with the current live forecast and KPIs.</div>
+          <div class="confirm-actions">
+            <button id="btn-cr-lock-ob-yes" class="btn btn-danger btn-sm" type="button">Yes, Lock Budget</button>
+            <button id="btn-cr-lock-ob-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="btn-cr-snap-pm" class="btn btn-secondary btn-sm" type="button">Save Prev Month</button>
+          <button id="btn-cr-roll-m" class="btn btn-secondary btn-sm" type="button">Roll Month +1</button>
+        </div>
+        <button id="btn-cr-sync" class="btn btn-ghost btn-sm" type="button">Sync Cost Report Rows</button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: CASHFLOW -->
+    <div id="ctx-cashflow" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">CASHFLOW CONTROLS</span>
+          <span class="meta-text">Monthly View</span>
+        </div>
+        <label class="field">
+          <span class="field-lbl">Stage Filter (Cashflow!C5)</span>
+          <select id="sel-cf-stage" class="input"></select>
+        </label>
+        <button id="btn-cf-sync-cols" class="btn btn-secondary btn-sm" type="button">Sync Horizon Columns</button>
+      </section>
+    </div>
+
+    <!-- CONTEXT: DEFAULT (Summary, Stage Summary, Gantt, Sensitivity, etc.) -->
     <div id="ctx-default" class="ctx-panel hidden">
       <section class="card">
         <div class="card-hdr">
@@ -564,6 +616,26 @@
         </div>
       </section>
     </div>
+
+    <!-- PINNED BOTTOM: SCENARIO SNAPSHOTS (COLLAPSIBLE) -->
+    <section class="card">
+      <button id="snap-toggle" class="health-bar" type="button" aria-expanded="false">
+        <div class="health-left">
+          <span class="section-label">SCENARIO SNAPSHOTS</span>
+        </div>
+        <div class="health-right">
+          <span id="snap-badge" class="badge badge-muted">0</span>
+          <span id="snap-chevron" class="chev">&#9662;</span>
+        </div>
+      </button>
+      <div id="snap-body" class="view-stack hidden">
+        <div class="row-actions">
+          <button id="btn-snap-save" class="btn btn-secondary btn-sm" type="button">+ Save Snapshot</button>
+          <button id="btn-snap-clear" class="btn btn-ghost btn-sm" type="button">Clear All</button>
+        </div>
+        <div id="snap-list" class="snap-list"><span class="hint-text">Save up to 4 snapshots to compare Profit, Margin &amp; IRR deltas live.</span></div>
+      </div>
+    </section>
 
     <!-- PINNED BOTTOM: QUICK TAB NAVIGATION (COLLAPSIBLE) -->
     <section class="card">
@@ -590,7 +662,9 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.17</span>
+      <span>xFEASO v0.18</span>
+      <span>&middot;</span>
+      <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -598,6 +672,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.17"></script>
+  <script src="app.js?v=0.18"></script>
 </body>
 </html>
