@@ -1,5 +1,5 @@
 /* ============================================================================
- * NH Feaso — Pop-Up Preferences Dialog Controller (v0.16.1)
+ * xFEASO — Pop-Up Preferences Dialog Controller (v0.17)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -8,8 +8,6 @@ const $ = (id) => document.getElementById(id);
 let curSnap = null;
 let curTab = "model";
 let sfScope = "both";
-let pendingDevB64 = localStorage.getItem("nhfeaso_logo_dev") || "";
-let pendingEstB64 = localStorage.getItem("nhfeaso_logo_estate") || "";
 
 function sendParent(payload) {
   try {
@@ -25,8 +23,8 @@ function setDlgStatus(msg, kind = "") {
 }
 
 function switchTab(tab) {
-  curTab = tab || "model";
-  for (const t of ["model", "land", "gst", "links", "logos", "sync"]) {
+  curTab = (tab && tab !== "logos") ? tab : "model";
+  for (const t of ["model", "land", "gst", "links", "sync"]) {
     const panel = $(`tab-${t}`);
     const btn = $(`tab-btn-${t}`);
     if (panel) panel.classList.toggle("hidden", t !== curTab);
@@ -57,49 +55,13 @@ function fmtCurr(v) {
   return "$" + Math.round(n).toLocaleString("en-AU");
 }
 
-function renderLogoPreview(elId, b64, emptyTxt) {
-  const el = $(elId);
-  if (!el) return;
-  if (b64) {
-    el.innerHTML = `<img src="data:image/png;base64,${b64}" alt="Logo preview" />`;
-  } else {
-    el.innerHTML = `<span class="logo-empty">${escapeHtml(emptyTxt)}</span>`;
-  }
-}
-
-function readAndDownscalePng(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read image file."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Invalid image format."));
-      img.onload = () => {
-        const maxW = 560;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const cv = document.createElement("canvas");
-        cv.width = w;
-        cv.height = h;
-        const ctx = cv.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = cv.toDataURL("image/png");
-        resolve(dataUrl.split(",")[1] || "");
-      };
-      img.src = String(reader.result || "");
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 function applySnapshot(s) {
   if (!s) return;
   curSnap = s;
   if (s.initialTab) switchTab(s.initialTab);
-  $("dlg-tpl-ver").textContent = s.templateLabel || "v31";
-  $("dlg-diag-tpl").textContent = s.templateLabel || "v31";
-  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.16.1";
+  $("dlg-tpl-ver").textContent = s.templateLabel || "v32";
+  $("dlg-diag-tpl").textContent = s.templateLabel || "v32";
+  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.17";
   $("dlg-diag-net").textContent = `${navigator.onLine ? "Online" : "Offline"} · ${s.swCached ? "SW Cached" : "Live"}`;
 
   setActiveSeg("dlg-h120", "dlg-h240", Number(s.horizon) !== 240);
@@ -119,16 +81,6 @@ function applySnapshot(s) {
   setActiveSeg("dlg-duty-indiv", "dlg-duty-agg", String(s.dutyAgg || "N").toUpperCase() !== "Y");
 
   setActiveSeg("dlg-tie-off", "dlg-tie-on", !s.tieToLots);
-
-  // Logos presence
-  const hasDev = Boolean(s.hasDevLogo);
-  const hasEst = Boolean(s.hasEstateLogo);
-  $("dlg-dev-badge").textContent = hasDev ? "On Summary" : "None";
-  $("dlg-dev-badge").className = "badge " + (hasDev ? "badge-ok" : "badge-muted");
-  $("dlg-est-badge").textContent = hasEst ? "On Summary" : "None";
-  $("dlg-est-badge").className = "badge " + (hasEst ? "badge-ok" : "badge-muted");
-  renderLogoPreview("dlg-dev-preview", pendingDevB64, "No developer logo cached");
-  renderLogoPreview("dlg-est-preview", pendingEstB64, "No estate logo cached");
 
   // Parcel overview table
   const pWrap = $("dlg-parcel-wrap");
@@ -170,7 +122,7 @@ function applySnapshot(s) {
 }
 
 function wireDialogUI() {
-  for (const t of ["model", "land", "gst", "links", "logos", "sync"]) {
+  for (const t of ["model", "land", "gst", "links", "sync"]) {
     $(`tab-btn-${t}`).addEventListener("click", () => switchTab(t));
   }
   $("btn-dlg-close").addEventListener("click", () => sendParent({ type: "close" }));
@@ -223,45 +175,6 @@ function wireDialogUI() {
   $("dlg-cp-link").addEventListener("click", () => sendParent({ type: "action", cmd: "linkCP" }));
   $("dlg-tie-off").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: false }));
   $("dlg-tie-on").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: true }));
-
-  $("dlg-dev-file").addEventListener("change", async (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    try {
-      pendingDevB64 = await readAndDownscalePng(f);
-      localStorage.setItem("nhfeaso_logo_dev", pendingDevB64);
-      renderLogoPreview("dlg-dev-preview", pendingDevB64, "No developer logo cached");
-      setDlgStatus("Developer logo ready — click Insert on Summary.", "ok");
-    } catch (err) {
-      setDlgStatus(err.message, "err");
-    }
-  });
-  $("dlg-est-file").addEventListener("change", async (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    try {
-      pendingEstB64 = await readAndDownscalePng(f);
-      localStorage.setItem("nhfeaso_logo_estate", pendingEstB64);
-      renderLogoPreview("dlg-est-preview", pendingEstB64, "No estate logo cached");
-      setDlgStatus("Estate logo ready — click Insert on Summary.", "ok");
-    } catch (err) {
-      setDlgStatus(err.message, "err");
-    }
-  });
-  $("dlg-dev-insert").addEventListener("click", () => {
-    if (!pendingDevB64) { setDlgStatus("Choose a Developer Logo image first.", "err"); return; }
-    sendParent({ type: "action", cmd: "setLogo", slot: "dev", b64: pendingDevB64 });
-  });
-  $("dlg-dev-remove").addEventListener("click", () => {
-    sendParent({ type: "action", cmd: "removeLogo", slot: "dev" });
-  });
-  $("dlg-est-insert").addEventListener("click", () => {
-    if (!pendingEstB64) { setDlgStatus("Choose an Estate Logo image first.", "err"); return; }
-    sendParent({ type: "action", cmd: "setLogo", slot: "estate", b64: pendingEstB64 });
-  });
-  $("dlg-est-remove").addEventListener("click", () => {
-    sendParent({ type: "action", cmd: "removeLogo", slot: "estate" });
-  });
 
   $("dlg-sync-layout").addEventListener("click", () => sendParent({ type: "action", cmd: "syncLayout" }));
   $("dlg-relink-parcels").addEventListener("click", () => sendParent({ type: "action", cmd: "relinkParcels" }));

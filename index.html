@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.16.1" />
+  <link rel="stylesheet" href="styles.css?v=0.17" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v31</span>
+            <span id="tpl-ver" class="ver-tag">v32</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -41,11 +41,6 @@
     <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
     <div id="preview-banner" class="banner hidden">
       <strong>Browser Preview Mode</strong> — Click tabs in <em>Jump To Tab</em> below to preview each contextual panel. Open inside Excel to connect live.
-    </div>
-
-    <!-- GLOBAL STATUS BAR -->
-    <div id="status-bar" class="status hidden">
-      <span id="status-text"></span>
     </div>
 
     <!-- GLOBAL LOT-DELETION WARNING MODAL (fires from Setup OR Lots when reducing stage lots with data) -->
@@ -203,6 +198,11 @@
       </div>
     </section>
 
+    <!-- GLOBAL STATUS BAR (placed below Key Metrics so header & KPIs never jump) -->
+    <div id="status-bar" class="status hidden">
+      <span id="status-text"></span>
+    </div>
+
     <!-- =================================================================== -->
     <!-- CONTEXTUAL MIDDLE ZONE (AUTO-SWAPS ON ANY TAB CLICK IN EXCEL)       -->
     <!-- =================================================================== -->
@@ -268,7 +268,7 @@
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">DEAL DATA (JSON v1.3)</span>
+          <span class="section-label">DEAL DATA (JSON v1.5)</span>
           <span class="meta-text">AI-Ready</span>
         </div>
 
@@ -307,6 +307,31 @@
 
     <!-- CONTEXT: COSTS (Exact Costs Tab Section Order!) -->
     <div id="ctx-costs" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">SELECTED COST ROW</span>
+          <span id="cost-row-meta" class="meta-text">Click any cost row</span>
+        </div>
+        <div id="cost-row-label" class="crow-label">Select a line item on the Costs sheet</div>
+        <div class="row-actions">
+          <button id="btn-crow-up" class="btn btn-secondary btn-sm" type="button" disabled>&uarr; Move Up</button>
+          <button id="btn-crow-down" class="btn btn-secondary btn-sm" type="button" disabled>&darr; Move Down</button>
+        </div>
+        <div class="row-actions">
+          <button id="btn-crow-ins-above" class="btn btn-ghost btn-sm" type="button" disabled>+ Insert Above</button>
+          <button id="btn-crow-ins-below" class="btn btn-ghost btn-sm" type="button" disabled>+ Insert Below</button>
+        </div>
+        <button id="btn-crow-del" class="btn btn-ghost btn-sm btn-danger-ghost" type="button" disabled>&times; Remove Row</button>
+        <div id="crow-del-confirm" class="warn-box hidden">
+          <div class="warn-title">Confirm Row Removal</div>
+          <div id="crow-del-msg" class="confirm-text"></div>
+          <div class="confirm-actions">
+            <button id="btn-crow-del-yes" class="btn btn-danger btn-sm" type="button">Remove Row</button>
+            <button id="btn-crow-del-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+      </section>
+
       <section class="card">
         <div class="card-hdr">
           <span class="section-label">COST LINE MANAGER</span>
@@ -385,7 +410,7 @@
         <p class="hint-text">Copies GL &amp; Description as text and links Qty, Rate, S-Curve &amp; Escalate as live <strong>mint-green</strong> formulas.</p>
         <div class="field">
           <span class="field-lbl">Sync Scope</span>
-          <div class="seg">
+          <div class="seg seg-3">
             <button id="btn-sf-scope-g" class="seg-btn" type="button">Global</button>
             <button id="btn-sf-scope-s" class="seg-btn" type="button">Stages</button>
             <button id="btn-sf-scope-both" class="seg-btn active" type="button">Both</button>
@@ -565,7 +590,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.16.1</span>
+      <span>xFEASO v0.17</span>
       <span>&middot;</span>
       <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
       <span>&middot;</span>
@@ -573,6 +598,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.16.1"></script>
+  <script src="app.js?v=0.17"></script>
 </body>
 </html>

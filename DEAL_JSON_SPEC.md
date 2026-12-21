@@ -233,3 +233,14 @@ All existing `v1.0`–`v1.3` JSON deal files import cleanly into `v31`. Exportin
   }
   ```
 * **`revenue.stages[].settle_freq`** & **`revenue.superlots[].settle_freq`**: `"M"` (default), `"Q"` (Quarterly), or `"A"` (Annual), stored in visible `Revenue` Col `P` (between `Month 1 settle (%)` and `Escalate`; cols `Q..Y` shifted right by 1, `Parent Parcel` is now Col `U`).
+
+---
+
+## LGA Council Rates & UX Additions (`v32` / Sidebar `v0.17` / Schema `v1.5` — Backwards Compatible with `v1.0`–`v1.4`)
+
+All existing `v1.0`–`v1.4` JSON deal files import cleanly into `v32`. Exporting from `v32` sets `meta.schema_version` to `"1.5"` and adds:
+
+* **`setup.lga`** (`Setup!C19`): Local Government Area name filtered by `setup.state` from `Lists!AW4:AZ90` (87 curated Australian growth-corridor LGAs + `<STATE> – State Default`). When `setup.cr_rate` is omitted on import, `Setup!C40` retains its live mint-green `LGA_Rate` benchmark lookup formula; overtyping stores a cream manual rate.
+* `Setup` rows `20..42` shifted down by 1 row to `21..43` (GST `C22/C24/C25`, Land Tax `C31/C33`, Council Rates `C38/C40`). Backwards compatibility with `v18`–`v31` templates is handled automatically via `getSetupLayout()`.
+* `Loans`: Fixed `Nil (unsecured)` `#VALUE!`, added grey-out conditional formatting on inactive `S14:S33` / `N14:N33` / `Q14:Q33`, and custom Data Validation on `S14:S33` (`$F14="Fixed amount"`).
+* `Costs`: Legacy row-count selector rows (`9, 34, 126, 149, 257, 258, 564, 565, 871, 872, 1178, 1214, 1251, 1252`) hidden permanently; managed via the sidebar Costs Row Manager & Cost Line Manager.
