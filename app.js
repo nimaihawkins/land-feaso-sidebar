@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Context-Sensitive Office.js Sidebar (v0.21)
+ * xFEASO — Context-Sensitive Office.js Sidebar (v0.22)
  * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
  * - DF Purple (Feasibility) / DM Pink (Live) Project Mode Bar
  * - Horizon in Years (1-20) + Auto-Expand, 10-Yr Complex Escalation & Escalate (N/S/R)
@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.21";
+const SIDEBAR_VERSION = "0.22";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -61,6 +61,10 @@ let pendingLotSyncPlan = null;
 let selectedStageIdx = 1;
 let cachedStageList = [];
 let setupSelTimer = null;
+let setupStageRenameTimer = null;
+let pendingStageRename = false;
+let costsParcelTimer = null;
+let pendingParcelRename = false;
 let pendingRemoveStageIdx = null;
 let selectedCostRow = null;
 let costSelTimer = null;
@@ -194,7 +198,7 @@ async function checkSidebarVersion() {
     const data = await res.json();
     const latest = String(data?.version || "").trim();
     if (latest && latest !== SIDEBAR_VERSION) {
-      const key = `nhfeaso_reloaded_${latest}`;
+      const key = `xfeaso_reloaded_${latest}`;
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, "1");
         location.replace(`${location.pathname}?v=${encodeURIComponent(latest)}`);
@@ -204,7 +208,10 @@ async function checkSidebarVersion() {
 }
 
 function wireUI() {
-  $("btn-settings").addEventListener("click", () => openPreferencesDialog("model"));
+  $("btn-settings").addEventListener("click", () => {
+    if (settingsOpen && !prefDialog) { setSettingsOpen(false); return; }
+    openPreferencesDialog("model");
+  });
   $("btn-settings-back").addEventListener("click", () => setSettingsOpen(false));
   $("btn-open-links-settings").addEventListener("click", () => openPreferencesDialog("links"));
   $("btn-setup-open-settings").addEventListener("click", () => openPreferencesDialog("model"));
@@ -579,12 +586,19 @@ async function attachWorkbookListeners() {
     });
   } catch (_) {}
 
-  // 4. Setup!L22:L71 stage lot count watcher + Setup!C7 State->LGA auto-reset watcher
+  // 4. Setup!H22:H71 stage name rename cascade + L22:L71 lot count watcher + C7 State->LGA auto-reset watcher
   try {
     await Excel.run(async (ctx) => {
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       wsSet.onChanged.add((evt) => {
-        if (busy || !evt || !evt.address) return;
+        if (!evt || !evt.address) return;
+        if (addressIntersectsRange(evt.address, "H", 22, 71)) {
+          if (busy) { pendingStageRename = true; return; }
+          clearTimeout(setupStageRenameTimer);
+          setupStageRenameTimer = setTimeout(() => handleSetupStageRename(), 180);
+          return;
+        }
+        if (busy) return;
         if (isV32Lga && addressIntersectsRange(evt.address, "C", 7, 7)) {
           setTimeout(() => handleSetupStateChange(), 180);
           return;
@@ -598,15 +612,17 @@ async function attachWorkbookListeners() {
     });
   } catch (_) {}
 
-  // 5. Costs!C35,C46,...,C112 parcel name rename watcher -> cascade to manual Revenue!T7:T56 & T62:T111
+  // 5. Costs!C35,C46,...,C112 parcel name rename watcher -> cascade to manual Revenue!U7:U56 & U62:U111
   try {
     await Excel.run(async (ctx) => {
       const wsC = ctx.workbook.worksheets.getItem("Costs");
       wsC.onChanged.add((evt) => {
-        if (busy || !isV27InlineLand || !evt || !evt.address) return;
+        if (!isV27InlineLand || !evt || !evt.address) return;
         const parcelRows = [35, 46, 57, 68, 79, 90, 101, 112];
         if (parcelRows.some((r) => addressIntersectsRange(evt.address, "C", r, r))) {
-          setTimeout(() => handleCostsParcelRename(), 150);
+          if (busy) { pendingParcelRename = true; return; }
+          clearTimeout(costsParcelTimer);
+          costsParcelTimer = setTimeout(() => handleCostsParcelRename(), 180);
         }
       });
       await ctx.sync();
@@ -873,7 +889,7 @@ function buildSettingsSnapshot(initialTab = null) {
   }
   return {
     initialTab,
-    templateLabel: $("tpl-ver").textContent || "v36",
+    templateLabel: $("tpl-ver").textContent || "v37",
     projectTitle: $("project-subtitle").textContent || "xFEASO",
     horizon: selectedHorizon,
     autoExpandHorizon,
@@ -885,11 +901,13 @@ function buildSettingsSnapshot(initialTab = null) {
     dutyAgg: currentDutyAgg,
     parcels: cachedParcelsSnapshot,
     gstCategories,
+    isV24CostGST,
     gstTreat: currentGstTreat,
     gstRateText: fmtPercent(currentGstRate),
     tieToLots: isRevenueTiedToLots,
     swCached: Boolean(navigator.serviceWorker && navigator.serviceWorker.controller),
     status: $("status-text").textContent || "Ready",
+    statusKind: ($("status-bar")?.className || "").includes("ok") ? "ok" : ($("status-bar")?.className || "").includes("err") ? "err" : "",
   };
 }
 
@@ -1773,35 +1791,35 @@ async function applyHorizon(h, isAuto = false) {
     await Excel.run(async (ctx) => {
       const app = ctx.workbook.application;
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
-      if (isV34CritPath) {
-    const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
-    const rM = wsCP.getRange("G17").load("values");
-    const rSM = wsCP.getRange("K6").load("values");
-    await ctx.sync();
-    syncCriticalPathCols(wsCP, nStages, horizon, String(rM.values[0][0] || "Basic"), String(rSM.values[0][0] || "Global"));
-  }
-  if (isV35Cashflow) {
-    const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
-    const rCF = wsCF.getRange("C5:E5").load("values");
-    await ctx.sync();
-    const stgVal = String(rCF.values[0][0] || "All stages").trim();
-    const vVal = String(rCF.values[0][2] || "GL").trim();
-    if (vVal !== "Line") {
-      syncCashflowStageBreakdown(wsCF, stgVal, nStages);
-    }
-  }
+      const wsCP = isV34CritPath ? ctx.workbook.worksheets.getItem("Critical Path") : null;
+      const wsCF = isV35Cashflow ? ctx.workbook.worksheets.getItem("Cashflow") : null;
+      const rCPm = isV34CritPath ? wsCP.getRange("G17").load("values") : null;
+      const rCPSm = isV34CritPath ? wsCP.getRange("K6").load("values") : null;
+      const rCF5 = isV35Cashflow ? wsCF.getRange("C5:E5").load("values") : null;
+      if (isV34CritPath || isV35Cashflow) await ctx.sync();
 
-  const monthSheets = [
+      const monthSheets = [
         { ws: ctx.workbook.worksheets.getItem("Calc"), nm: "Calc", firstCol: 11 },
         { ws: ctx.workbook.worksheets.getItem("Funding"), nm: "Funding", firstCol: 11 },
-        { ws: ctx.workbook.worksheets.getItem("Cashflow"), nm: "Cashflow", firstCol: 11 },
+        { ws: wsCF || ctx.workbook.worksheets.getItem("Cashflow"), nm: "Cashflow", firstCol: 11 },
         { ws: ctx.workbook.worksheets.getItem("Loans"), nm: "Loans", firstCol: 11 },
         { ws: ctx.workbook.worksheets.getItem("Gantt"), nm: "Gantt", firstCol: 8 },
       ];
 
       await runWithManualCalc(ctx, async () => {
         try { wsSet.protection.unprotect(); } catch (_) {}
+        if (wsCP) { try { wsCP.protection.unprotect(); } catch (_) {} }
         for (const ms of monthSheets) { try { ms.ws.protection.unprotect(); } catch (_) {} }
+        if (wsCP) {
+          syncCriticalPathCols(wsCP, currentNStages, targetH, String(rCPm.values[0][0] || "Basic"), String(rCPSm.values[0][0] || "Global"));
+        }
+        if (wsCF) {
+          const stgVal = String(rCF5.values[0][0] || "All stages").trim();
+          const vVal = String(rCF5.values[0][2] || "GL").trim();
+          if (vVal !== "Line") {
+            syncCashflowStageBreakdown(wsCF, stgVal, currentNStages);
+          }
+        }
 
         wsSet.getRange("C17").values = [[targetH]];
         syncSetupEscCols(wsSet, selectedEscMode, targetH);
@@ -1862,10 +1880,11 @@ async function applyProjectMode(mode) {
       await ctx.sync();
     });
 
+    const liveColsLbl = getCostCols().liveCols;
     setStatus(
       isLive
-        ? `Live mode enabled (Actuals, Cost Report & Costs O:P shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
-        : `Feasibility mode enabled (Actuals, Cost Report & Costs O:P hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
+        ? `Live mode enabled (Actuals, Cost Report & Costs ${liveColsLbl} shown) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        : `Feasibility mode enabled (Actuals, Cost Report & Costs ${liveColsLbl} hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
       "ok"
     );
     refreshKpisOnly();
@@ -1900,11 +1919,11 @@ async function applyEscalationMode(mode) {
       await ctx.sync();
     });
 
-    const yrs = selectedHorizon >= 240 ? "20" : "10";
+    const maxYrs = isV35Cashflow ? 10 : (selectedHorizon >= 240 ? 20 : 10);
     setStatus(
       target === "Complex"
-        ? `Complex Escalation active (Years 1–${yrs} matrix expanded) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
-        : `Simple Escalation active (Years 7–20 hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
+        ? `Complex Escalation active (Years 1–${maxYrs} matrix expanded) in ${((performance.now() - t0) / 1000).toFixed(1)}s`
+        : `Simple Escalation active (Years 7–${maxYrs} hidden) in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
       "ok"
     );
     refreshKpisOnly();
@@ -1919,7 +1938,7 @@ async function copySimpleToEscalationMatrix() {
   if (!inExcel || !isV23ProtoA || busy) return;
   busy = true;
   const t0 = performance.now();
-  setStatus("Filling 6×20 Escalation Matrix from Simple rates...");
+  setStatus(`Filling 6×${isV35Cashflow ? 10 : 20} Escalation Matrix from Simple rates...`);
   try {
     let cRate = 0.03, rRate = 0.03;
     await Excel.run(async (ctx) => {
@@ -2127,9 +2146,194 @@ async function applyLandMode(mode) {
   }
 }
 
-async function handleCostsParcelRename() {
-  if (!inExcel || busy || !isV27InlineLand) return;
+async function handleSetupStageRename() {
+  if (!inExcel || busy) { pendingStageRename = true; return; }
   busy = true;
+  pendingStageRename = false;
+  try {
+    let summaryMsg = "";
+    let didRename = false;
+    let needLineRebuild = false;
+    let nextStagesSnapshot = null;
+
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsLi = ctx.workbook.worksheets.getItem("Lists");
+      const wsLo = ctx.workbook.worksheets.getItem("Lots");
+      const wsA = ctx.workbook.worksheets.getItem("Actuals");
+      const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
+      const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
+      const wsLn = ctx.workbook.worksheets.getItem("Loans");
+
+      const rN = wsSet.getRange("H20").load("values");
+      const rHL = wsSet.getRange("H22:L71").load("values");
+      const rPrev = wsLi.getRange("AH4:AH53").load("values");
+      await ctx.sync();
+
+      const nStg = Math.max(1, Math.min(50, Number(rN.values[0][0]) || currentNStages || 10));
+      const newNames50 = Array.from({ length: 50 }, (_, i) => {
+        const raw = String((rHL.values[i] && rHL.values[i][0]) ?? "").trim();
+        return raw || `Stage ${i + 1}`;
+      });
+      const prevAny = rPrev.values.some((r) => String(r[0] || "").trim() !== "");
+      const oldNames50 = Array.from({ length: 50 }, (_, i) => {
+        if (prevAny) {
+          const pv = String((rPrev.values[i] && rPrev.values[i][0]) ?? "").trim();
+          if (pv) return pv;
+        }
+        return (cachedStageList[i] && cachedStageList[i].name) ? cachedStageList[i].name : `Stage ${i + 1}`;
+      });
+
+      // Duplicate active stage name guard
+      const seen = new Set();
+      for (let i = 0; i < nStg; i++) {
+        const low = newNames50[i].toLowerCase();
+        if (seen.has(low)) {
+          setStatus(`Duplicate stage name "${newNames50[i]}" — rename cascade aborted to protect lots.`, "err");
+          return;
+        }
+        seen.add(low);
+      }
+
+      const renames = [];
+      for (let i = 0; i < nStg; i++) {
+        if (oldNames50[i].toLowerCase() !== newNames50[i].toLowerCase() || oldNames50[i] !== newNames50[i]) {
+          // Ignore transient blank clear when user is mid-edit
+          const rawCell = String((rHL.values[i] && rHL.values[i][0]) ?? "").trim();
+          if (!rawCell) continue;
+          renames.push({ idx: i + 1, oldName: oldNames50[i], newName: newNames50[i] });
+        }
+      }
+
+      nextStagesSnapshot = Array.from({ length: nStg }, (_, i) => ({
+        idx: i + 1,
+        name: newNames50[i],
+        lots: Number((rHL.values[i] && rHL.values[i][4]) || 0),
+      }));
+
+      if (renames.length === 0) return;
+
+      const endR = lotsEndRow();
+      const rLotB = wsLo.getRange(`B10:B${endR}`).load(["values", "formulas"]);
+      const rLotB8 = wsLo.getRange("B8").load("values");
+      const rActE = wsA.getRange("E8:E5007").load(["values", "formulas"]);
+      const rActE6 = wsA.getRange("E6").load("values");
+      const rCf5 = wsCF.getRange("C5:E5").load("values");
+      const rCrD7 = wsCR.getRange("D7").load(["values", "formulas"]);
+      const rLnE = wsLn.getRange("E14:E33").load(["values", "formulas"]);
+      await ctx.sync();
+
+      const renameMap = new Map(renames.map((rn) => [rn.oldName.toLowerCase(), rn]));
+      let lotHits = 0, actHits = 0, extraHits = 0;
+
+      const mapCol = (rg, counterFn) => {
+        let changed = false;
+        const out = rg.values.map((row, idx) => {
+          const f = String((rg.formulas[idx] && rg.formulas[idx][0]) || "");
+          if (f.startsWith("=")) return [f];
+          const v = String(row[0] ?? "").trim();
+          const hit = renameMap.get(v.toLowerCase());
+          if (hit && v !== hit.newName) {
+            changed = true;
+            counterFn();
+            return [hit.newName];
+          }
+          return [rg.formulas[idx][0] ?? ""];
+        });
+        return { changed, out };
+      };
+
+      const lotPatch = mapCol(rLotB, () => { lotHits++; });
+      const actPatch = mapCol(rActE, () => { actHits++; });
+
+      const curLotB8 = String(rLotB8.values[0][0] || "").trim();
+      const lotB8Hit = renameMap.get(curLotB8.toLowerCase());
+      const curActE6 = String(rActE6.values[0][0] || "").trim();
+      const actE6Hit = renameMap.get(curActE6.toLowerCase());
+      const curCfC5 = String(rCf5.values[0][0] || "").trim();
+      const curCfView = String(rCf5.values[0][2] || "GL").trim();
+      const cfHit = renameMap.get(curCfC5.toLowerCase());
+      const curCrF = String(rCrD7.formulas[0][0] || "");
+      const curCrV = String(rCrD7.values[0][0] || "").trim();
+      const crHit = (!curCrF.startsWith("=")) ? renameMap.get(curCrV.toLowerCase()) : null;
+
+      let lnChanged = false;
+      const lnOut = rLnE.values.map((row, idx) => {
+        const f = String((rLnE.formulas[idx] && rLnE.formulas[idx][0]) || "");
+        if (f.startsWith("=")) return [f];
+        const v = String(row[0] ?? "").trim();
+        const hit = renameMap.get(v.toLowerCase());
+        if (hit) {
+          lnChanged = true;
+          extraHits++;
+          return [`=INDEX(StgName,${hit.idx})`];
+        }
+        return [rLnE.formulas[idx][0] ?? ""];
+      });
+
+      const toUnprotect = ["Lists"];
+      if (lotPatch.changed || lotB8Hit) toUnprotect.push("Lots");
+      if (actPatch.changed || actE6Hit) toUnprotect.push("Actuals");
+      if (cfHit) toUnprotect.push("Cashflow");
+      if (crHit) toUnprotect.push("Cost Report");
+      if (lnChanged) toUnprotect.push("Loans");
+
+      const prot = await unprotectSheets(ctx, toUnprotect);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        if (lotPatch.changed) wsLo.getRange(`B10:B${endR}`).formulas = lotPatch.out;
+        if (lotB8Hit) { wsLo.getRange("B8").values = [[lotB8Hit.newName]]; extraHits++; }
+        if (actPatch.changed) wsA.getRange("E8:E5007").formulas = actPatch.out;
+        if (actE6Hit) { wsA.getRange("E6").values = [[actE6Hit.newName]]; extraHits++; }
+        if (cfHit) { wsCF.getRange("C5").values = [[cfHit.newName]]; extraHits++; }
+        if (crHit) { wsCR.getRange("D7").values = [[crHit.newName]]; extraHits++; }
+        if (lnChanged) wsLn.getRange("E14:E33").formulas = lnOut;
+        wsLi.getRange("AH4:AH53").values = newNames50.map((nm) => [nm]);
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+
+      didRename = true;
+      needLineRebuild = isV35Cashflow && curCfView === "Line";
+      const parts = [];
+      if (lotHits > 0) parts.push(`${lotHits} lot${lotHits === 1 ? "" : "s"}`);
+      if (actHits > 0) parts.push(`${actHits} actual${actHits === 1 ? "" : "s"}`);
+      if (cfHit) parts.push("Cashflow filter");
+      if (extraHits > (cfHit ? 1 : 0)) parts.push("links");
+      const label = renames.length === 1
+        ? `Renamed "${renames[0].oldName}" -> "${renames[0].newName}"`
+        : `Renamed ${renames.length} stages`;
+      summaryMsg = parts.length > 0 ? `${label} (synced ${parts.join(", ")})` : label;
+    });
+
+    if (nextStagesSnapshot) {
+      currentNStages = nextStagesSnapshot.length;
+      cachedStageList = nextStagesSnapshot;
+      renderStageManagerUI();
+    }
+    if (didRename) {
+      if (summaryMsg) setStatus(summaryMsg, "ok");
+      busy = false;
+      await refreshLivePanelStatus();
+      if (needLineRebuild) await applyCashflowView("Line");
+      refreshKpisOnly();
+      return;
+    }
+  } catch (err) {
+    setStatus(`Stage rename sync failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+    if (pendingStageRename) {
+      pendingStageRename = false;
+      setTimeout(() => handleSetupStageRename(), 200);
+    }
+  }
+}
+
+async function handleCostsParcelRename() {
+  if (!inExcel || !isV27InlineLand) return;
+  if (busy) { pendingParcelRename = true; return; }
+  busy = true;
+  pendingParcelRename = false;
   try {
     let updatedCount = 0;
     let lastMsg = "";
@@ -2145,10 +2349,12 @@ async function handleCostsParcelRename() {
       const nextNames = rNames.map((rg, i) => String(rg.values[0][0] || `Parcel ${i + 1}`).trim());
       const renames = [];
       for (let i = 0; i < 8; i++) {
+        const raw = String(rNames[i].values[0][0] || "").trim();
+        if (!raw) continue;
         const oldN = String(cachedParcelNames[i] || `Parcel ${i + 1}`).trim();
         const newN = nextNames[i];
-        if (oldN && newN && oldN.toLowerCase() !== newN.toLowerCase()) {
-          renames.push([oldN, newN]);
+        if (oldN && newN && oldN !== newN) {
+          renames.push({ oldN, newN, pIdx: i });
         }
       }
       cachedParcelNames = nextNames;
@@ -2163,9 +2369,9 @@ async function handleCostsParcelRename() {
           if (f.startsWith("=")) {
             out.push([f]);
           } else {
-            const hit = renames.find(([o]) => o.toLowerCase() === v.toLowerCase());
+            const hit = renames.find((rn) => rn.oldN.toLowerCase() === v.toLowerCase());
             if (hit) {
-              out.push([hit[1]]);
+              out.push([`=Costs!$C$${35 + hit.pIdx * 11}`]);
               changed = true;
               updatedCount++;
             } else {
@@ -2187,13 +2393,23 @@ async function handleCostsParcelRename() {
         try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
         if (wasManual) app.calculate(Excel.CalculationType.recalculate);
       });
-      lastMsg = `Updated "${renames[0][0]}" -> "${renames[0][1]}" on ${updatedCount} Revenue row${updatedCount === 1 ? "" : "s"}`;
+      lastMsg = renames.length === 1
+        ? `Linked "${renames[0].oldN}" -> "${renames[0].newN}" on ${updatedCount} Revenue row${updatedCount === 1 ? "" : "s"}`
+        : `Updated ${renames.length} parcel names on ${updatedCount} Revenue rows`;
     });
-    if (lastMsg) setStatus(lastMsg, "ok");
+    if (lastMsg) {
+      setStatus(lastMsg, "ok");
+      refreshKpisOnly();
+    }
     pushSettingsSnapshot();
-  } catch (_) {
+  } catch (err) {
+    setStatus(`Parcel rename sync failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
+    if (pendingParcelRename) {
+      pendingParcelRename = false;
+      setTimeout(() => handleCostsParcelRename(), 200);
+    }
   }
 }
 
@@ -2361,6 +2577,7 @@ async function applyContingencyMethod(contMeth) {
       try { wsSet.protection.unprotect(); } catch (_) {}
       if (!hasV22Row65) { try { wsC.protection.unprotect(); } catch (_) {} }
 
+      if (isV23ContOnCosts) return;
       wsSet.getRange("C38").values = [[contMeth]];
 
       if (!hasV22Row65) {
@@ -3167,7 +3384,9 @@ async function applyStagesCount() {
 
     currentNStages = nStages;
     setStatus(`Active stages set to ${nStages} in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
-    refreshKpisOnly();
+    busy = false;
+    await refreshDashboard(true);
+    return;
   } catch (err) {
     setStatus(`Stage update failed: ${friendlyErr(err)}`, "err");
   } finally {
@@ -3604,8 +3823,7 @@ async function transformStages({ mode, stageIdx }) {
           }
         }
         if (removedHit) {
-          newLnCE[i][0] = "Removed Stage";
-          newLnCE[i][2] = "";
+          newLnCE[i][2] = "Nil (unsecured)";
           loansDirty = true;
         }
       }
@@ -3634,7 +3852,9 @@ async function transformStages({ mode, stageIdx }) {
       if (hasAnyLotRows) {
         const rebuilt = [];
         for (let j = 0; j < newN; j++) {
-          const nmLow = String(newSetH[j][0] || "").trim().toLowerCase();
+          const oldSlot = newSlots[j];
+          const dispNm = oldSlot !== null ? String(oldStageNames[oldSlot - 1] || "") : String(newSetH[j][0] || "");
+          const nmLow = dispNm.trim().toLowerCase();
           const bkt = lotBuckets.get(nmLow);
           if (bkt && bkt.length > 0) {
             if (rebuilt.length > 0) rebuilt.push(["", "", "", "", "", "", "", ""]);
@@ -3726,6 +3946,20 @@ async function transformStages({ mode, stageIdx }) {
       if (lotsDirty) {
         await rebuildSubStageListInContext(ctx, true);
       }
+      // Keep Lists!AH4:AH53 shadow list in sync with transformed stage names
+      try {
+        const wsLiSync = ctx.workbook.worksheets.getItem("Lists");
+        try { wsLiSync.protection.unprotect(); } catch (_) {}
+        const syncNames50 = Array.from({ length: 50 }, (_, j) => {
+          if (j < newN) {
+            const os = newSlots[j];
+            return [os !== null ? String(oldStageNames[os - 1] || `Stage ${j + 1}`) : String(newSetH[j][0] || `Stage ${j + 1}`)];
+          }
+          return [`Stage ${j + 1}`];
+        });
+        wsLiSync.getRange("AH4:AH53").values = syncNames50;
+        try { wsLiSync.protection.protect(protectOptsFor("Lists")); } catch (_) {}
+      } catch (_) {}
       await reprotectSheets(ctx, protState);
 
       nextSelected = followStage;
@@ -3851,6 +4085,18 @@ async function resetLotsRow8Filters() {
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
+      try {
+        const wsCFReset = ctx.workbook.worksheets.getItem("Cashflow");
+        wsCFReset.getRange("C5").values = [["All stages"]];
+      } catch (_) {}
+      try {
+        const wsLiSync = ctx.workbook.worksheets.getItem("Lists");
+        const stg50 = Array.from({ length: 50 }, (_, i) => {
+          const stObj = (deal.setup.stages || []).find((s) => Number(s.idx) === i + 1);
+          return [stObj && stObj.name ? String(stObj.name).trim() : `Stage ${i + 1}`];
+        });
+        wsLiSync.getRange("AH4:AH53").values = stg50;
+      } catch (_) {}
       wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
       try { wsLo.protection.protect(protectOptsFor("Lots")); } catch (_) {}
       app.calculate(Excel.CalculationType.recalculate);
@@ -4455,6 +4701,18 @@ async function populateLotsFromRevenue() {
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
+      try {
+        const wsCFReset = ctx.workbook.worksheets.getItem("Cashflow");
+        wsCFReset.getRange("C5").values = [["All stages"]];
+      } catch (_) {}
+      try {
+        const wsLiSync = ctx.workbook.worksheets.getItem("Lists");
+        const stg50 = Array.from({ length: 50 }, (_, i) => {
+          const stObj = (deal.setup.stages || []).find((s) => Number(s.idx) === i + 1);
+          return [stObj && stObj.name ? String(stObj.name).trim() : `Stage ${i + 1}`];
+        });
+        wsLiSync.getRange("AH4:AH53").values = stg50;
+      } catch (_) {}
       wsLo.getRange(`10:${lotsEndRow()}`).rowHidden = false;
       wsLo.getRange(`B10:F${lotsEndRow()}`).values = aBF;
       wsLo.getRange(`H10:H${lotsEndRow()}`).values = aH;
@@ -5378,7 +5636,7 @@ async function exportDealJSON() {
       try {
         const handle = await window.showSaveFilePicker({
           suggestedName,
-          types: [{ description: "NH Feaso Deal JSON", accept: { "application/json": [".json"] } }],
+          types: [{ description: "xFEASO Deal JSON", accept: { "application/json": [".json"] } }],
         });
         const writable = await handle.createWritable();
         await writable.write(jsonText);
@@ -5425,7 +5683,7 @@ function estimateCostBlockTotal(deal, rowsKey, gKey, rKey, catKey = null) {
   const revStages = (deal.revenue && deal.revenue.stages) || [];
   const totLots = revStages.reduce((a, s) => a + (Number(s.lots) || 0), 0);
   const isInc = catKey && normGstBasis(deal.costs?.gst_basis?.[catKey]) === "Inc GST";
-  const defGst = (catKey && COST_SECTIONS[catKey]?.defaultGst) || "Y";
+  const defGst = (catKey && getCostSections()[catKey]?.defaultGst) || "Y";
 
   let total = 0;
   for (const row of rows) {
@@ -5438,7 +5696,7 @@ function estimateCostBlockTotal(deal, rowsKey, gKey, rKey, catKey = null) {
         qty = Number((revStages[stgIdx] || {}).lots) || 0;
       } else qty = totLots;
     } else if (Number.isFinite(Number(row.qty))) qty = Number(row.qty);
-    const gstDiv = isInc && normGstFlag(row.gst, defGst) === "Y" ? 1.1 : 1;
+    const gstDiv = isInc && normGstFlag(row.gst, defGst) === "Y" ? (1 + (Number(currentGstRate) || 0.1)) : 1;
     total += (qty * amt) / gstDiv;
   }
   return total;
@@ -5526,7 +5784,7 @@ async function stageImportFile(file) {
     try {
       const parsed = JSON.parse(String(reader.result || ""));
       if (!parsed || !parsed.setup || !parsed.costs || !parsed.revenue) {
-        setStatus("Not a valid NH Feaso Deal JSON file (missing setup/costs/revenue).", "err");
+        setStatus("Not a valid xFEASO Deal JSON file (missing setup/costs/revenue).", "err");
         return;
       }
       pendingDeal = parsed;
@@ -5904,6 +6162,7 @@ async function importDealJSON(deal) {
       if (v31) wsR.getRange("P7:P56").values = rvP;
       if (rv.tie_to_lots === true) {
         const setLF = Array.from({ length: 50 }, (_, i) => [`=IF(ROW()-21<=In_NStages,COUNTIF(Lot_Stage,H${22 + i}),"")`]);
+        const revEF = Array.from({ length: 50 }, (_, i) => [`=IF(Setup!L${22 + i}="","",Setup!L${22 + i})`]);
         const revFGF = Array.from({ length: 50 }, (_, i) => {
           const rn = 7 + i;
           return [
@@ -5913,6 +6172,7 @@ async function importDealJSON(deal) {
         });
         wsSet.getRange("L22:L71").formulas = setLF;
         wsSet.getRange("L22:L71").format.protection.locked = true;
+        wsR.getRange("E7:E56").formulas = revEF;
         wsR.getRange("F7:G56").formulas = revFGF;
         wsR.getRange("F7:G56").format.protection.locked = true;
         wsR.getRange(contOnCosts ? "C4" : "D4").values = [["TIED TO LOTS"]];
@@ -5926,7 +6186,7 @@ async function importDealJSON(deal) {
 
       const nSup = Number(rv.num_superlots) || 0;
       setOne(wsR, "F60", nSup);
-      for (const col of ["E", "G", "J", "L", "O"]) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
+      for (const col of ["C", "E", "G", "J", "L", "M", "O", "P", "Q", "S", "U", "V"]) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
       const supPFreq = Array.from({ length: 50 }, () => ["M"]);
       for (const sl of rv.superlots || []) {
         const idx = Number(sl.idx);
@@ -6020,10 +6280,14 @@ async function importDealJSON(deal) {
             if (ar.notes !== undefined) setOne(wsC, `R${rk}`, ar.notes);
           }
         }
-        const p1Name = String((lpObj.parcels || []).find((p) => Number(p.idx) === 1)?.name || "Parcel 1").trim();
+        const parcelList = lpObj.parcels || [];
         const toParcelFormula = (rawName) => {
           const s = String(rawName || "").trim();
-          if (!s || s === p1Name || s === "Parcel 1") return "=Costs!$C$35";
+          if (!s || s === "Parcel 1") return "=Costs!$C$35";
+          const hit = parcelList.find((p) => String(p.name || "").trim().toLowerCase() === s.toLowerCase());
+          if (hit && Number(hit.idx) >= 1 && Number(hit.idx) <= 8) {
+            return `=Costs!$C$${35 + (Number(hit.idx) - 1) * 11}`;
+          }
           return s;
         };
         const stgP = Array.from({ length: 50 }, () => ["=Costs!$C$35"]);
@@ -6266,6 +6530,18 @@ async function importDealJSON(deal) {
       wsLo.getRange("B8").values = [["All Stages"]];
       wsLo.getRange("C8").values = [["All Sub Stages"]];
       wsLo.getRange("J8").values = [["All Statuses"]];
+      try {
+        const wsCFReset = ctx.workbook.worksheets.getItem("Cashflow");
+        wsCFReset.getRange("C5").values = [["All stages"]];
+      } catch (_) {}
+      try {
+        const wsLiSync = ctx.workbook.worksheets.getItem("Lists");
+        const stg50 = Array.from({ length: 50 }, (_, i) => {
+          const stObj = (deal.setup.stages || []).find((s) => Number(s.idx) === i + 1);
+          return [stObj && stObj.name ? String(stObj.name).trim() : `Stage ${i + 1}`];
+        });
+        wsLiSync.getRange("AH4:AH53").values = stg50;
+      } catch (_) {}
       wsLo.getRange(`10:${dstLotsEnd}`).rowHidden = false;
       wsLo.getRange(`B10:F${dstLotsEnd}`).values = aBF;
       wsLo.getRange(`H10:H${dstLotsEnd}`).values = aH;
@@ -6493,29 +6769,21 @@ async function jumpToSheet(sheetName) {
 
 async function copyAiImportPrompt() {
   const prompt = [
-    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file (schema_version: \"1.8\").",
+    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file compatible with xFEASO importer v1.8.",
     "",
-    "Output ONLY valid JSON (no markdown fences, no commentary) matching these exact top-level keys:",
-    "- schema_version: \"1.8\"",
-    "- setup: { project_name, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga (optional AU LGA name matching Lists!AX or \"<STATE> \u2013 State Default\"), start_date (YYYY-MM-DD), horizon_months (12..240, default 120), mode (\"FEASIBILITY\"|\"LIVE\"), escalation_mode (\"Simple\"|\"Complex\"), escalation_matrix (6x10 yrs; Yrs 11-20 carry forward Yr 10), gst_treatment, target_margin (decimal, e.g. 0.20), num_stages, escalation_simple: { revenue, prof, civil, stat, mkt, hold } }",
-    "- critical_path: { assumptions: { presale_m, sales_rate, presale_pct, const_m, da_m, cs_m, prof_pct, stat_m_prior, buf_m, mode (\"Basic\"|\"Detailed\"), sales_rate_mode (\"Global\"|\"By Year\"|\"By Stage\"), qps_link (\"Y\"|\"N\"), qps_lead_mode (\"Auto\"|\"Manual\"), qps_lead_m }, sales_by_year: [20 numbers or null], stage_matrix: [{ idx, sales_rate?, presale_pct?, da_m?, buf_m?, const_m?, cs_m?, prof_pct?, stat_m_prior?, qps_lead_m? }], qps_aligned_lead: [{ idx, lead_m }] }",
-    "- stages: array of { name, lots, avg_size_sqm, avg_price_inc_gst, presale_start_m, settle_start_m, settle_span_m, month1_settle_pct, freq (\"M\"|\"Q\"|\"A\"), escalate (\"N\"|\"S\"|\"R\") }",
-    "- superlots: array (optional) of { name, area_sqm, price_inc_gst, presale_start_m, settle_start_m, settle_span_m, freq (\"M\"|\"Q\"|\"A\"), escalate (\"N\"|\"S\"|\"R\") }",
-    "- costs: { gst_basis: { land, acq, prof, civil, stat, mkt, hold, bond } (each \"Ex GST\"|\"Inc GST\"), contingency: { method, rate, manual_override }, land_mode (\"Simple\"|\"Complex\"), sections: { land, acq, prof, civil, stat, mkt, hold, bond } }",
-    "  Each cost line uses: { gl_code, description, qty, unit_rate, basis (\"Fixed\"|\"Per Lot\"|\"Per m2\"|\"% Rev\" etc.), start_m, span_m, spread (\"M\"|\"Q\"|\"A\"|\"S\"|\"DS\"|\"Y\"|\"N\"), escalate (\"N\"|\"S\"|\"R\"), gst (\"Y\"|\"N\"), notes }.",
-    "- loans: array (optional) of { name, security, limit_test (\"LCR\"|\"LVR\"|\"Fixed Limit\"), limit_pct, fixed_limit, interest_rate, est_fee_pct, line_fee_pct }",
+    "Output ONLY valid JSON (no markdown fences, no commentary) using these exact top-level keys:",
+    "- meta: { schema_version: \"1.8\", exported_at: \"YYYY-MM-DDTHH:MM:SS\", source_workbook: \"Estate Master import\" }",
+    "- setup: { project_name, project_ref?, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga?, address?, start_date (YYYY-MM-DD), site_area_ha, nda_ha, target_margin (decimal e.g. 0.20), horizon_months (12..240, default 120), project_mode (\"FEASIBILITY\"|\"LIVE\"), num_stages (1..50), cost_esc_rate, cost_esc_start_m, rev_esc_rate, rev_esc_start_m, escalation_mode (\"Simple\"|\"Complex\"), escalation_matrix (optional 6x10 matrix), gst_treatment (\"Taxable Supply (Full GST)\"|\"Margin Scheme\"|\"GST-Free (Going Concern / Farmland)\"), cont_method, cont_rate, stages: [{ idx (1-based), name, lots, nda? }] }",
+    "- costs: { land_mode (\"Simple\"|\"Complex\"), land_price_inc_gst, gst_basis: { land, acq, prof, civil, stat, mkt, hold, bond } (each \"Ex GST\"|\"Inc GST\"), selectors: { land, acq, prof_g, prof_r, civil_g, civil_r, stat_g, stat_r, mkt, hold, bond_g, bond_r }, land_tranches: [{ idx, gl, desc, type, pct?, amt?, month }], acq_rows, prof_rows, civil_rows, stat_rows, mkt_rows, hold_rows, bond_rows, contingency: { method, rate, manual_override? } }",
+    "  Each cost row in *_rows uses: { idx (1-based), gl, desc, qty_basis (\"Fixed\"|\"Per Lot\"|\"Per m2\"|\"% Rev\" etc.), qty, amt, start_m, span, scurve (\"M\"|\"Q\"|\"A\"|\"S\"|\"DS\"), esc (\"N\"|\"S\"|\"R\"), gst (\"Y\"|\"N\"), fund_stg?, notes? }.",
+    "- revenue: { tie_to_lots (false unless lots[] supplied), stages: [{ idx (1-based), lots, avg_size, avg_price, presale_m?, settle_m, settle_span, m1_settle_pct?, settle_freq (\"M\"|\"Q\"|\"A\"), esc (\"N\"|\"S\"|\"R\"), gl?, parent_parcel? }], num_superlots, superlots: [{ idx, name, area_ha, price_ex_gst, presale_m?, settle_m, settle_span, settle_freq, esc, gl?, parent_parcel? }] }",
+    "- loans: { num_loans (0..20), facilities: [{ idx, name, type, security, limit_test, lcr?, lvr?, fixed_limit?, rate_basis, rate, est_fee_pct?, line_fee_pct? }] }",
+    "- critical_path: (optional) { mode (\"Basic\"|\"Detailed\"), sales_rate_mode (\"Global\"|\"By Year\"|\"By Stage\"), qps_link (\"Y\"|\"N\"), qps_lead_mode (\"Auto\"|\"Manual\"), assumptions: {...}, sales_by_year?: [], stage_matrix?: [] }",
+    "- lots: (optional, up to 5000 rows) arrays of [Stage, SubStage, LotNo, Area, PriceIncGST, Status, Comments]",
+    "- actuals: (optional, up to 5000 rows) arrays of [GL, DateYYYY-MM-DD, Stage, Description, Supplier, Amount, Ref]",
     "",
-    "Escalate codes (v33+/v1.6+):",
-    "- \"N\" = No escalation",
-    "- \"S\" = Escalate to Start (or Pre-sale start for Revenue), then lock flat across the span",
-    "- \"R\" = Escalate Running throughout the entire payment/settlement span",
-    "Defaults: Revenue \"S\", Costs (non-bond) \"R\", Bonds \"N\".",
-    "",
-    "Rules:",
-    "1. Preserve every cost line item description, GL code, rate, and timing accurately; do not invent missing costs.",
-    "2. Keep all revenue prices INCLUSIVE of GST; mark cost GST basis explicitly per section and per-line gst (\"Y\" for Prof/Civil/Mkt, \"N\" for Stat/Rates/Land Tax/Duty/Bonds).",
-    "3. Keep settle_start_m + settle_span_m <= 240 months (20 years) to fit the xFEASO cashflow engine.",
-    "4. Note any assumptions or unmapped lines inside the line's notes field.",
+    "Escalate codes (v33+/v1.6+): \"N\" = No escalation | \"S\" = Escalate to Start (or Pre-sale) then lock flat | \"R\" = Escalate Running across span. Defaults: Revenue \"S\", Costs \"R\", Bonds \"N\".",
+    "Rules: Keep revenue avg_price INCLUSIVE of GST. Use exact GL codes from xFEASO GL Codes tab. Keep settle_m + settle_span <= 240.",
   ].join("\n");
 
   try {
@@ -6674,9 +6942,21 @@ async function refreshLivePanelStatus() {
     await Excel.run(async (ctx) => {
       const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
       const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const rCR = wsCR.getRange("D5:D10").load("values");
       const rCF = wsCF.getRange("C5:E5").load("values");
+      const rNStg = wsSet.getRange("H20").load("values");
+      const rStgHL = wsSet.getRange("H22:L71").load("values");
       await ctx.sync();
+
+      // Self-heal live stage names from Setup!H22:L71 so Cashflow stage dropdown is never stale
+      const liveN = Math.max(1, Math.min(50, Number(rNStg.values[0][0]) || currentNStages || 10));
+      currentNStages = liveN;
+      cachedStageList = Array.from({ length: liveN }, (_, i) => {
+        const row = rStgHL.values[i] || [];
+        return { idx: i + 1, name: String(row[0] || `Stage ${i + 1}`).trim(), lots: Number(row[4]) || 0 };
+      });
+      renderStageManagerUI();
 
       const actM = Number(rCR.values[0][0]) || 0;
       const obSt = rCR.values[1][0];
@@ -6697,7 +6977,18 @@ async function refreshLivePanelStatus() {
           opts.push((cachedStageList[i] && cachedStageList[i].name) ? cachedStageList[i].name : `Stage ${i + 1}`);
         }
         cfSel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("");
-        if (opts.includes(curCf)) cfSel.value = curCf;
+        const matchOpt = opts.find((o) => o.toLowerCase() === curCf.toLowerCase());
+        if (matchOpt) {
+          cfSel.value = matchOpt;
+        } else {
+          // Orphaned Cashflow!C5 filter -> reset cleanly to All stages so UI & sheet agree
+          cfSel.value = "All stages";
+          try {
+            const pCf = await unprotectSheets(ctx, ["Cashflow"]);
+            wsCF.getRange("C5").values = [["All stages"]];
+            await reprotectSheets(ctx, pCf);
+          } catch (_) {}
+        }
       }
       if (isV35Cashflow) {
         renderCfViewUI(String(rCF.values[0][2] || "GL").trim());
@@ -6765,7 +7056,7 @@ async function rollCostReportMonth() {
       const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
       const rD5 = wsCR.getRange("D5").load("values");
       await ctx.sync();
-      nextM = Math.max(1, Math.min(180, (Number(rD5.values[0][0]) || 0) + 1));
+      nextM = Math.max(1, Math.min(240, (Number(rD5.values[0][0]) || 0) + 1));
       const prot = await unprotectSheets(ctx, ["Cost Report"]);
       await runWithManualCalc(ctx, async (app, wasManual) => {
         wsCR.getRange("D5").values = [[nextM]];
@@ -6964,11 +7255,20 @@ async function applyCashflowView(view) {
       } else {
         // Grouped Line View: Stage -> Category -> Line Items + Stage Net Subtotal, ABOVE Funding, blank zeros!
         const wsCa = ctx.workbook.worksheets.getItem("Calc");
+        const wsSetCf = ctx.workbook.worksheets.getItem("Setup");
+        const rNLive = wsSetCf.getRange("H20").load("values");
+        const rHLive = wsSetCf.getRange("H22:L71").load("values");
         const rRev = wsCa.getRange("B10:J109").load("values");
         const rCost = wsCa.getRange("B132:J1091").load("values");
         const rBond = wsCa.getRange("B1315:J1614").load("values");
         const rAcq = wsCa.getRange("B1620:J1637").load("values");
         await ctx.sync();
+        const liveNStg = Math.max(1, Math.min(50, Number(rNLive.values[0][0]) || currentNStages || 10));
+        currentNStages = liveNStg;
+        cachedStageList = Array.from({ length: liveNStg }, (_, i) => {
+          const rw = rHLive.values[i] || [];
+          return { idx: i + 1, name: String(rw[0] || `Stage ${i + 1}`).trim(), lots: Number(rw[4]) || 0 };
+        });
 
         const stgVal = String(rC5.values[0][0] || "All stages").trim();
         const isAll = stgVal.toLowerCase() === "all stages";

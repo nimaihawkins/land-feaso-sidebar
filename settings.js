@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Pop-Up Preferences Dialog Controller (v0.21)
+ * xFEASO — Pop-Up Preferences Dialog Controller (v0.22)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -59,9 +59,9 @@ function applySnapshot(s) {
   if (!s) return;
   curSnap = s;
   if (s.initialTab) switchTab(s.initialTab);
-  $("dlg-tpl-ver").textContent = s.templateLabel || "v36";
-  $("dlg-diag-tpl").textContent = s.templateLabel || "v36";
-  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.21";
+  $("dlg-tpl-ver").textContent = s.templateLabel || "v37";
+  $("dlg-diag-tpl").textContent = s.templateLabel || "v37";
+  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.22";
   $("dlg-diag-net").textContent = `${navigator.onLine ? "Online" : "Offline"} · ${s.swCached ? "SW Cached" : "Live"}`;
 
   const hYrs = Math.max(1, Math.min(20, Math.round((Number(s.horizon) || 120) / 12)));
@@ -101,21 +101,30 @@ function applySnapshot(s) {
     pWrap.innerHTML = `<table class="parcel-tbl"><thead><tr><th>#</th><th>Name</th><th>GST Treatment</th><th>Basis</th><th class="num">Price</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
-  // GST basis rows
+  // GST basis rows (mirror Complex Land mode & pre-v24 note)
   const gList = $("dlg-gst-list");
   gList.innerHTML = "";
-  for (const item of s.gstCategories || []) {
-    const row = document.createElement("div");
-    row.className = "gst-pref-row";
-    const isInc = String(item.basis || "Ex GST").toLowerCase() === "inc gst";
-    row.innerHTML = `
-      <span class="gst-pref-lbl">${escapeHtml(item.label)}</span>
-      <div class="seg seg-compact">
-        <button class="seg-btn ${!isInc ? "active" : ""}" type="button" data-gst-cat="${escapeHtml(item.key)}" data-gst-val="Ex GST">Ex</button>
-        <button class="seg-btn ${isInc ? "active" : ""}" type="button" data-gst-cat="${escapeHtml(item.key)}" data-gst-val="Inc GST">Inc</button>
-      </div>
-    `;
-    gList.appendChild(row);
+  if (s.isV24CostGST === false) {
+    gList.innerHTML = `<span class="hint-text">Cost Entry GST basis toggles require template v24+.</span>`;
+  } else {
+    for (const item of s.gstCategories || []) {
+      const row = document.createElement("div");
+      row.className = "gst-pref-row";
+      if (item.key === "land" && isLandComplex) {
+        row.innerHTML = `<span class="gst-pref-lbl">${escapeHtml(item.label)}</span><span class="meta-text">Per-parcel on Costs</span>`;
+        gList.appendChild(row);
+        continue;
+      }
+      const isInc = String(item.basis || "Ex GST").toLowerCase() === "inc gst";
+      row.innerHTML = `
+        <span class="gst-pref-lbl">${escapeHtml(item.label)}</span>
+        <div class="seg seg-compact">
+          <button class="seg-btn ${!isInc ? "active" : ""}" type="button" data-gst-cat="${escapeHtml(item.key)}" data-gst-val="Ex GST">Ex GST</button>
+          <button class="seg-btn ${isInc ? "active" : ""}" type="button" data-gst-cat="${escapeHtml(item.key)}" data-gst-val="Inc GST">Inc GST</button>
+        </div>
+      `;
+      gList.appendChild(row);
+    }
   }
 
   $("dlg-gst-treat").textContent = s.gstTreat || "—";
@@ -163,6 +172,9 @@ function wireDialogUI() {
       sendParent({ type: "action", cmd: "targetMargin", val: pct / 100 });
     }
   });
+  $("dlg-target-margin").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("dlg-apply-margin").click();
+  });
 
   $("dlg-land-simple").addEventListener("click", () => sendParent({ type: "action", cmd: "landMode", val: "Simple" }));
   $("dlg-land-complex").addEventListener("click", () => sendParent({ type: "action", cmd: "landMode", val: "Complex" }));
@@ -175,8 +187,15 @@ function wireDialogUI() {
     $("dlg-lp-cnt").value = String(v);
   });
   $("dlg-apply-lp").addEventListener("click", () => {
-    const v = parseInt($("dlg-lp-cnt").value, 10);
+    const v = Math.max(1, Math.min(8, parseInt($("dlg-lp-cnt").value, 10) || 2));
+    $("dlg-lp-cnt").value = String(v);
     sendParent({ type: "action", cmd: "landParcels", val: v });
+  });
+  $("dlg-lp-cnt").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("dlg-apply-lp").click();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") sendParent({ type: "close" });
   });
   $("dlg-duty-indiv").addEventListener("click", () => sendParent({ type: "action", cmd: "dutyAgg", val: "N" }));
   $("dlg-duty-agg").addEventListener("click", () => sendParent({ type: "action", cmd: "dutyAgg", val: "Y" }));
@@ -195,7 +214,25 @@ function wireDialogUI() {
     const cats = ["prof", "civil", "stat", "mkt", "hold", "bond"].filter((k) => $(`dlg-sf-${k}`).checked);
     sendParent({ type: "action", cmd: "linkStdFees", scope: sfScope, categories: cats, syncRowCounts: $("dlg-sf-rows").checked });
   });
-  $("dlg-cp-link").addEventListener("click", () => sendParent({ type: "action", cmd: "linkCP" }));
+  let cpLinkArmed = false;
+  let cpLinkTimer = null;
+  $("dlg-cp-link").addEventListener("click", () => {
+    const btn = $("dlg-cp-link");
+    if (!cpLinkArmed) {
+      cpLinkArmed = true;
+      btn.textContent = "Confirm: Overwrite Timing Formulas?";
+      clearTimeout(cpLinkTimer);
+      cpLinkTimer = setTimeout(() => {
+        cpLinkArmed = false;
+        btn.textContent = "Link Timing from Critical Path";
+      }, 4500);
+      return;
+    }
+    cpLinkArmed = false;
+    clearTimeout(cpLinkTimer);
+    btn.textContent = "Link Timing from Critical Path";
+    sendParent({ type: "action", cmd: "linkCP" });
+  });
   $("dlg-tie-off").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: false }));
   $("dlg-tie-on").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: true }));
 

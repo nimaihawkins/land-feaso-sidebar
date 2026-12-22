@@ -47,13 +47,19 @@ Read these 12 rules before modifying **any** `.xlsx`, `.js`, `.xml`, or `.ps1` f
 
 ## 4. Mandatory Validation Gate Before Every Delivery
 
-Before delivering any new `.xlsx` or sidebar update to the user, run `validate_nhfeaso.py`:
+Before delivering any new `.xlsx` or sidebar update to the user, run the **two-stage automated QA gate**:
 
-```bash
-python validate_nhfeaso.py template/AU_Land_Feaso_Template_v23.xlsx site deploy
-```
+1. **OOXML, Visual Linter & Web Integrity Check (PowerShell 5.1, pure ASCII):**
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\audit_ooxml_visual.ps1 -XlsxPath template\AU_Land_Feaso_Template_vXX.xlsx -SiteDir . -OutReportPath qa_renders\ooxml_audit.md
+   ```
+   Zero errors across XML/`.rels` well-formedness, `sharedStrings` counts, `styles.xml` counts & index bounds, strict `CT_Worksheet` element order, no `objects="1"`, `_xlfn.` checks, Data Validation sanity, JS delimiter lexer balance, DOM ID parity, pure-ASCII checks on `deploy/*` & `tools/*.ps1`, and `version.json` parity.
 
-Zero errors across OPC `[Content_Types].xml`, `.rels` targets, XSD worksheet element ordering, `styles.xml` counts & index bounds, shared-formula master/slave integrity, `_xlfn.` checks, `openpyxl` load check, JS delimiter lexer balance, DOM ID parity (`$("id")` vs `id="..."`), and pure-ASCII checks are required.
+2. **Real Windows Excel COM Recalc, Stress Test & Visual Screenshot Audit:**
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\qa_excel_com.ps1 -XlsxPath template\AU_Land_Feaso_Template_vXX.xlsx -OutDir qa_renders -SampleJsonPath samples\Project_in_Kagaru_Deal.json
+   ```
+   Confirms **0 Excel runtime formula errors** across all 25 sheets (blank, populated 12-stage + Nil-security deal, and zero-lot / Complex Escalation / Detailed CP edge cases), exports crisp PNGs of all 17 visible/live sheets, and checks stage-rename propagation. Visually inspect all changed sheets' PNGs (via `workbook-visual-reviewer` subagent) before handing off to the user.
 
 ---
 

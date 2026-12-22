@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Preferences</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.21" />
+  <link rel="stylesheet" href="styles.css?v=0.22" />
   <style>
     body { margin: 0; background: var(--bg); color: var(--ink); }
     .dlg-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
@@ -68,8 +68,8 @@
           </svg>
         </div>
         <div>
-          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v36</span></div>
-          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.21</div>
+          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v37</span></div>
+          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.22</div>
         </div>
       </div>
       <button id="btn-dlg-close" class="btn btn-ghost btn-sm btn-fit" type="button">Done</button>
@@ -95,12 +95,11 @@
             <div class="toggle-grid">
               <div class="field">
                 <span class="field-lbl">Horizon (Years, 1&ndash;20)</span>
-                <div class="inline-stages" style="max-width: 240px;">
-                  <span class="stepper-lbl">Years</span>
+                <div class="inline-stages" style="max-width: 220px; grid-template-columns: auto auto;">
                   <div class="stepper-btns">
-                    <button id="dlg-hy-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+                    <button id="dlg-hy-minus" class="btn btn-ghost btn-xs" type="button" aria-label="Decrease horizon years">&minus;</button>
                     <input id="dlg-hy-cnt" type="number" min="1" max="20" step="1" value="10" class="stepper-input mono" aria-label="Horizon Years" />
-                    <button id="dlg-hy-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+                    <button id="dlg-hy-plus" class="btn btn-ghost btn-xs" type="button" aria-label="Increase horizon years">+</button>
                   </div>
                   <button id="dlg-apply-hy" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
                 </div>
@@ -108,12 +107,12 @@
               <div class="field">
                 <span class="field-lbl">Project Mode</span>
                 <div class="seg seg-wide">
-                  <button id="dlg-mode-feas" class="seg-btn mode-feas-btn" type="button">Feasibility</button>
+                  <button id="dlg-mode-feas" class="seg-btn mode-feas-btn active" type="button">Feasibility</button>
                   <button id="dlg-mode-live" class="seg-btn mode-live-btn" type="button">Live</button>
                 </div>
               </div>
             </div>
-            <label class="chk-item" style="margin-top:2px;"><input id="dlg-auto-horiz" type="checkbox" checked /> Auto-expand horizon when cashflows exceed (up to 20 yrs)</label>
+            <label class="chk-item" style="margin-top:2px;"><input id="dlg-auto-horiz" type="checkbox" checked /> Auto-expand horizon when cashflows exceed current horizon (up to 20 yrs)</label>
           </section>
 
           <section class="card">
@@ -175,7 +174,7 @@
 
               <div class="field">
                 <span class="field-lbl">Transfer Duty Mode</span>
-                <div class="seg">
+                <div class="seg seg-wide">
                   <button id="dlg-duty-indiv" class="seg-btn active" type="button">Per Parcel</button>
                   <button id="dlg-duty-agg" class="seg-btn" type="button">Aggregated</button>
                 </div>
@@ -284,7 +283,7 @@
               <span class="section-label">DIAGNOSTICS &amp; OFFLINE CACHE</span>
               <span class="meta-text">xFEASO</span>
             </div>
-            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.21</span></div>
+            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.22</span></div>
             <div class="kv-row"><span class="meta-text">Template Detected</span><span id="dlg-diag-tpl" class="mono">&mdash;</span></div>
             <div class="kv-row"><span class="meta-text">Network / Cache</span><span id="dlg-diag-net" class="mono">&mdash;</span></div>
           </section>
@@ -298,6 +297,6 @@
     </footer>
   </div>
 
-  <script src="settings.js?v=0.21"></script>
+  <script src="settings.js?v=0.22"></script>
 </body>
 </html>
