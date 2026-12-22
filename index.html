@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.18" />
+  <link rel="stylesheet" href="styles.css?v=0.19" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v33</span>
+            <span id="tpl-ver" class="ver-tag">v34</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -267,7 +267,7 @@
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">DEAL DATA (JSON v1.6)</span>
+          <span class="section-label">DEAL DATA (JSON v1.7)</span>
           <span class="meta-text">AI-Ready</span>
         </div>
 
@@ -275,7 +275,7 @@
           Export Deal JSON...
         </button>
         <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-          Copy AI Import Prompt (Schema v1.6)
+          Copy AI Import Prompt (Schema v1.7)
         </button>
 
         <!-- Fallback filename prompt if browser blocks Save As picker -->
@@ -435,10 +435,63 @@
     <div id="ctx-cp" class="ctx-panel hidden">
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">CRITICAL PATH LINKS</span>
-          <span class="meta-text">Sales-Rate Engine</span>
+          <span class="section-label">CRITICAL PATH ENGINE</span>
+          <span id="cp-meta" class="meta-text">Basic</span>
         </div>
-        <p class="hint-text">Drive cashflow timing directly from your sales rate, presale threshold, and stage durations above.</p>
+        <div class="field">
+          <span class="field-lbl">Programme Mode</span>
+          <div class="seg">
+            <button id="btn-cp-basic" class="seg-btn active" type="button">Basic (Global)</button>
+            <button id="btn-cp-detailed" class="seg-btn" type="button">Detailed (By Stage)</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-lbl">Sales Rate Mode</span>
+          <div class="seg seg-3">
+            <button id="btn-cp-sr-global" class="seg-btn active" type="button">Global</button>
+            <button id="btn-cp-sr-year" class="seg-btn" type="button">By Year</button>
+            <button id="btn-cp-sr-stage" class="seg-btn" type="button">By Stage</button>
+          </div>
+        </div>
+        <button id="btn-cp-reset-stg" class="btn btn-ghost btn-sm hidden" type="button">Reset Stage Matrix to Global</button>
+        <div class="field">
+          <span class="field-lbl">Civil Start Gate</span>
+          <div class="seg">
+            <button id="btn-cp-qps-off" class="seg-btn active" type="button">% Pre-Sold</button>
+            <button id="btn-cp-qps-on" class="seg-btn" type="button">Loans QPS</button>
+          </div>
+        </div>
+        <div id="cp-qps-wrap" class="view-stack hidden">
+          <div class="field">
+            <span class="field-lbl">QPS Lead-In Mode</span>
+            <div class="seg">
+              <button id="btn-cp-qps-auto" class="seg-btn active" type="button">Auto Nexus</button>
+              <button id="btn-cp-qps-man" class="seg-btn" type="button">Manual Mths</button>
+            </div>
+          </div>
+          <div class="row-actions">
+            <button id="btn-cp-align-qps" class="btn btn-secondary btn-sm" type="button">Align Exact QPS Nexus</button>
+            <button id="btn-cp-reset-qps" class="btn btn-ghost btn-sm" type="button">Clear Align</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="cp-bn-card" class="card">
+        <div class="card-hdr">
+          <span class="section-label">BOTTLENECK SUMMARY</span>
+          <span id="cp-bn-driver" class="badge badge-muted">&mdash;</span>
+        </div>
+        <div class="kv-row"><span class="meta-text">Binding Stage</span><span id="cp-bn-stage" class="mono">&mdash;</span></div>
+        <div class="kv-row"><span class="meta-text">Final Settlement</span><span id="cp-bn-finish" class="mono">&mdash;</span></div>
+        <div class="kv-row"><span class="meta-text">Drivers (S/Q/C/D)</span><span id="cp-bn-counts" class="mono">&mdash;</span></div>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">CRITICAL PATH LINKS</span>
+          <span class="meta-text">Costs &amp; Rev</span>
+        </div>
+        <p class="hint-text">Drive cashflow timing directly from your sales curve, QPS gate, and stage durations.</p>
         <button id="btn-timing-cp" class="btn btn-primary btn-sm" type="button">
           Link Costs &amp; Revenue to Critical Path
         </button>
@@ -662,7 +715,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.18</span>
+      <span>xFEASO v0.19</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -672,6 +725,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.18"></script>
+  <script src="app.js?v=0.19"></script>
 </body>
 </html>

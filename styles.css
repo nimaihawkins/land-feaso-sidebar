@@ -206,6 +206,10 @@ html, body {
 .snap-row-vals { font-family: var(--font-mono); font-size: 10px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
 .snap-delta-pos { color: var(--ok); font-weight: 700; }
 .snap-delta-neg { color: var(--warn); font-weight: 700; }
+.drv-sales { background: #dcfce7; color: #14532d; }
+.drv-qps { background: #fef3c7; color: #92400e; }
+.drv-const { background: #dbeafe; color: #1e40af; }
+.drv-da { background: #ffedd5; color: #9a3412; }
 
 /* Dropzone */
 .dropzone {

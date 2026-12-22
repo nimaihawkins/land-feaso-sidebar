@@ -254,3 +254,14 @@ All existing `v1.0`–`v1.5` JSON deal files import cleanly into `v33`. Exportin
 * **`costs.*_rows[].esc` (`Costs` Col `L`) & `revenue.*.esc` (`Revenue` Col `Q`):** Unified dropdown `"N"` (No escalation), `"S"` (Escalate to Start month / Pre-sale start then lock), or `"R"` (Escalate Running through every month of the cashflow span). Legacy `"Y"` remains supported automatically (`Costs Y → R`, `Revenue Y → S`).
 * **`setup.horizon_months`:** Supports `12–240` months in 1-year steps (`1–20` years, default `120` = 10 yrs), with optional auto-expand when `ProjEnd` exceeds the displayed horizon.
 * **Over-240m Red Warning:** `Costs` Col `N` and `Revenue` Col `N` turn soft red whenever any active cashflow exceeds Month `240`.
+
+---
+
+## Critical Path Overhaul (`v34` / Sidebar `v0.19` / Schema `v1.7` — Backwards Compatible with `v1.0`–`v1.6`)
+
+All existing `v1.0`–`v1.6` JSON deal files import cleanly into `v34` (legacy `critical_path.overrides` automatically migrate into `Detailed` mode `stage_matrix`). Exporting from `v34` sets `meta.schema_version` to `"1.7"` and extends `critical_path`:
+
+* **`critical_path.assumptions`**: Adds `mode` (`"Basic"` | `"Detailed"`), `sales_rate_mode` (`"Global"` | `"By Year"` | `"By Stage"`), `qps_link` (`"Y"` | `"N"`), `qps_lead_mode` (`"Auto"` | `"Manual"`), and `qps_lead_m` (`integer >= 0`).
+* **`critical_path.sales_by_year`**: Optional 20-element array of avg monthly sales rates (`Yr 1..Yr 20`; `null` = linked to Global `sales_rate`). Stored in `Critical Path!F23:Y23`.
+* **`critical_path.stage_matrix`**: Array of per-stage overrides (`{ idx, sales_rate?, presale_pct?, da_m?, buf_m?, const_m?, cs_m?, prof_pct?, stat_m_prior?, qps_lead_m? }`). Unspecified fields retain live mint-green links to Global assumptions. Stored in `Critical Path!F27:BC35`.
+* **`critical_path.qps_aligned_lead`**: Optional array of exact Equity Nexus lead-in offsets (`{ idx, lead_m }`) produced by the sidebar's `Align Exact QPS Nexus` solver (`Critical Path!M105:M154`).

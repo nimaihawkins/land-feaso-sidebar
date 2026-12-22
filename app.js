@@ -1,15 +1,16 @@
 /* ============================================================================
- * xFEASO — Context-Sensitive Office.js Sidebar (v0.18)
+ * xFEASO — Context-Sensitive Office.js Sidebar (v0.19)
  * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
  * - Horizon in Years (1-20) + Auto-Expand, Project Mode (Feasibility/Live) & Escalation (N/S/R)
+ * - Critical Path Engine: Basic/Detailed, Global/By Year/By Stage Sales Rate, Loans QPS Auto Equity Nexus
  * - Settings Dialog: Model, Land, Cost Entry GST Basis, Templates & Links, Data & Sync
  * - Cost Line Manager in exact Costs tab order (1. Land -> 9. Bonds) + Row Manager
- * - Save-As dialog for Export Deal JSON (v1.6 + backwards compatible to v1.0)
+ * - Save-As dialog for Export Deal JSON (v1.7 + backwards compatible to v1.0)
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.18";
+const SIDEBAR_VERSION = "0.19";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -27,6 +28,11 @@ let isV30Lots5k = true;
 let isV31SpreadFreq = true;
 let isV32Lga = true;
 let isV33EscNSR = true;
+let isV34CritPath = true;
+let cpMode = "Basic";
+let cpSalesMode = "Global";
+let cpQpsLink = "N";
+let cpQpsLeadMode = "Auto";
 let autoExpandHorizon = localStorage.getItem("xfeaso_auto_horiz") !== "0";
 let lastKpis = { lots: 0, nrv: 0, costs: 0, profit: 0, margin: 0, irr: null };
 let scenarioSnaps = (() => { try { return JSON.parse(localStorage.getItem("xfeaso_snaps") || "[]") || []; } catch (_) { return []; } })();
@@ -409,6 +415,18 @@ function wireUI() {
   });
 
   // Critical Path Tab
+  $("btn-cp-basic").addEventListener("click", () => applyCriticalPathMode("Basic"));
+  $("btn-cp-detailed").addEventListener("click", () => applyCriticalPathMode("Detailed"));
+  $("btn-cp-sr-global").addEventListener("click", () => applyCriticalPathSalesMode("Global"));
+  $("btn-cp-sr-year").addEventListener("click", () => applyCriticalPathSalesMode("By Year"));
+  $("btn-cp-sr-stage").addEventListener("click", () => applyCriticalPathSalesMode("By Stage"));
+  $("btn-cp-reset-stg").addEventListener("click", () => resetCriticalPathStageMatrix());
+  $("btn-cp-qps-off").addEventListener("click", () => applyCriticalPathQpsLink("N"));
+  $("btn-cp-qps-on").addEventListener("click", () => applyCriticalPathQpsLink("Y"));
+  $("btn-cp-qps-auto").addEventListener("click", () => applyCriticalPathQpsLeadMode("Auto"));
+  $("btn-cp-qps-man").addEventListener("click", () => applyCriticalPathQpsLeadMode("Manual"));
+  $("btn-cp-align-qps").addEventListener("click", () => alignCriticalPathQpsNexus());
+  $("btn-cp-reset-qps").addEventListener("click", () => clearCriticalPathQpsAlign());
   $("btn-timing-cp").addEventListener("click", () => $("confirm-timing-cp").classList.toggle("hidden"));
   $("btn-timing-cp-no").addEventListener("click", () => $("confirm-timing-cp").classList.add("hidden"));
   $("btn-timing-cp-yes").addEventListener("click", () => {
@@ -684,6 +702,7 @@ function setActiveContext(sheetName) {
   if (targetEl) targetEl.classList.remove("hidden");
   if (targetId === "ctx-default") $("ctx-default-sheet").textContent = activeSheetName;
   if (targetId === "ctx-costrep" || targetId === "ctx-cashflow") refreshLivePanelStatus();
+  if (targetId === "ctx-cp") refreshCriticalPathPanel();
 
   for (const btn of $("nav-grid").querySelectorAll(".nav-btn")) {
     btn.classList.toggle("active", btn.dataset.sheet === activeSheetName);
@@ -845,7 +864,7 @@ function buildSettingsSnapshot(initialTab = null) {
   }
   return {
     initialTab,
-    templateLabel: $("tpl-ver").textContent || "v33",
+    templateLabel: $("tpl-ver").textContent || "v34",
     projectTitle: $("project-subtitle").textContent || "xFEASO",
     horizon: selectedHorizon,
     autoExpandHorizon,
@@ -1521,17 +1540,18 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
-      isV33EscNSR = isV27InlineLand && v1Tag === "v33";
-      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33");
-      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33");
-      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33");
-      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33")) || fLoB5.includes("5009");
-      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33");
+      isV34CritPath = isV27InlineLand && v1Tag === "v34";
+      isV33EscNSR = isV27InlineLand && (v1Tag === "v33" || v1Tag === "v34");
+      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
+      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
+      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
+      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34")) || fLoB5.includes("5009");
+      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
       lotsMaxRows = isV30Lots5k ? 5000 : 1500;
       const tmNum = Number(rTargetMargin.values[0][0]);
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
 
-      $("tpl-ver").textContent = isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV34CritPath ? "v34" : isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String((isV32Lga ? rGstTreat22 : rGstTreat21).values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1665,7 +1685,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v33";
+  $("tpl-ver").textContent = "v34";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -1676,6 +1696,8 @@ function renderPreviewSample() {
   isV31SpreadFreq = true;
   isV32Lga = true;
   isV33EscNSR = true;
+  isV34CritPath = true;
+  renderCpControlsUI();
   lotsMaxRows = 5000;
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = k === "land" ? "Inc GST" : "Ex GST";
   setLandModeUI("Simple");
@@ -1724,7 +1746,15 @@ async function applyHorizon(h, isAuto = false) {
     await Excel.run(async (ctx) => {
       const app = ctx.workbook.application;
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
-      const monthSheets = [
+      if (isV34CritPath) {
+    const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+    const rM = wsCP.getRange("G17").load("values");
+    const rSM = wsCP.getRange("K6").load("values");
+    await ctx.sync();
+    syncCriticalPathCols(wsCP, nStages, horizon, String(rM.values[0][0] || "Basic"), String(rSM.values[0][0] || "Global"));
+  }
+
+  const monthSheets = [
         { ws: ctx.workbook.worksheets.getItem("Calc"), nm: "Calc", firstCol: 11 },
         { ws: ctx.workbook.worksheets.getItem("Funding"), nm: "Funding", firstCol: 11 },
         { ws: ctx.workbook.worksheets.getItem("Cashflow"), nm: "Cashflow", firstCol: 11 },
@@ -3264,7 +3294,8 @@ async function transformStages({ mode, stageIdx }) {
       const rOldN = wsSet.getRange("H20").load("values");
       const rSetHM = wsSet.getRange("H22:M71").load(["formulas", "values"]);
       const rRevFU = wsR.getRange("F7:V56").load("formulas");
-      const rCPFG = wsCP.getRange("F19:G68").load("formulas");
+      const rCPFG = wsCP.getRange(isV34CritPath ? "F27:BC35" : "F19:G68").load("formulas");
+      const rCPAlign = isV34CritPath ? wsCP.getRange("M105:M154").load("values") : null;
       const rLnCE = wsL.getRange("C14:E33").load("formulas");
       const rLotsBK = wsLo.getRange(`B10:K${lotsEndRow()}`).load("values");
       const costMeta = ["prof", "civil", "stat", "bond"].map((k) => ({
@@ -3432,12 +3463,28 @@ async function transformStages({ mode, stageIdx }) {
         }
       }
 
-      // Build Critical Path overrides (F19:G68)
+      // Build Critical Path overrides (v34 matrix F27:BC35 + M105:M154, or legacy F19:G68)
       const oldCP = rCPFG.formulas;
-      const newCP = Array.from({ length: 50 }, () => ["", ""]);
-      for (let j = 0; j < newN; j++) {
-        const oldS = newSlots[j];
-        if (oldS !== null) newCP[j] = [oldCP[oldS - 1][0] ?? "", oldCP[oldS - 1][1] ?? ""];
+      let newCP = null;
+      let newCPAlign = null;
+      if (isV34CritPath) {
+        const defaults = ["=Prog_Rate", "=Prog_Pct", "=Prog_DA", "=Prog_Buf", "=Prog_CT", "=Prog_CS", "=Prog_PF", "=Prog_SF", "=Prog_QPSLead"];
+        newCP = Array.from({ length: 9 }, (_, ri) => Array.from({ length: 50 }, () => defaults[ri]));
+        newCPAlign = Array.from({ length: 50 }, () => [""]);
+        const oldAlign = rCPAlign ? rCPAlign.values : [];
+        for (let j = 0; j < newN; j++) {
+          const oldS = newSlots[j];
+          if (oldS !== null) {
+            for (let ri = 0; ri < 9; ri++) newCP[ri][j] = oldCP[ri][oldS - 1] ?? defaults[ri];
+            if (oldAlign[oldS - 1]) newCPAlign[j][0] = oldAlign[oldS - 1][0] ?? "";
+          }
+        }
+      } else {
+        newCP = Array.from({ length: 50 }, () => ["", ""]);
+        for (let j = 0; j < newN; j++) {
+          const oldS = newSlots[j];
+          if (oldS !== null) newCP[j] = [oldCP[oldS - 1][0] ?? "", oldCP[oldS - 1][1] ?? ""];
+        }
       }
 
       // Build Costs stage blocks
@@ -3601,7 +3648,12 @@ async function transformStages({ mode, stageIdx }) {
           wsR.getRange("T7:U56").formulas = newRevTU;
         }
 
-        wsCP.getRange("F19:G68").formulas = newCP;
+        if (isV34CritPath) {
+          wsCP.getRange("F27:BC35").formulas = newCP;
+          wsCP.getRange("M105:M154").values = newCPAlign;
+        } else {
+          wsCP.getRange("F19:G68").formulas = newCP;
+        }
 
         for (const cw of costWrites) {
           wsC.getRange(`B${cw.wR1}:B${cw.wR2}`).formulas = cw.outB;
@@ -4770,9 +4822,10 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
-  const v33 = v27 && v1DealTag === "v33";
-  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33");
-  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33");
+  const v34 = v27 && v1DealTag === "v34";
+  const v33 = v27 && (v1DealTag === "v33" || v1DealTag === "v34");
+  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34");
+  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34");
   const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
   const cc = getCostCols(v24, v27);
   const lay = getCostLayout(v27);
@@ -4846,8 +4899,12 @@ async function readWorkbookDeal(ctx) {
   const rNSup = wsR.getRange("F60").load("values");
   const rRevSup = wsR.getRange(rl.supRange).load("formulas");
 
-  const rCPAssump = wsCP.getRange("G5:G14").load("formulas");
-  const rCPOvr = wsCP.getRange("F19:G68").load("formulas");
+  const rCPAssump = wsCP.getRange(v34 ? "G5:G17" : "G5:G14").load("formulas");
+  const rCPModes = v34 ? wsCP.getRange("K6:K15").load("values") : null;
+  const rCPSalesYr = v34 ? wsCP.getRange("F23:Y23").load("formulas") : null;
+  const rCPMatrix = v34 ? wsCP.getRange("F27:BC35").load("formulas") : null;
+  const rCPAlign = v34 ? wsCP.getRange("M105:M154").load("values") : null;
+  const rCPOvr = v34 ? null : wsCP.getRange("F19:G68").load("formulas");
 
   const rLnHead = wsL.getRange("D4:D6").load("formulas");
   const rLnBase = wsL.getRange("K9:IP9").load("formulas");
@@ -5010,15 +5067,47 @@ async function readWorkbookDeal(ctx) {
     ["presale_m", 0], ["sales_rate", 1], ["presale_pct", 2], ["const_m", 3],
     ["da_m", 4], ["cs_m", 5], ["prof_pct", 7], ["stat_m_prior", 8], ["buf_m", 9]
   ]) if (!isBlank(rCPAssump.formulas[ri][0])) cpAssump[k] = rCPAssump.formulas[ri][0];
+  if (v34) {
+    cpAssump.qps_link = String(rCPAssump.formulas[10][0] || "N").trim().toUpperCase() || "N";
+    if (!isBlank(rCPAssump.formulas[11][0])) cpAssump.qps_lead_m = rCPAssump.formulas[11][0];
+    cpAssump.mode = String(rCPAssump.formulas[12][0] || "Basic").trim() || "Basic";
+    cpAssump.sales_rate_mode = String(rCPModes.values[0][0] || "Global").trim() || "Global";
+    cpAssump.qps_lead_mode = String(rCPModes.values[9][0] || "Auto").trim() || "Auto";
+  }
 
   const cpOvrs = [];
-  for (let i = 0; i < nStages; i++) {
-    const da = rCPOvr.formulas[i][0], co = rCPOvr.formulas[i][1];
-    if (!isBlank(da) || !isBlank(co)) {
-      const o = { idx: i + 1 };
-      if (!isBlank(da)) o.da_ovr = da;
-      if (!isBlank(co)) o.const_ovr = co;
-      cpOvrs.push(o);
+  let cpSalesByYear = [];
+  const cpStageMatrix = [];
+  const cpQpsAligned = [];
+  if (v34) {
+    cpSalesByYear = rCPSalesYr.formulas[0].map((v) => String(v || "").toUpperCase() === "=PROG_RATE" ? null : v);
+    const matKeys = ["sales_rate", "presale_pct", "da_m", "buf_m", "const_m", "cs_m", "prof_pct", "stat_m_prior", "qps_lead_m"];
+    const matDefs = ["=PROG_RATE", "=PROG_PCT", "=PROG_DA", "=PROG_BUF", "=PROG_CT", "=PROG_CS", "=PROG_PF", "=PROG_SF", "=PROG_QPSLEAD"];
+    for (let i = 0; i < nStages; i++) {
+      const entry = { idx: i + 1 };
+      let any = false;
+      for (let ri = 0; ri < matKeys.length; ri++) {
+        const fv = rCPMatrix.formulas[ri][i];
+        if (!isBlank(fv) && String(fv).trim().toUpperCase() !== matDefs[ri]) {
+          entry[matKeys[ri]] = fv;
+          any = true;
+        }
+      }
+      if (any) cpStageMatrix.push(entry);
+      const al = rCPAlign.values[i][0];
+      if (al !== "" && al !== null && al !== undefined && Number.isFinite(Number(al))) {
+        cpQpsAligned.push({ idx: i + 1, lead_m: Number(al) });
+      }
+    }
+  } else {
+    for (let i = 0; i < nStages; i++) {
+      const da = rCPOvr.formulas[i][0], co = rCPOvr.formulas[i][1];
+      if (!isBlank(da) || !isBlank(co)) {
+        const o = { idx: i + 1 };
+        if (!isBlank(da)) o.da_ovr = da;
+        if (!isBlank(co)) o.const_ovr = co;
+        cpOvrs.push(o);
+      }
     }
   }
 
@@ -5136,7 +5225,7 @@ async function readWorkbookDeal(ctx) {
   const suLay = getSetupLayout(v32, contOnCosts, protoA);
   return {
     meta: {
-      schema_version: v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -5218,7 +5307,9 @@ async function readWorkbookDeal(ctx) {
       bond_rows: readMultiCostRows(cBond.formulas, lay.bondStart, sel.bond_g, sel.bond_r, "N"),
     },
     revenue: { tie_to_lots: revTied, stages: revStages, num_superlots: nSuper, superlots: revSuperlots },
-    critical_path: { assumptions: cpAssump, overrides: cpOvrs },
+    critical_path: v34
+      ? { assumptions: cpAssump, sales_by_year: cpSalesByYear, stage_matrix: cpStageMatrix, qps_aligned_lead: cpQpsAligned, overrides: cpOvrs }
+      : { assumptions: cpAssump, overrides: cpOvrs },
     loans: {
       num_loans: nLoans, debt_preferred: clean(rLnHead.formulas[1][0]),
       default_base_rate: clean(rLnHead.formulas[2][0]), use_override: clean(rLnUseOvr.formulas[0][0]),
@@ -5504,9 +5595,11 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const pV1Tag = String(pV1.values[0][0] || "").trim().toLowerCase();
-      const v33 = v27 && pV1Tag === "v33";
-      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33");
-      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33");
+      const v34 = v27 && pV1Tag === "v34";
+      const v33 = v27 && (pV1Tag === "v33" || pV1Tag === "v34");
+      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34");
+      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34");
+      isV34CritPath = v34;
       isV33EscNSR = v33;
       isV32Lga = v32;
       isV31SpreadFreq = v31;
@@ -5683,15 +5776,65 @@ async function importDealJSON(deal) {
         ["G12", cpa.prof_pct], ["G13", cpa.stat_m_prior], ["G14", cpa.buf_m],
       ]) if (val !== undefined) setOne(wsCP, addr, val);
 
-      const cpMat = Array.from({ length: 50 }, () => ["", ""]);
-      for (const o of cp.overrides || []) {
-        const idx = Number(o.idx);
-        if (idx >= 1 && idx <= 50) {
-          if (o.da_ovr !== undefined) cpMat[idx - 1][0] = o.da_ovr;
-          if (o.const_ovr !== undefined) cpMat[idx - 1][1] = o.const_ovr;
+      if (v34) {
+        if (cpa.qps_link !== undefined) setOne(wsCP, "G15", String(cpa.qps_link).toUpperCase() === "Y" ? "Y" : "N");
+        if (cpa.qps_lead_m !== undefined) setOne(wsCP, "G16", cpa.qps_lead_m);
+        if (cpa.qps_lead_mode !== undefined) setOne(wsCP, "K15", String(cpa.qps_lead_mode).toLowerCase() === "manual" ? "Manual" : "Auto");
+        const hasLegacyOvr = Array.isArray(cp.overrides) && cp.overrides.length > 0;
+        const hasMatrix = Array.isArray(cp.stage_matrix) && cp.stage_matrix.length > 0;
+        const impMode = cpa.mode ? (String(cpa.mode).toLowerCase() === "detailed" ? "Detailed" : "Basic") : ((hasMatrix || hasLegacyOvr) ? "Detailed" : "Basic");
+        const impSrMode = cpa.sales_rate_mode || (Array.isArray(cp.sales_by_year) && cp.sales_by_year.some((x) => x !== null && x !== undefined && x !== "") ? "By Year" : "Global");
+        setOne(wsCP, "G17", impMode);
+        setOne(wsCP, "K6", impSrMode);
+
+        const yrRow = Array.from({ length: 20 }, (_, yi) => {
+          const v = Array.isArray(cp.sales_by_year) ? cp.sales_by_year[yi] : null;
+          return (v === null || v === undefined || v === "") ? "=Prog_Rate" : v;
+        });
+        wsCP.getRange("F23:Y23").formulas = [yrRow];
+
+        const matKeys = ["sales_rate", "presale_pct", "da_m", "buf_m", "const_m", "cs_m", "prof_pct", "stat_m_prior", "qps_lead_m"];
+        const matDefs = ["=Prog_Rate", "=Prog_Pct", "=Prog_DA", "=Prog_Buf", "=Prog_CT", "=Prog_CS", "=Prog_PF", "=Prog_SF", "=Prog_QPSLead"];
+        const mat = Array.from({ length: 9 }, (_, ri) => Array.from({ length: 50 }, () => matDefs[ri]));
+        if (hasMatrix) {
+          for (const entry of cp.stage_matrix) {
+            const idx = Number(entry.idx);
+            if (idx >= 1 && idx <= 50) {
+              for (let ri = 0; ri < matKeys.length; ri++) {
+                if (entry[matKeys[ri]] !== undefined && entry[matKeys[ri]] !== null && entry[matKeys[ri]] !== "") {
+                  mat[ri][idx - 1] = entry[matKeys[ri]];
+                }
+              }
+            }
+          }
+        } else if (hasLegacyOvr) {
+          for (const o of cp.overrides) {
+            const idx = Number(o.idx);
+            if (idx >= 1 && idx <= 50) {
+              if (o.da_ovr !== undefined && o.da_ovr !== "") mat[2][idx - 1] = o.da_ovr;
+              if (o.const_ovr !== undefined && o.const_ovr !== "") mat[4][idx - 1] = o.const_ovr;
+            }
+          }
         }
+        wsCP.getRange("F27:BC35").formulas = mat;
+
+        const alOut = Array.from({ length: 50 }, () => [""]);
+        for (const a of cp.qps_aligned_lead || []) {
+          const idx = Number(a.idx);
+          if (idx >= 1 && idx <= 50 && Number.isFinite(Number(a.lead_m))) alOut[idx - 1][0] = Number(a.lead_m);
+        }
+        wsCP.getRange("M105:M154").values = alOut;
+      } else {
+        const cpMat = Array.from({ length: 50 }, () => ["", ""]);
+        for (const o of cp.overrides || []) {
+          const idx = Number(o.idx);
+          if (idx >= 1 && idx <= 50) {
+            if (o.da_ovr !== undefined) cpMat[idx - 1][0] = o.da_ovr;
+            if (o.const_ovr !== undefined) cpMat[idx - 1][1] = o.const_ovr;
+          }
+        }
+        wsCP.getRange("F19:G68").formulas = cpMat;
       }
-      wsCP.getRange("F19:G68").formulas = cpMat;
 
       const rl = getRevLayout(v31, v27);
       const rvE = Array.from({ length: 50 }, () => [""]);
@@ -6148,7 +6291,7 @@ async function syncSingleSheet(sheetName) {
   const specMap = {
     "Costs": { range: getCostCols().hideRange, startRow: 2 },
     "Revenue": { range: getRevLayout().hideRange, startRow: 7 },
-    "Critical Path": { range: "W1:W75", startRow: 1 },
+    "Critical Path": isV34CritPath ? { range: "IL1:IL96", startRow: 1 } : { range: "W1:W75", startRow: 1 },
     "Cost Report": { range: "M12:M212", startRow: 12 },
   };
   const sp = specMap[sheetName];
@@ -6183,7 +6326,7 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode = 
   const hideSpecs = [
     { sheet: "Costs", range: getCostCols().hideRange, startRow: 2 },
     { sheet: "Revenue", range: getRevLayout().hideRange, startRow: 7 },
-    { sheet: "Critical Path", range: "W1:W75", startRow: 1 },
+    { sheet: "Critical Path", range: isV34CritPath ? "IL1:IL96" : "W1:W75", startRow: 1 },
     { sheet: "Cost Report", range: "M12:M212", startRow: 12 },
     { sheet: "Gantt", range: "IN7:IN265", startRow: 7 },
   ];
@@ -6208,6 +6351,14 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode = 
     const wsSet = ctx.workbook.worksheets.getItem("Setup");
     syncSetupStageRows(wsSet, nStages);
     syncSetupEscCols(wsSet, escMode || selectedEscMode, horizon);
+  }
+
+  if (isV34CritPath) {
+    const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+    const rM = wsCP.getRange("G17").load("values");
+    const rSM = wsCP.getRange("K6").load("values");
+    await ctx.sync();
+    syncCriticalPathCols(wsCP, nStages, horizon, String(rM.values[0][0] || "Basic"), String(rSM.values[0][0] || "Global"));
   }
 
   const monthSheets = [
@@ -6283,22 +6434,23 @@ async function jumpToSheet(sheetName) {
   }
 }
 
-// ---------- 12. v0.18 AI PROMPT, SCENARIO SNAPSHOTS, LGA WATCHER & LIVE PANELS ----------
+// ---------- 12. v0.19 AI PROMPT, SCENARIO SNAPSHOTS, LGA WATCHER, LIVE PANELS & CRITICAL PATH ----------
 
 async function copyAiImportPrompt() {
   const prompt = [
-    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file (schema_version: \"1.6\").",
+    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file (schema_version: \"1.7\").",
     "",
     "Output ONLY valid JSON (no markdown fences, no commentary) matching these exact top-level keys:",
-    "- schema_version: \"1.6\"",
+    "- schema_version: \"1.7\"",
     "- setup: { project_name, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga (optional AU LGA name matching Lists!AX or \"<STATE> \u2013 State Default\"), start_date (YYYY-MM-DD), horizon_months (12..240, default 120), mode (\"FEASIBILITY\"|\"LIVE\"), escalation_mode (\"Simple\"|\"Complex\"), gst_treatment, target_margin (decimal, e.g. 0.20), num_stages, escalation_simple: { revenue, prof, civil, stat, mkt, hold } }",
+    "- critical_path: { assumptions: { presale_m, sales_rate, presale_pct, const_m, da_m, cs_m, prof_pct, stat_m_prior, buf_m, mode (\"Basic\"|\"Detailed\"), sales_rate_mode (\"Global\"|\"By Year\"|\"By Stage\"), qps_link (\"Y\"|\"N\"), qps_lead_mode (\"Auto\"|\"Manual\"), qps_lead_m }, sales_by_year: [20 numbers or null], stage_matrix: [{ idx, sales_rate?, presale_pct?, da_m?, buf_m?, const_m?, cs_m?, prof_pct?, stat_m_prior?, qps_lead_m? }], qps_aligned_lead: [{ idx, lead_m }] }",
     "- stages: array of { name, lots, avg_size_sqm, avg_price_inc_gst, presale_start_m, settle_start_m, settle_span_m, month1_settle_pct, freq (\"M\"|\"Q\"|\"A\"), escalate (\"N\"|\"S\"|\"R\") }",
     "- superlots: array (optional) of { name, area_sqm, price_inc_gst, presale_start_m, settle_start_m, settle_span_m, freq (\"M\"|\"Q\"|\"A\"), escalate (\"N\"|\"S\"|\"R\") }",
     "- costs: { gst_basis: { land, acq, prof, civil, stat, mkt, hold, bond } (each \"Ex GST\"|\"Inc GST\"), contingency: { method, rate, manual_override }, land_mode (\"Simple\"|\"Complex\"), sections: { land, acq, prof, civil, stat, mkt, hold, bond } }",
     "  Each cost line uses: { gl_code, description, qty, unit_rate, basis (\"Fixed\"|\"Per Lot\"|\"Per m2\"|\"% Rev\" etc.), start_m, span_m, spread (\"M\"|\"Q\"|\"A\"|\"S\"|\"DS\"|\"Y\"|\"N\"), escalate (\"N\"|\"S\"|\"R\"), gst (\"Y\"|\"N\"), notes }.",
     "- loans: array (optional) of { name, security, limit_test (\"LCR\"|\"LVR\"|\"Fixed Limit\"), limit_pct, fixed_limit, interest_rate, est_fee_pct, line_fee_pct }",
     "",
-    "Escalate codes (v33 / v1.6):",
+    "Escalate codes (v33+/v1.6+):",
     "- \"N\" = No escalation",
     "- \"S\" = Escalate to Start (or Pre-sale start for Revenue), then lock flat across the span",
     "- \"R\" = Escalate Running throughout the entire payment/settlement span",
@@ -6317,7 +6469,7 @@ async function copyAiImportPrompt() {
     } else {
       throw new Error("clipboard unavailable");
     }
-    setStatus("Copied AI Import Prompt (Schema v1.6) to clipboard.", "ok");
+    setStatus("Copied AI Import Prompt (Schema v1.7) to clipboard.", "ok");
   } catch (_) {
     try {
       const ta = document.createElement("textarea");
@@ -6328,7 +6480,7 @@ async function copyAiImportPrompt() {
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      setStatus("Copied AI Import Prompt (Schema v1.6) to clipboard.", "ok");
+      setStatus("Copied AI Import Prompt (Schema v1.7) to clipboard.", "ok");
     } catch (err) {
       setStatus(`Copy failed: ${friendlyErr(err)}`, "err");
     }
@@ -6667,6 +6819,373 @@ async function applyCashflowStageFilter(val) {
     refreshKpisOnly();
   } catch (err) {
     setStatus(`Cashflow filter failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- 13. v0.19 CRITICAL PATH MODES, SALES CURVES & QPS EQUITY NEXUS ----------
+
+function renderCpControlsUI() {
+  const isDet = String(cpMode || "Basic").toLowerCase() === "detailed";
+  const sm = String(cpSalesMode || "Global");
+  const isQps = String(cpQpsLink || "N").toUpperCase() === "Y";
+  const isAuto = String(cpQpsLeadMode || "Auto").toLowerCase() !== "manual";
+
+  if ($("cp-meta")) $("cp-meta").textContent = isDet ? "Detailed" : "Basic";
+  if ($("btn-cp-basic")) $("btn-cp-basic").classList.toggle("active", !isDet);
+  if ($("btn-cp-detailed")) $("btn-cp-detailed").classList.toggle("active", isDet);
+  if ($("btn-cp-sr-global")) $("btn-cp-sr-global").classList.toggle("active", sm === "Global");
+  if ($("btn-cp-sr-year")) $("btn-cp-sr-year").classList.toggle("active", sm === "By Year");
+  if ($("btn-cp-sr-stage")) $("btn-cp-sr-stage").classList.toggle("active", sm === "By Stage");
+  if ($("btn-cp-reset-stg")) $("btn-cp-reset-stg").classList.toggle("hidden", !isDet);
+  if ($("btn-cp-qps-off")) $("btn-cp-qps-off").classList.toggle("active", !isQps);
+  if ($("btn-cp-qps-on")) $("btn-cp-qps-on").classList.toggle("active", isQps);
+  if ($("cp-qps-wrap")) $("cp-qps-wrap").classList.toggle("hidden", !isQps);
+  if ($("btn-cp-qps-auto")) $("btn-cp-qps-auto").classList.toggle("active", isAuto);
+  if ($("btn-cp-qps-man")) $("btn-cp-qps-man").classList.toggle("active", !isAuto);
+  if ($("btn-cp-align-qps")) $("btn-cp-align-qps").classList.toggle("hidden", !isAuto);
+  if ($("btn-cp-reset-qps")) $("btn-cp-reset-qps").classList.toggle("hidden", !isAuto);
+}
+
+function syncCriticalPathCols(wsCP, nStages, horizon, mode, salesMode) {
+  // NEVER hide cols B:U (indices 2..21)! Manage extra stage/year columns V:BC (22..55).
+  const isDet = String(mode || "Basic").toLowerCase() === "detailed";
+  const isYr = String(salesMode || "Global") === "By Year";
+  const hYrs = Math.max(1, Math.min(20, Math.ceil((Number(horizon) || 120) / 12)));
+  const maxVisibleCol = isDet
+    ? Math.max(21, 5 + Math.max(1, Math.min(50, Number(nStages) || 10)))
+    : (isYr ? Math.max(21, 5 + hYrs) : 21);
+  // Ensure V (22)..maxVisibleCol shown, maxVisibleCol+1..BC (55) hidden
+  if (maxVisibleCol >= 22) {
+    wsCP.getRange(`V:${idxToCol(Math.min(55, maxVisibleCol))}`).columnHidden = false;
+  }
+  if (maxVisibleCol < 55) {
+    wsCP.getRange(`${idxToCol(Math.max(22, maxVisibleCol + 1))}:BC`).columnHidden = true;
+  }
+}
+
+async function refreshCriticalPathPanel() {
+  if (!inExcel || !isV34CritPath) {
+    renderCpControlsUI();
+    return;
+  }
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const rG15 = wsCP.getRange("G15").load("values");
+      const rG17 = wsCP.getRange("G17").load("values");
+      const rK6 = wsCP.getRange("K6").load("values");
+      const rK15 = wsCP.getRange("K15").load("values");
+      const rS6 = wsCP.getRange("S6:S9").load("values");
+      await ctx.sync();
+
+      cpQpsLink = String(rG15.values[0][0] || "N").trim().toUpperCase() === "Y" ? "Y" : "N";
+      cpMode = String(rG17.values[0][0] || "Basic").trim().toLowerCase() === "detailed" ? "Detailed" : "Basic";
+      cpSalesMode = String(rK6.values[0][0] || "Global").trim() || "Global";
+      cpQpsLeadMode = String(rK15.values[0][0] || "Auto").trim().toLowerCase() === "manual" ? "Manual" : "Auto";
+      renderCpControlsUI();
+
+      if ($("cp-bn-stage")) $("cp-bn-stage").textContent = String(rS6.values[0][0] || "—");
+      if ($("cp-bn-finish")) $("cp-bn-finish").textContent = String(rS6.values[1][0] || "—");
+      if ($("cp-bn-counts")) $("cp-bn-counts").textContent = String(rS6.values[3][0] || "—");
+      const drvEl = $("cp-bn-driver");
+      if (drvEl) {
+        const drv = String(rS6.values[2][0] || "—");
+        drvEl.textContent = drv;
+        drvEl.className = "badge " + (
+          drv === "Sales-Led" ? "drv-sales" :
+          drv === "QPS-Gated" ? "drv-qps" :
+          drv === "Construction-Led" ? "drv-const" :
+          drv === "DA-Gated" ? "drv-da" : "badge-muted"
+        );
+      }
+    });
+  } catch (_) {}
+}
+
+async function applyCriticalPathMode(mode) {
+  const m = mode === "Detailed" ? "Detailed" : "Basic";
+  cpMode = m;
+  renderCpControlsUI();
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(`Switching Critical Path to ${m} mode...`);
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsCP.getRange("G17").values = [[m]];
+        if (m === "Basic" && cpSalesMode === "By Stage") {
+          wsCP.getRange("K6").values = [["Global"]];
+          cpSalesMode = "Global";
+        }
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      const rV = wsCP.getRange("IL1:IL96").load("values");
+      await ctx.sync();
+      safeSuspendScreenOnly(ctx.workbook.application);
+      applyHideRuns(wsCP, rV.values, 1);
+      syncCriticalPathCols(wsCP, currentNStages, selectedHorizon, m, cpSalesMode);
+      await reprotectSheets(ctx, prot);
+      await ctx.sync();
+    });
+    setStatus(`Critical Path set to ${m} mode (${((performance.now() - t0) / 1000).toFixed(1)}s)`, "ok");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Critical Path mode switch failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyCriticalPathSalesMode(sm) {
+  const want = ["Global", "By Year", "By Stage"].includes(sm) ? sm : "Global";
+  cpSalesMode = want;
+  if (want === "By Stage" && cpMode !== "Detailed") cpMode = "Detailed";
+  renderCpControlsUI();
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(`Setting Sales Rate Mode to ${want}...`);
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsCP.getRange("K6").values = [[want]];
+        if (want === "By Stage") wsCP.getRange("G17").values = [["Detailed"]];
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      const rV = wsCP.getRange("IL1:IL96").load("values");
+      await ctx.sync();
+      safeSuspendScreenOnly(ctx.workbook.application);
+      applyHideRuns(wsCP, rV.values, 1);
+      syncCriticalPathCols(wsCP, currentNStages, selectedHorizon, cpMode, want);
+      await reprotectSheets(ctx, prot);
+      await ctx.sync();
+    });
+    setStatus(`Sales Rate Mode set to ${want} (${((performance.now() - t0) / 1000).toFixed(1)}s)`, "ok");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Sales Rate Mode failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyCriticalPathQpsLink(yn) {
+  const v = yn === "Y" ? "Y" : "N";
+  cpQpsLink = v;
+  renderCpControlsUI();
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsCP.getRange("G15").values = [[v]];
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus(v === "Y" ? "Civil start now linked to Loans QPS." : "Civil start reverted to % pre-sold.", "ok");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`QPS link toggle failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyCriticalPathQpsLeadMode(lm) {
+  const v = lm === "Manual" ? "Manual" : "Auto";
+  cpQpsLeadMode = v;
+  renderCpControlsUI();
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsCP.getRange("K15").values = [[v]];
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus(`QPS Lead-In Mode set to ${v}.`, "ok");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`QPS lead-in mode failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function resetCriticalPathStageMatrix() {
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const defaults = ["=Prog_Rate", "=Prog_Pct", "=Prog_DA", "=Prog_Buf", "=Prog_CT", "=Prog_CS", "=Prog_PF", "=Prog_SF", "=Prog_QPSLead"];
+      const mat = Array.from({ length: 9 }, (_, ri) => Array.from({ length: 50 }, () => defaults[ri]));
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsCP.getRange("F27:BC35").formulas = mat;
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus("Reset all Detailed stage assumptions to Global links.", "ok");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Reset failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function alignCriticalPathQpsNexus() {
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus("Solving exact QPS Equity Nexus across active loans...");
+  try {
+    let alignedCount = 0;
+    const summaryParts = [];
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const wsLn = ctx.workbook.worksheets.getItem("Loans");
+      const wsFn = ctx.workbook.worksheets.getItem("Funding");
+      const wsCa = ctx.workbook.worksheets.getItem("Calc");
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+
+      await runWithManualCalc(ctx, async () => {
+        wsCP.getRange("G15").values = [["Y"]];
+        wsCP.getRange("K15").values = [["Auto"]];
+      });
+      cpQpsLink = "Y";
+      cpQpsLeadMode = "Auto";
+
+      let prevLead = Array.from({ length: 50 }, () => null);
+      for (let pass = 0; pass < 3; pass++) {
+        const rLnIQ = wsLn.getRange("IQ14:IS33").load("values");
+        const rLnMT = wsLn.getRange("M14:T33").load("values");
+        const rLnK = wsLn.getRange("K39:K58").load("values");
+        const rCpK = wsCP.getRange("K40:K89").load("values");
+        const rCpO = wsCP.getRange("O40:O89").load("values");
+        const rCivD = wsCa.getRange("D432:D731").load("values");
+        const rCivK = wsCa.getRange("K432:IP731").load("values");
+        const loanInScope = [];
+        for (let l = 0; l < 20; l++) {
+          const rowInScope = 176 + l * 13;
+          loanInScope.push(wsFn.getRange(`K${rowInScope}:IP${rowInScope}`).load("values"));
+        }
+        await ctx.sync();
+
+        // Build stage -> monthly civil spend vectors
+        const civByStage = new Map();
+        for (let i = 0; i < rCivD.values.length; i++) {
+          const stg = Number(rCivD.values[i][0]);
+          if (stg >= 1 && stg <= 50) {
+            let vec = civByStage.get(stg);
+            if (!vec) { vec = new Float64Array(240); civByStage.set(stg, vec); }
+            const row = rCivK.values[i];
+            for (let m = 0; m < 240; m++) vec[m] += Number(row[m]) || 0;
+          }
+        }
+
+        const outLead = Array.from({ length: 50 }, () => [""]);
+        let changed = false;
+        alignedCount = 0;
+        summaryParts.length = 0;
+
+        for (let l = 0; l < 20; l++) {
+          const sec = String(rLnIQ.values[l][0] || "").trim();
+          const stg = Number(rLnIQ.values[l][1]);
+          const qpsM = Number(rLnIQ.values[l][2]);
+          if (sec !== "S" || !(stg >= 1 && stg <= 50) || !(qpsM > 0)) continue;
+
+          const costBase = Number(rLnMT.values[l][0]) || 0; // M
+          const limit = Number(rLnMT.values[l][7]) || 0;    // T
+          const eqInRaw = rLnK.values[l][0];
+          const eqInPct = (eqInRaw === "" || eqInRaw === null) ? 1 : Math.min(1, Math.max(0, Number(eqInRaw) || 0));
+          const eqReq = eqInPct * Math.max(0, costBase - limit);
+
+          const civStart = Math.max(1, Math.min(240, Number(rCpK.values[stg - 1][0]) || 1));
+          const civSpan = Math.max(1, Math.min(120, Number(rCpO.values[stg - 1][0]) || 1));
+
+          const fnRow = loanInScope[l].values[0];
+          let preCivSpend = 0;
+          for (let m = 0; m < civStart - 1; m++) preCivSpend += Math.max(0, Number(fnRow[m]) || 0);
+          const remEq = Math.max(0, eqReq - preCivSpend);
+
+          const cVec = civByStage.get(stg) || new Float64Array(240);
+          let cumCiv = 0, k = 0;
+          for (let t = 0; t < civSpan - 1; t++) {
+            const mIdx = civStart - 1 + t;
+            if (mIdx >= 240) break;
+            cumCiv += Math.max(0, cVec[mIdx] || 0);
+            if (cumCiv <= remEq) k = t + 1;
+            else break;
+          }
+          const lead = Math.max(0, Math.min(civSpan - 1, k));
+          outLead[stg - 1][0] = lead;
+          alignedCount++;
+          summaryParts.push(`S${stg}:${lead}m`);
+          if (prevLead[stg - 1] !== lead) changed = true;
+          prevLead[stg - 1] = lead;
+        }
+
+        await runWithManualCalc(ctx, async (a, wasManual) => {
+          wsCP.getRange("M105:M154").values = outLead;
+          if (wasManual) a.calculate(Excel.CalculationType.recalculate);
+        });
+        if (!changed) break;
+      }
+
+      await reprotectSheets(ctx, prot);
+    });
+    const sec = ((performance.now() - t0) / 1000).toFixed(1);
+    setStatus(alignedCount > 0 ? `Aligned ${alignedCount} stage(s) (${summaryParts.slice(0, 5).join(", ")}) in ${sec}s` : "No active stage construction loans with QPS > 0 found.", alignedCount > 0 ? "ok" : "");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`QPS Nexus align failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function clearCriticalPathQpsAlign() {
+  if (!inExcel || !isV34CritPath || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsCP = ctx.workbook.worksheets.getItem("Critical Path");
+      const prot = await unprotectSheets(ctx, ["Critical Path"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        wsCP.getRange("M105:M154").values = Array.from({ length: 50 }, () => [""]);
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus("Cleared exact QPS align — using live Equity Nexus formula.", "ok");
+    refreshCriticalPathPanel();
+    refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Clear failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
   }
