@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.22" />
+  <link rel="stylesheet" href="styles.css?v=0.23" />
 </head>
 <body>
   <div class="app">
@@ -26,13 +26,14 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v37</span>
+            <span id="tpl-ver" class="ver-tag">v38</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
         </div>
       </div>
       <div class="hdr-actions">
+        <button id="btn-cmd-k" class="btn-cmd-icon" type="button" title="Quick search &amp; commands (Ctrl+K)" aria-label="Quick search">&#8981;</button>
         <button id="btn-settings" class="btn-settings-cta" type="button" title="Open xFEASO Settings &amp; Preferences">SETTINGS</button>
       </div>
     </header>
@@ -40,6 +41,16 @@
     <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
     <div id="preview-banner" class="banner hidden">
       <strong>Browser Preview Mode</strong> — Click tabs in <em>Jump To Tab</em> below to preview each contextual panel. Open inside Excel to connect live.
+    </div>
+
+    <!-- OFFLINE STAGE RENAME RECONCILIATION BANNER -->
+    <div id="offline-rename-banner" class="warn-box hidden">
+      <div class="warn-title">Stage Names Changed Offline</div>
+      <div id="offline-rename-msg" class="confirm-text"></div>
+      <div class="confirm-actions">
+        <button id="btn-reconcile-renames" class="btn btn-primary btn-sm" type="button">Reconcile Lots &amp; Filters</button>
+        <button id="btn-dismiss-renames" class="btn btn-ghost btn-sm" type="button">Dismiss</button>
+      </div>
     </div>
 
     <!-- GLOBAL LOT-DELETION WARNING MODAL (fires from Setup OR Lots when reducing stage lots with data) -->
@@ -190,22 +201,27 @@
         <div class="kpi">
           <div class="kpi-lbl">NRV</div>
           <div id="kpi-nrv" class="kpi-val mono">—</div>
+          <div id="kpi-nrv-delta" class="kpi-delta mono hidden"></div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Costs</div>
           <div id="kpi-costs" class="kpi-val mono">—</div>
+          <div id="kpi-costs-delta" class="kpi-delta mono hidden"></div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Net Profit</div>
           <div id="kpi-profit" class="kpi-val mono">—</div>
+          <div id="kpi-profit-delta" class="kpi-delta mono hidden"></div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Dev Margin</div>
           <div id="kpi-margin" class="kpi-val mono">—</div>
+          <div id="kpi-margin-delta" class="kpi-delta mono hidden"></div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Equity IRR</div>
           <div id="kpi-irr" class="kpi-val mono">—</div>
+          <div id="kpi-irr-delta" class="kpi-delta mono hidden"></div>
         </div>
       </div>
     </section>
@@ -213,6 +229,7 @@
     <!-- GLOBAL STATUS BAR (placed below Key Metrics so header & KPIs never jump) -->
     <div id="status-bar" class="status hidden">
       <span id="status-text"></span>
+      <button id="btn-status-undo" class="status-undo hidden" type="button">Undo</button>
     </div>
 
     <!-- =================================================================== -->
@@ -736,8 +753,17 @@
     </section>
     </div>
 
+    <!-- COMMAND PALETTE (Ctrl+K) -->
+    <div id="cmd-palette" class="cmd-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick command palette">
+      <div class="cmd-box">
+        <input id="cmd-input" class="cmd-input" type="text" placeholder="Jump to tab, cost section, or run command..." autocomplete="off" />
+        <div id="cmd-list" class="cmd-list"></div>
+        <div class="cmd-ftr"><span>&uarr;&darr; navigate</span><span>Enter run</span><span>Esc close</span></div>
+      </div>
+    </div>
+
     <footer class="ftr">
-      <span>xFEASO v0.22</span>
+      <span>xFEASO v0.23</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -747,6 +773,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.22"></script>
+  <script src="app.js?v=0.23"></script>
 </body>
 </html>

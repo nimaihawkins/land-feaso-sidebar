@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Context-Sensitive Office.js Sidebar (v0.22)
+ * xFEASO — Context-Sensitive Office.js Sidebar (v0.23)
  * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
  * - DF Purple (Feasibility) / DM Pink (Live) Project Mode Bar
  * - Horizon in Years (1-20) + Auto-Expand, 10-Yr Complex Escalation & Escalate (N/S/R)
@@ -12,7 +12,12 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.22";
+const SIDEBAR_VERSION = "0.23";
+let lastStageMoveUndo = null;
+let snapClearArmed = false;
+let snapClearTimer = null;
+let cmdMatches = [];
+let cmdSelIdx = 0;
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -345,7 +350,38 @@ function wireUI() {
     if (open) renderScenarioSnaps();
   });
   $("btn-snap-save").addEventListener("click", () => saveScenarioSnap());
-  $("btn-snap-clear").addEventListener("click", () => clearScenarioSnaps());
+  $("btn-snap-clear").addEventListener("click", () => {
+    const btn = $("btn-snap-clear");
+    if (!snapClearArmed) {
+      snapClearArmed = true;
+      btn.textContent = "Confirm Clear?";
+      clearTimeout(snapClearTimer);
+      snapClearTimer = setTimeout(() => { snapClearArmed = false; btn.textContent = "Clear All"; }, 4000);
+      return;
+    }
+    snapClearArmed = false;
+    clearTimeout(snapClearTimer);
+    btn.textContent = "Clear All";
+    clearScenarioSnaps();
+    renderKpiDeltas();
+  });
+  $("btn-cmd-k")?.addEventListener("click", () => openCommandPalette());
+  $("btn-reconcile-renames")?.addEventListener("click", async () => {
+    $("offline-rename-banner")?.classList.add("hidden");
+    await handleSetupStageRename();
+  });
+  $("btn-dismiss-renames")?.addEventListener("click", () => {
+    $("offline-rename-banner")?.classList.add("hidden");
+  });
+  $("btn-status-undo")?.addEventListener("click", async () => {
+    if (!lastStageMoveUndo) return;
+    const u = lastStageMoveUndo;
+    lastStageMoveUndo = null;
+    $("btn-status-undo")?.classList.add("hidden");
+    selectedStageIdx = u.stageIdx;
+    await transformStages(u.mode);
+  });
+  wireCommandPalette();
   $("btn-mode-feas").addEventListener("click", () => applyProjectMode("FEASIBILITY"));
   $("btn-mode-live").addEventListener("click", () => applyProjectMode("LIVE"));
   $("btn-esc-simple").addEventListener("click", () => applyEscalationMode("Simple"));
@@ -866,10 +902,12 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
-function setStatus(msg, tone = "") {
+function setStatus(msg, tone = "", undoable = false) {
   const el = $("status-bar");
   el.className = "status" + (tone ? ` ${tone}` : "");
   $("status-text").textContent = msg;
+  const ub = $("btn-status-undo");
+  if (ub) ub.classList.toggle("hidden", !(undoable && lastStageMoveUndo));
   el.classList.remove("hidden");
   if (prefDialog) {
     try { prefDialog.messageChild(JSON.stringify({ type: "status", msg, kind: tone })); } catch (_) {}
@@ -1417,28 +1455,43 @@ function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, c
   $("kpi-profit").textContent = fmtCurrency(profit);
   $("kpi-margin").textContent = fmtPercent(margin);
   $("kpi-irr").textContent = fmtPercent(irr);
+  renderKpiDeltas();
   if (!$("snap-body").classList.contains("hidden")) renderScenarioSnaps();
 
   let passed = 0;
   const items = [];
+  const guessHealthSheet = (lbl) => {
+    const l = String(lbl || "").toLowerCase();
+    if (l.includes("lot")) return "Lots";
+    if (l.includes("loan") || l.includes("debt") || l.includes("fund")) return "Loans";
+    if (l.includes("rev") || l.includes("sales")) return "Revenue";
+    if (l.includes("cost") || l.includes("land") || l.includes("cont")) return "Costs";
+    if (l.includes("cash")) return "Cashflow";
+    return "Setup";
+  };
   for (let i = 0; i < 10; i++) {
     const label = String(checksLbl[i][0] || `Check ${i + 1}`);
     const ok = checksVal[i][0] === true || checksVal[i][0] === 1;
     if (ok) passed++;
-    items.push({ label, ok });
+    items.push({ label, ok, sheet: guessHealthSheet(label) });
   }
-  const overall = String(checksVal[10][0] || (passed === 10 ? "OK" : "REVIEW")).toUpperCase();
-  const allOk = passed === 10 && overall === "OK";
+  const extraChecks = window.__xfeasoExtraChecks || [];
+  for (const ec of extraChecks) { items.push(ec); if (ec.ok) passed++; }
+  const totalChecks = 10 + extraChecks.length;
+  const overall = String(checksVal[10][0] || (passed === totalChecks ? "OK" : "REVIEW")).toUpperCase();
+  const allOk = passed === totalChecks && overall === "OK";
 
   $("health-dot").className = `dot ${allOk ? "dot-ok" : "dot-warn"}`;
   $("health-badge").className = `badge ${allOk ? "badge-ok" : "badge-warn"}`;
-  $("health-badge").textContent = `${passed}/10 ${allOk ? "OK" : "REVIEW"}`;
+  $("health-badge").textContent = `${passed}/${totalChecks} ${allOk ? "OK" : "REVIEW"}`;
 
   const listEl = $("health-list");
   listEl.innerHTML = "";
   for (const it of items) {
     const row = document.createElement("div");
-    row.className = "check-item" + (it.ok ? "" : " fail");
+    row.className = "check-item clickable" + (it.ok ? "" : " fail");
+    row.title = `Jump to ${it.sheet}`;
+    row.addEventListener("click", () => jumpToSheet(it.sheet));
     const dot = document.createElement("span");
     dot.className = "dot " + (it.ok ? "dot-ok" : "dot-warn");
     const txt = document.createElement("span");
@@ -1680,6 +1733,45 @@ async function refreshDashboard(silent = false) {
 
       $("project-subtitle").textContent = projName || "Blank Template";
 
+      // v0.23 Live integrity telemetry: duplicate stage names + offline rename banner
+      try {
+        const rPrevStg = wsList.getRange("AH4:AH53").load("values");
+        const rLotStgB = wsLo.getRange(`B10:B${Math.min(lotsEndRow(), 5009)}`).load("values");
+        await ctx.sync();
+        const activeNames = cachedStageList.map((s) => String(s.name || "").trim());
+        const activeLow = new Set(activeNames.map((n) => n.toLowerCase()));
+        const dupNames = activeNames.filter((n, idx) => activeNames.findIndex((x) => x.toLowerCase() === n.toLowerCase()) !== idx);
+        let orphanLots = 0;
+        for (const lr of rLotStgB.values) {
+          const lv = String(lr[0] || "").trim();
+          if (lv && !activeLow.has(lv.toLowerCase())) orphanLots++;
+        }
+        window.__xfeasoExtraChecks = [
+          { label: dupNames.length === 0 ? "Stage names unique" : `Duplicate stage name: ${dupNames[0]}`, ok: dupNames.length === 0, sheet: "Setup" },
+          { label: orphanLots === 0 ? "No orphaned lots" : `${orphanLots} orphaned lot row${orphanLots === 1 ? "" : "s"} (stage mismatch)`, ok: orphanLots === 0, sheet: "Lots" },
+        ];
+        const prevAny = rPrevStg.values.some((r) => String(r[0] || "").trim() !== "");
+        const offDiffs = [];
+        if (prevAny) {
+          for (let i = 0; i < Math.min(50, nStages); i++) {
+            const pv = String((rPrevStg.values[i] && rPrevStg.values[i][0]) || "").trim();
+            const cv = activeNames[i] || "";
+            if (pv && cv && pv.toLowerCase() !== cv.toLowerCase()) {
+              offDiffs.push(`"${pv}" -> "${cv}"`);
+            }
+          }
+        }
+        const ob = $("offline-rename-banner");
+        if (ob && offDiffs.length > 0 && orphanLots > 0) {
+          $("offline-rename-msg").textContent = `Detected ${offDiffs.length} rename${offDiffs.length === 1 ? "" : "s"} (${offDiffs.slice(0, 2).join(", ")}) with ${orphanLots} lot row${orphanLots === 1 ? "" : "s"} still using old names.`;
+          ob.classList.remove("hidden");
+        } else if (ob) {
+          ob.classList.add("hidden");
+        }
+      } catch (_) {
+        window.__xfeasoExtraChecks = [];
+      }
+
       renderKpisAndChecks(
         Number(rLots.values[0][0]) || 0,
         rNrv.values[0][0],
@@ -1727,7 +1819,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v36";
+  $("tpl-ver").textContent = "v38";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -3965,17 +4057,24 @@ async function transformStages({ mode, stageIdx }) {
       nextSelected = followStage;
       finalN = newN;
       const secStr = ((performance.now() - t0) / 1000).toFixed(1);
-      if (mode === "moveUp") statusMsg = `Moved "${movedStageName}" up to Stage ${followStage} (${secStr}s)`;
-      else if (mode === "moveDown") statusMsg = `Moved "${movedStageName}" down to Stage ${followStage} (${secStr}s)`;
-      else if (mode === "insertBelow") statusMsg = `Inserted "${newSetH[followStage - 1][0]}" as Stage ${followStage} (${secStr}s)`;
-      else statusMsg = `Removed "${removedStageName}" — ${newN} active stages (${secStr}s)`;
+      if (mode === "moveUp") {
+        lastStageMoveUndo = { mode: "moveDown", stageIdx: followStage };
+        statusMsg = `Moved "${movedStageName}" up to Stage ${followStage} (${secStr}s)`;
+      } else if (mode === "moveDown") {
+        lastStageMoveUndo = { mode: "moveUp", stageIdx: followStage };
+        statusMsg = `Moved "${movedStageName}" down to Stage ${followStage} (${secStr}s)`;
+      } else {
+        lastStageMoveUndo = null;
+        if (mode === "insertBelow") statusMsg = `Inserted "${newSetH[followStage - 1][0]}" as Stage ${followStage} (${secStr}s)`;
+        else statusMsg = `Removed "${removedStageName}" — ${newN} active stages (${secStr}s)`;
+      }
     });
 
     if (statusMsg) {
       selectedStageIdx = nextSelected;
       currentNStages = finalN;
       $("in-stages").value = String(finalN);
-      setStatus(statusMsg, "ok");
+      setStatus(statusMsg, "ok", Boolean(lastStageMoveUndo));
       busy = false;
       await refreshDashboard(true);
       return;
@@ -7847,4 +7946,130 @@ async function clearCriticalPathQpsAlign() {
   } finally {
     busy = false;
   }
+}
+
+// ---------- 14. v0.23 INLINE KPI DELTAS & COMMAND PALETTE (Ctrl+K) ----------
+
+function renderKpiDeltas() {
+  const base = Array.isArray(scenarioSnaps) && scenarioSnaps.length > 0 ? scenarioSnaps[0] : null;
+  const setD = (id, text, cls, title) => {
+    const el = $(id);
+    if (!el) return;
+    if (!base || !text) { el.classList.add("hidden"); el.textContent = ""; return; }
+    el.textContent = text;
+    el.title = title || `vs ${base.name || "Snapshot 1"}`;
+    el.className = "kpi-delta mono" + (cls ? ` ${cls}` : "");
+  };
+  if (!base) {
+    ["kpi-nrv-delta", "kpi-costs-delta", "kpi-profit-delta", "kpi-margin-delta", "kpi-irr-delta"].forEach((id) => setD(id, ""));
+    return;
+  }
+  const fmtDM = (diff, higherBetter) => {
+    if (!Number.isFinite(diff) || Math.abs(diff) < 500) return { t: "", c: "" };
+    const sign = diff > 0 ? "+" : "-";
+    const cls = (diff > 0) === higherBetter ? "good" : "bad";
+    const abs = Math.abs(diff);
+    return { t: `${sign}$${abs >= 1e6 ? (abs / 1e6).toFixed(1) + "M" : Math.round(abs / 1e3) + "k"}`, c: cls };
+  };
+  const fmtDPp = (diff) => {
+    if (!Number.isFinite(diff) || Math.abs(diff) < 0.0005) return { t: "", c: "" };
+    return { t: `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(1)}pp`, c: diff > 0 ? "good" : "bad" };
+  };
+  const dN = fmtDM(lastKpis.nrv - (Number(base.nrv) || 0), true);
+  const dC = fmtDM(lastKpis.costs - (Number(base.costs) || 0), false);
+  const dP = fmtDM(lastKpis.profit - (Number(base.profit) || 0), true);
+  const dM = fmtDPp(lastKpis.margin - (Number(base.margin) || 0));
+  const dI = (lastKpis.irr !== null && Number.isFinite(Number(base.irr))) ? fmtDPp(lastKpis.irr - Number(base.irr)) : { t: "", c: "" };
+  const ref = `vs ${base.label || "Snap 1"}`;
+  setD("kpi-nrv-delta", dN.t, dN.c, ref);
+  setD("kpi-costs-delta", dC.t, dC.c, ref);
+  setD("kpi-profit-delta", dP.t, dP.c, ref);
+  setD("kpi-margin-delta", dM.t, dM.c, ref);
+  setD("kpi-irr-delta", dI.t, dI.c, ref);
+}
+
+function getCommandItems() {
+  const sheets = ["Summary","Setup","Costs","Revenue","Standard Fees","Critical Path","Loans","Lots","Stage Summary","Cashflow","Sensitivity","Chart","Gantt","GL Codes","User Guide","Actuals","Cost Report"];
+  const items = sheets.map((sn) => ({ label: `Go to ${sn}`, cat: "Tab", run: () => jumpToSheet(sn) }));
+  const costSecs = getCostSections();
+  for (const [k, sp] of Object.entries(costSecs)) {
+    items.push({
+      label: `Cost Section: ${sp.label}`,
+      cat: "Costs",
+      run: async () => { await jumpToSheet("Costs"); $("sel-cost-sec").value = k; renderCostMgrState(); },
+    });
+  }
+  items.push(
+    { label: "Open Settings & Preferences", cat: "Action", run: () => openPreferencesDialog("model") },
+    { label: "Solve Residual Land Value (RLV)", cat: "Action", run: () => solveRLV() },
+    { label: "Export Deal JSON", cat: "Action", run: () => exportDealJSON() },
+    { label: "Copy AI Import Prompt (Schema v1.8)", cat: "Action", run: () => copyAiImportPrompt() },
+    { label: "Toggle Feasibility / Live Mode", cat: "Action", run: () => applyProjectMode(String(selectedMode).toUpperCase() === "LIVE" ? "FEASIBILITY" : "LIVE") },
+    { label: "Link Standard Fees -> Costs", cat: "Action", run: () => openPreferencesDialog("links") },
+    { label: "Link Timing from Critical Path", cat: "Action", run: () => linkTimingFromCriticalPath("all") },
+    { label: "Sync All Rows & Columns", cat: "Action", run: () => syncLayoutOnly() },
+    { label: "Reconcile Stage Renames (Lots & Filters)", cat: "Action", run: () => handleSetupStageRename() },
+    { label: "Refresh Dashboard & Checks", cat: "Action", run: () => refreshDashboard() }
+  );
+  return items;
+}
+
+function renderCommandList() {
+  const q = String($("cmd-input")?.value || "").trim().toLowerCase();
+  const all = getCommandItems();
+  cmdMatches = q ? all.filter((it) => it.label.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q)) : all;
+  if (cmdSelIdx >= cmdMatches.length) cmdSelIdx = 0;
+  const list = $("cmd-list");
+  if (!list) return;
+  list.innerHTML = "";
+  if (cmdMatches.length === 0) {
+    list.innerHTML = `<div class="hint-text" style="padding:10px;">No matching commands.</div>`;
+    return;
+  }
+  cmdMatches.forEach((it, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cmd-item" + (idx === cmdSelIdx ? " active" : "");
+    btn.innerHTML = `<span>${escapeHtml(it.label)}</span><span class="cmd-cat">${escapeHtml(it.cat)}</span>`;
+    btn.addEventListener("click", () => { closeCommandPalette(); it.run(); });
+    list.appendChild(btn);
+  });
+}
+
+function openCommandPalette() {
+  const bg = $("cmd-palette");
+  if (!bg) return;
+  bg.classList.remove("hidden");
+  cmdSelIdx = 0;
+  const inp = $("cmd-input");
+  if (inp) { inp.value = ""; renderCommandList(); setTimeout(() => inp.focus(), 10); }
+}
+
+function closeCommandPalette() {
+  $("cmd-palette")?.classList.add("hidden");
+}
+
+function wireCommandPalette() {
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if ($("cmd-palette")?.classList.contains("hidden")) openCommandPalette();
+      else closeCommandPalette();
+    }
+  });
+  $("cmd-palette")?.addEventListener("click", (e) => {
+    if (e.target === $("cmd-palette")) closeCommandPalette();
+  });
+  $("cmd-input")?.addEventListener("input", () => { cmdSelIdx = 0; renderCommandList(); });
+  $("cmd-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); closeCommandPalette(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); cmdSelIdx = Math.min(cmdMatches.length - 1, cmdSelIdx + 1); renderCommandList(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); cmdSelIdx = Math.max(0, cmdSelIdx - 1); renderCommandList(); }
+    else if (e.key === "Enter" && cmdMatches[cmdSelIdx]) {
+      e.preventDefault();
+      const chosen = cmdMatches[cmdSelIdx];
+      closeCommandPalette();
+      chosen.run();
+    }
+  });
 }

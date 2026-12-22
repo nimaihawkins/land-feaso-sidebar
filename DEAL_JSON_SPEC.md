@@ -93,7 +93,7 @@ The four multi-stage cost arrays (`prof_rows`, `civil_rows`, `stat_rows`, `bond_
 Never deviate from these exact strings (Excel data validation checks exact text, including en-dashes `–` in GL codes):
 
 * **`setup.state`**: `"QLD"`, `"NSW"`, `"VIC"`, `"SA"`, `"WA"`, `"TAS"`, `"ACT"`, `"NT"`
-* **`setup.horizon_months`**: `120` or `240`
+* **`setup.horizon_months`**: Integer `12`–`240` (default `120`; `10`–`20` years)
 * **`setup.project_mode`**: `"FEASIBILITY"` or `"LIVE"`
 * **`setup.gst_treatment`**: `"Margin Scheme"`, `"Taxable Supply (Full GST)"`, `"GST-Free (Going Concern / Farmland)"`, `"Not Registered / No GST"`
 * **`setup.cont_method`**:
@@ -114,7 +114,7 @@ Never deviate from these exact strings (Excel data validation checks exact text,
 
 ### Common GL Codes (`gl` field — note en-dash ` – `)
 * **Land & Acq:** `"14100 – Deposits on purchase"`, `"15120 – Inventory - Land at Cost"`, `"15130 – Inventory - Land Acqusition Costs"`
-* **Revenue:** `"41003 – Land Subdivision"`, `"41002 – Land"`, `"41004 – Medium Densitiy"`
+* **`GL Codes` note:** `"41004 – Medium Density"` (`v38+` fixed typo from `"Densitiy"`; importer accepts legacy spellings).
 * **Professional:** `"50008 – Engineer - Civil"`, `"50009 – Engineer - Electrical"`, `"50016 – Environmental Consultant"`, `"50019 – Geotechnical / Soil Report"`, `"50020 – Land Surveyor - Sub-division"`, `"50022 – Landscaping"`, `"50023 – Legals - Project Assistance"`, `"50026 – Town Planner"`
 * **Civil:** `"50601 – Civil Works"`, `"50602 – Demolition/Clean Up"`, `"50604 – Environmental Remediation"`, `"50605 – Landscaping"`, `"50606 – Retaining Walls"`
 * **Statutory:** `"50502 – Development Infrastructure Levy"`, `"50514 – Community Infrastructure Levy"`, `"50516 – Service Connection: Telecomms"`, `"50522 – Planning Permit Application Fee"`
@@ -126,8 +126,8 @@ Never deviate from these exact strings (Excel data validation checks exact text,
 
 * **`lots`:** Array of 8-element rows (max 5,000 rows on `v30`, 1,500 on `<= v29`):
   `[stage_name, sub_stage, lot_no, area_sqm, list_price_inc_gst, contract_price_or_null, status, notes_or_null]`
-* **`actuals`:** Array of 7-element rows (max 5,000 rows):
-  `[gl_code, "YYYY-MM-DD", stage_name, supplier, description, amount_ex_gst, reference]`
+* **`actuals`:** Array of 7-element rows (max 5,000 rows, mapped to `Actuals!C8:I5007`):
+  `[gl_code, "YYYY-MM-DD", stage_name, description, supplier, amount_ex_gst, reference]`
 
 ---
 
@@ -273,5 +273,6 @@ All existing `v1.0`–`v1.6` JSON deal files import cleanly into `v34` (legacy `
 All existing `v1.0`–`v1.7` JSON deal files import cleanly into `v35` (20-year `escalation_matrix` arrays are safely trimmed to Years `1–10`; Years `11–20` automatically carry forward Year `10`'s rate). Exporting from `v35` sets `meta.schema_version` to `"1.8"`:
 
 * **`setup.escalation_matrix`**: Each category array now stores `10` annual rates (`Setup!H9:Q14`). `Calc` rows `1865–1870` use `MIN(10, INT((M$3-2)/12)+1)` so Years `11–20` carry forward Year `10`.
-* **`Cashflow` View Selector (`Cashflow!E5`, `CF_View`):** `"Category"` | `"GL"` | `"Line"`. In `v36`/`v37` / Sidebar `v0.21`–`v0.22`, BOTH the grouped **`Line` View** (`Rows 150–451`, Stage → Category → Line Items + Stage Net Subtotal, zero permanent formulas) and the grouped **Stage-by-Stage Breakdown** (`Rows 455–706`, Revenue / Dev Costs / Net CF per stage when `Cashflow!C5 = "All stages"`) sit cleanly **above `FUNDING`** (`Row 777+`), formatted with blank-zero currency (`$#,##0;($#,##0);""`).
+* **Canonical JSON Schema:** [schema/xfeaso_deal_v1.8.json](schema/xfeaso_deal_v1.8.json) (Draft-2020-12 single source of truth).
+* **`Cashflow` View Selector (`Cashflow!E5`, `CF_View`):** `"Category"` | `"GL"` | `"Line"`. In `v36`–`v38` / Sidebar `v0.21`–`v0.23`, BOTH the grouped **`Line` View** (`Rows 150–451`, Stage → Category → Line Items + Stage Net Subtotal, zero permanent formulas) and the grouped **Stage-by-Stage Breakdown** (`Rows 455–706`, Revenue / Dev Costs / Net CF per stage when `Cashflow!C5 = "All stages"`) sit cleanly **above `FUNDING`** (`Row 777+`), formatted with blank-zero currency (`$#,##0;($#,##0);""`).
 * **Project Mode Bar:** Moved out of `Setup` (row `18` hidden, `Setup!C18` / `In_Mode` preserved) into the sidebar between `MODEL HEALTH` and `KEY METRICS` using subtle DF purple (`FEASIBILITY`) and DM pink (`LIVE`).

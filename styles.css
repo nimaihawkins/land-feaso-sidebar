@@ -118,6 +118,52 @@ html, body {
 .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .dlg-tab { max-width: 680px; }
 
+/* Header search / Ctrl+K button & Command Palette */
+.btn-cmd-icon {
+  width: 28px; height: 28px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); border-radius: var(--radius); font-size: 14px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.btn-cmd-icon:hover { border-color: var(--ink); background: #ecece9; }
+.cmd-backdrop {
+  position: fixed; inset: 0; background: rgba(17, 17, 17, 0.42); z-index: 999;
+  display: flex; align-items: flex-start; justify-content: center; padding: 34px 12px 12px;
+}
+.cmd-box {
+  width: 100%; max-width: 340px; background: var(--surface); border: 1.5px solid var(--ink);
+  border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.cmd-input {
+  width: 100%; border: none; border-bottom: 1px solid var(--line); padding: 10px 12px;
+  font-size: 12.5px; font-family: var(--font-sans); outline: none; color: var(--ink);
+}
+.cmd-list { max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px; gap: 2px; }
+.cmd-item {
+  width: 100%; text-align: left; border: none; background: transparent; border-radius: 5px;
+  padding: 6px 8px; font-size: 11.5px; color: var(--ink); cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.cmd-item:hover, .cmd-item.active { background: var(--excel-soft); color: var(--ink); }
+.cmd-cat { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); flex-shrink: 0; }
+.cmd-ftr {
+  display: flex; justify-content: space-between; padding: 5px 10px; font-size: 9.5px;
+  color: var(--muted); background: var(--bg); border-top: 1px solid var(--line);
+}
+
+/* KPI Delta pills & clickable health items & status Undo */
+.kpi-delta { font-size: 9.5px; font-weight: 600; margin-top: 2px; color: var(--muted); }
+.kpi-delta.good { color: #15803d; }
+.kpi-delta.bad { color: #b91c1c; }
+.check-item.clickable { cursor: pointer; border-radius: 4px; padding: 2px 4px; margin: 0 -4px; }
+.check-item.clickable:hover { background: #f3f4f6; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.status-undo {
+  border: 1px solid currentColor; background: transparent; color: inherit; font-size: 10px;
+  font-weight: 700; padding: 1px 7px; border-radius: 4px; cursor: pointer; flex-shrink: 0;
+}
+.status-undo:hover { opacity: 0.8; }
+
 .gst-shortcut-row {
   display: flex; align-items: center; justify-content: space-between;
   padding-top: 6px; border-top: 1px solid var(--line);
