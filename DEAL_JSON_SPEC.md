@@ -276,3 +276,35 @@ All existing `v1.0`–`v1.7` JSON deal files import cleanly into `v35` (20-year 
 * **Canonical JSON Schema:** [schema/xfeaso_deal_v1.8.json](schema/xfeaso_deal_v1.8.json) (Draft-2020-12 single source of truth).
 * **`Cashflow` View Selector (`Cashflow!E5`, `CF_View`):** `"Category"` | `"GL"` | `"Line"`. In `v36`–`v38` / Sidebar `v0.21`–`v0.23`, BOTH the grouped **`Line` View** (`Rows 150–451`, Stage → Category → Line Items + Stage Net Subtotal, zero permanent formulas) and the grouped **Stage-by-Stage Breakdown** (`Rows 455–706`, Revenue / Dev Costs / Net CF per stage when `Cashflow!C5 = "All stages"`) sit cleanly **above `FUNDING`** (`Row 777+`), formatted with blank-zero currency (`$#,##0;($#,##0);""`).
 * **Project Mode Bar:** Moved out of `Setup` (row `18` hidden, `Setup!C18` / `In_Mode` preserved) into the sidebar between `MODEL HEALTH` and `KEY METRICS` using subtle DF purple (`FEASIBILITY`) and DM pink (`LIVE`).
+
+---
+
+## Buyer Rebates, ICP Credits & JV Waterfall (`v39` / Sidebar `v0.25` / Schema `v1.9` — Backwards Compatible with `v1.0`–`v1.8`)
+
+All existing `v1.0`–`v1.8` JSON deal files import cleanly into `v39` (omitted `rebate` values default to `0`/blank and omitted `jv` retains template defaults). Exporting from `v39` sets `meta.schema_version` to `"1.9"`:
+
+* **Canonical JSON Schema:** [schema/xfeaso_deal_v1.9.json](schema/xfeaso_deal_v1.9.json) (Draft-2020-12 single source of truth).
+* **Revenue Column Shift (`Col H` Rebates inserted; old `H..Y -> I..Z`):**
+  * **`revenue.stages[].rebate`** (`Revenue!H7:H56`): Per-lot buyer rebate (`$/lot` inc GST). Deducted from Avg Price inside `$/m2` (`Col I`), Stage Revenue (`Col J`), and `Calc!E10:E59` (`MAX(0, Price - Rebate)`).
+  * **`revenue.superlots[].rebate`** (`Revenue!H62:H111`): Superlot rebate (`$ ex GST`), deducted before GST in `Revenue!J62:J111` and `Calc!E60:E109`.
+  * Shifted `v39` column map: `K` Pre-sale start, `M` Settle start, `N` Settle span, `P` Month 1 %, `Q` Freq (`M/Q/A`), `R` Escalate (`N/S/R`), `T` GL Code, `U` Hide flag, `V` Parent Parcel, `W` Notes, `Y` GST Rate.
+* **ICP Credits / Reimbursements (`Costs`):** Negative amounts (e.g., `-$15,000/lot`) are supported natively across `Costs` rows (especially `6. Statutory Fees`, `Costs!G874:G1173`, with `gst: "N"`).
+* **`jv` (Optional — `JV Waterfall` tab, `sheet26.xml`):**
+  ```json
+  "jv": {
+    "mode": "Equity Waterfall",
+    "party_a_name": "Capital Partner (LP)",
+    "party_b_name": "Developer (GP)",
+    "party_a_split": 0.8,
+    "dm_fee_basis": "None",
+    "dm_fee_rate": 0,
+    "tier1_hurdle": 0.12,
+    "tier2_hurdle": 0.2,
+    "tier2_party_a_pct": 0.7,
+    "tier3_party_a_pct": 0.5,
+    "pda_land_credit": null,
+    "pda_priority_floor": null,
+    "pda_residual_a_pct": 0.5
+  }
+  ```
+  `pda_land_credit` / `pda_priority_floor` default to live formulas (`=Funding!E4`, `=D15`) when omitted or `null`.

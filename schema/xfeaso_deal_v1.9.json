@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xfeaso.com/schema/xfeaso_deal_v1.9.json",
+  "title": "xFEASO Deal JSON (Schema v1.9)",
+  "description": "Canonical portable data contract for xFEASO v39+ / Sidebar v0.25+. Adds Buyer Rebates (Revenue!H) and JV Waterfall / Landowner PDA config. Backwards-compatible with v1.0-v1.8.",
+  "type": "object",
+  "required": ["setup", "costs", "revenue"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "type": "string", "default": "1.9" },
+        "exported_at": { "type": "string" },
+        "source_workbook": { "type": "string" }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "required": ["project_name", "state", "horizon_months", "num_stages"],
+      "properties": {
+        "project_name": { "type": "string" },
+        "state": { "type": "string", "enum": ["QLD", "NSW", "VIC", "WA", "SA", "TAS", "ACT", "NT"] },
+        "lga": { "type": ["string", "null"] },
+        "horizon_months": { "type": "integer", "minimum": 12, "maximum": 240, "default": 120 },
+        "project_mode": { "type": "string", "enum": ["FEASIBILITY", "LIVE"], "default": "FEASIBILITY" },
+        "num_stages": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "escalation_mode": { "type": "string", "enum": ["Simple", "Complex"], "default": "Simple" },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["idx", "name"],
+            "properties": {
+              "idx": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "name": { "type": "string" },
+              "lots": { "type": ["number", "string", "null"] },
+              "nda": { "type": ["number", "string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "costs": {
+      "type": "object",
+      "description": "Negative amounts allowed (e.g. Statutory ICP credits / council reimbursements with gst='N')."
+    },
+    "revenue": {
+      "type": "object",
+      "properties": {
+        "tie_to_lots": { "type": "boolean", "default": false },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["idx"],
+            "properties": {
+              "idx": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "lots": { "type": ["number", "string", "null"] },
+              "avg_size": { "type": ["number", "string", "null"] },
+              "avg_price": { "type": ["number", "string", "null"] },
+              "rebate": { "type": ["number", "string", "null"], "description": "Buyer rebate $/lot (v39 Revenue!H)" },
+              "presale_m": { "type": ["number", "string", "null"] },
+              "settle_m": { "type": ["number", "string", "null"] },
+              "settle_span": { "type": ["number", "string", "null"] },
+              "m1_settle_pct": { "type": ["number", "string", "null"] },
+              "settle_freq": { "type": "string", "enum": ["M", "Q", "A"] },
+              "esc": { "type": "string", "enum": ["N", "S", "R", "Y"] },
+              "gl": { "type": ["string", "null"] },
+              "parent_parcel": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "num_superlots": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "superlots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "idx": { "type": "integer", "minimum": 1, "maximum": 50 },
+              "rebate": { "type": ["number", "string", "null"], "description": "Superlot rebate $ ex GST (v39 Revenue!H)" }
+            }
+          }
+        }
+      }
+    },
+    "jv": {
+      "type": "object",
+      "description": "Optional JV Waterfall / Landowner PDA configuration (v39+ JV Waterfall tab).",
+      "properties": {
+        "mode": { "type": "string", "enum": ["Equity Waterfall", "Landowner PDA"], "default": "Equity Waterfall" },
+        "party_a_name": { "type": "string" },
+        "party_b_name": { "type": "string" },
+        "party_a_split": { "type": "number", "minimum": 0, "maximum": 1 },
+        "dm_fee_basis": { "type": "string", "enum": ["None", "% of Net Revenue", "% of Dev Costs", "Fixed ($)"] },
+        "dm_fee_rate": { "type": "number" },
+        "t1_irr": { "type": "number" },
+        "t2_irr": { "type": "number" },
+        "t2_split_a": { "type": "number", "minimum": 0, "maximum": 1 },
+        "t3_split_a": { "type": "number", "minimum": 0, "maximum": 1 },
+        "pda_land_val": { "type": ["number", "string", "null"] },
+        "pda_land_floor": { "type": ["number", "string", "null"] },
+        "pda_split_a": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "loans": { "type": "object" },
+    "critical_path": { "type": "object" },
+    "lots": { "type": "array", "maxItems": 5000 },
+    "actuals": { "type": "array", "maxItems": 5000 }
+  }
+}

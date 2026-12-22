@@ -59,7 +59,13 @@ Before delivering any new `.xlsx` or sidebar update to the user, run the **two-s
    ```powershell
    powershell -ExecutionPolicy Bypass -File tools\qa_excel_com.ps1 -XlsxPath template\AU_Land_Feaso_Template_vXX.xlsx -OutDir qa_renders -SampleJsonPath samples\Project_in_Kagaru_Deal.json
    ```
-   Confirms **0 Excel runtime formula errors** across all 25 sheets (blank, populated 12-stage + Nil-security deal, and zero-lot / Complex Escalation / Detailed CP edge cases), exports crisp PNGs of all 17 visible/live sheets, and checks stage-rename propagation. Visually inspect all changed sheets' PNGs (via `workbook-visual-reviewer` subagent) before handing off to the user.
+   Confirms **0 Excel runtime formula errors** across all sheets (blank, populated 12-stage + Nil-security deal, and zero-lot / Complex Escalation / Detailed CP edge cases), exports crisp PNGs of all visible/live sheets, and checks stage-rename propagation. Visually inspect all changed sheets' PNGs (via `workbook-visual-reviewer` subagent) before handing off to the user.
+
+3. **Golden-Deal Round-Trip Parity & Feature Gate (`v39+`):**
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\qa_roundtrip.ps1 -BaselineXlsx template\AU_Land_Feaso_Template_v38.xlsx -CandidateXlsx template\AU_Land_Feaso_Template_vXX.xlsx -DealJsonPath samples\Project_in_Kagaru_Deal.json
+   ```
+   Confirms KPI parity within `$1` / `0.01%` vs the baseline template when Rebates = 0, and verifies Buyer Rebates, ICP Credits, and `JV Waterfall` reconciliation (`RECONCILED`, `$0` diff) in both `Equity Waterfall` and `Landowner PDA` modes.
 
 ---
 

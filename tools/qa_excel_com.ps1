@@ -4,7 +4,7 @@ param(
   [string]$SampleJsonPath = "",
   [string[]]$Sheets = @(
     "User Guide","Summary","Setup","Costs","Revenue","Lots",
-    "Standard Fees","Critical Path","Loans","GL Codes","Cashflow",
+    "Standard Fees","Critical Path","Loans","GL Codes","JV Waterfall","Cashflow",
     "Chart","Gantt","Stage Summary","Sensitivity","Actuals","Cost Report"
   ),
   [switch]$SkipRenders
@@ -30,9 +30,9 @@ function Idx-ToCol([int]$idx) {
   $out = ""
   $n = $idx
   while ($n -gt 0) {
-    $rem = ($n - 1) % 26
-    $out = [char](65 + $rem) + $out
-    $n = [math]::Floor(($n - 1) / 26)
+    $rem = [int](($n - 1) % 26)
+    $out = [char]([int](65 + $rem)) + $out
+    $n = [int][math]::Floor(($n - 1) / 26)
   }
   return $out
 }
@@ -139,12 +139,13 @@ function Get-CaptureSpecs([string]$sheetName) {
     "Summary"       { return @("Summary_Top|B1:L52", "Summary_Bot|B53:L92") }
     "Setup"         { return @("Setup_Top|B1:Q20", "Setup_Stages|B19:N38") }
     "Costs"         { return @("Costs_Land|B1:U48", "Costs_Prof|B248:U282", "Costs_Civil|B561:U592", "Costs_MktHold|B1175:U1225") }
-    "Revenue"       { return @("Revenue|B1:W32") }
+    "Revenue"       { return @("Revenue|B1:X32") }
     "Lots"          { return @("Lots|B1:L34") }
     "Standard Fees" { return @("Standard_Fees|B1:K38") }
     "Critical Path" { return @("Critical_Path_Top|B1:U38", "Critical_Path_Stg|B39:U60") }
     "Loans"         { return @("Loans_Top|B1:U36", "Loans_Fees|B37:R62") }
     "GL Codes"      { return @("GL_Codes|B1:J40") }
+    "JV Waterfall"  { return @("JV_Waterfall_Top|B1:H35") }
     "Cashflow"      { return @("Cashflow_Top|B1:T38", "Cashflow_Mid|B135:T172", "Cashflow_Fund|B758:T795", "Cashflow_Stages|B453:T485") }
     "Chart"         { return @("Chart|A1:T38") }
     "Gantt"         { return @("Gantt|B1:Z36") }
@@ -302,19 +303,26 @@ try {
     }
 
     # Populate Land Price, Tranche 1, Balance month & active Prof/Civil cost lines
-    $wsC.Range("E5").Value2 = [double]$deal.costs.land_price_inc_gst
-    $wsC.Range("E9").Value2 = "Deposit"
-    $wsC.Range("F9").Value2 = 0.1
-    $wsC.Range("H9").Value2 = 2
-    $wsC.Range("H29").Value2 = 12
+    $tplTag = Safe-Val $wsC "V1"
+    $isV39Pop = $false
+    if ($tplTag -match '^v(\d+)$') { $isV39Pop = ([int]$Matches[1] -ge 39) }
+    $psCol = if ($isV39Pop) { "K" } else { "J" }
+    $stCol = if ($isV39Pop) { "M" } else { "L" }
+    $spCol = if ($isV39Pop) { "N" } else { "M" }
+    $esCol = if ($isV39Pop) { "R" } else { "Q" }
+    $wsC.Range("C4").Value2 = [double]$deal.costs.land_price_inc_gst
+    $wsC.Range("E11").Value2 = "Deposit"
+    $wsC.Range("F11").Value2 = 0.1
+    $wsC.Range("H11").Value2 = 2
+    $wsC.Range("H31").Value2 = 12
     for ($i = 0; $i -lt $deal.setup.stages.Count; $i++) {
       $rn = 7 + $i
       $wsR.Range("G$rn").Value2 = 420000 + ($i * 5000)
       $wsR.Range("F$rn").Value2 = 450
-      $wsR.Range("J$rn").Value2 = 12 + ($i * 6)
-      $wsR.Range("L$rn").Value2 = 24 + ($i * 6)
-      $wsR.Range("M$rn").Value2 = 6
-      $wsR.Range("Q$rn").Value2 = "Y"
+      $wsR.Range("$psCol$rn").Value2 = 12 + ($i * 6)
+      $wsR.Range("$stCol$rn").Value2 = 24 + ($i * 6)
+      $wsR.Range("$spCol$rn").Value2 = 6
+      $wsR.Range("$esCol$rn").Value2 = "S"
     }
 
     # Populate Professional Fee (row 260) & Civil & Landscaping (row 567) + Loans Nil-security edge case
@@ -399,7 +407,7 @@ try {
       $excel.ScreenUpdating = $true
       foreach ($pSpec in @(
         @("Summary_Populated", "Summary", "B1:L52"),
-        @("Revenue_Populated", "Revenue", "B1:W22"),
+        @("Revenue_Populated", "Revenue", "B1:X22"),
         @("Cashflow_Populated", "Cashflow", "B1:T36"),
         @("Cashflow_Stages_Populated", "Cashflow", "B453:T485")
       )) {

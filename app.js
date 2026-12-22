@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.24";
+const SIDEBAR_VERSION = "0.25";
 
 function parseTemplateVersion(rawTag) {
   const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
@@ -43,6 +43,9 @@ let isV33EscNSR = true;
 let isV34CritPath = true;
 let isV35Cashflow = true;
 let isV36CfLayout = true;
+let isV39 = true;
+let pendingCsvData = null;
+let csvImportMode = "append";
 let currentCfView = "GL";
 let cpMode = "Basic";
 let cpSalesMode = "Global";
@@ -136,11 +139,14 @@ function getCostLayout(v27 = isV27InlineLand) {
   };
 }
 
-function getRevLayout(v31 = isV31SpreadFreq, v27 = isV27InlineLand) {
-  if (v31) {
-    return { freqCol: "P", escCol: "Q", glCol: "S", hideRange: "T7:T112", parcelCol: "U", notesCol: "V", stgRange: "E7:S56", supRange: "C62:S111" };
+function getRevLayout(v31 = isV31SpreadFreq, v27 = isV27InlineLand, v39 = isV39) {
+  if (v39) {
+    return { rebateCol: "H", revCol: "J", presaleCol: "K", settleCol: "M", spanCol: "N", m1Col: "P", freqCol: "Q", escCol: "R", escRevCol: "S", glCol: "T", hideRange: "U7:U112", parcelCol: "V", notesCol: "W", stgRange: "E7:T56", supRange: "C62:T111", stgMoveRange: "F7:W56" };
   }
-  return { freqCol: null, escCol: "P", glCol: "R", hideRange: "S7:S112", parcelCol: v27 ? "T" : "U", notesCol: "U", stgRange: "E7:R56", supRange: "C62:R111" };
+  if (v31) {
+    return { rebateCol: null, revCol: "I", presaleCol: "J", settleCol: "L", spanCol: "M", m1Col: "O", freqCol: "P", escCol: "Q", escRevCol: "R", glCol: "S", hideRange: "T7:T112", parcelCol: "U", notesCol: "V", stgRange: "E7:S56", supRange: "C62:S111", stgMoveRange: "F7:V56" };
+  }
+  return { rebateCol: null, revCol: "I", presaleCol: "J", settleCol: "L", spanCol: "M", m1Col: "O", freqCol: null, escCol: "P", escRevCol: "Q", glCol: "R", hideRange: "S7:S112", parcelCol: v27 ? "T" : "U", notesCol: "U", stgRange: "E7:R56", supRange: "C62:R111", stgMoveRange: "F7:U56" };
 }
 
 function getSetupLayout(v32 = isV32Lga, contOnCosts = isV23ContOnCosts, protoA = isV23ProtoA) {
@@ -300,7 +306,9 @@ function wireUI() {
   $("btn-cancel-import").addEventListener("click", () => {
     pendingDeal = null;
     pendingFileName = "";
+    $("btn-confirm-import").disabled = false;
     $("import-confirm").classList.add("hidden");
+    $("import-val-box")?.classList.add("hidden");
     $("diff-box").classList.add("hidden");
   });
 
@@ -513,9 +521,45 @@ function wireUI() {
     populateLotsFromRevenue();
   });
 
-  // Actuals, Cost Report & Cashflow (Live Mode Panels)
+  // Actuals, Cost Report, Cashflow & JV Waterfall
   $("btn-apply-act-filter").addEventListener("click", () => applyActualsRow6Filters());
   $("btn-clear-act-filter").addEventListener("click", () => clearSheetAutoFilter("Actuals"));
+  const csvDz = $("act-csv-drop");
+  const csvFi = $("act-csv-file");
+  if (csvDz && csvFi) {
+    csvDz.addEventListener("click", () => csvFi.click());
+    csvDz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); csvFi.click(); } });
+    csvDz.addEventListener("dragover", (e) => { e.preventDefault(); csvDz.classList.add("dragover"); });
+    csvDz.addEventListener("dragleave", () => csvDz.classList.remove("dragover"));
+    csvDz.addEventListener("drop", (e) => {
+      e.preventDefault(); csvDz.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) stageActualsCsvFile(e.dataTransfer.files[0]);
+    });
+    csvFi.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) { stageActualsCsvFile(e.target.files[0]); csvFi.value = ""; }
+    });
+  }
+  $("btn-csv-append").addEventListener("click", () => {
+    csvImportMode = "append";
+    $("btn-csv-append").classList.add("active");
+    $("btn-csv-replace").classList.remove("active");
+  });
+  $("btn-csv-replace").addEventListener("click", () => {
+    csvImportMode = "replace";
+    $("btn-csv-replace").classList.add("active");
+    $("btn-csv-append").classList.remove("active");
+  });
+  $("btn-csv-import").addEventListener("click", () => commitActualsCsvImport());
+  $("btn-csv-cancel").addEventListener("click", () => {
+    pendingCsvData = null;
+    $("act-csv-preview").classList.add("hidden");
+  });
+  $("btn-jv-eq").addEventListener("click", () => applyJvMode("Equity Waterfall"));
+  $("btn-jv-pda").addEventListener("click", () => applyJvMode("Landowner PDA"));
+  $("btn-jv-pre-8020").addEventListener("click", () => applyJvPreset("8020"));
+  $("btn-jv-pre-5050").addEventListener("click", () => applyJvPreset("5050"));
+  $("btn-jv-pre-pda").addEventListener("click", () => applyJvPreset("pda"));
+  $("btn-jv-refresh").addEventListener("click", () => refreshJvPanel());
   $("btn-cr-cat").addEventListener("click", () => setCostReportView("Categories"));
   $("btn-cr-det").addEventListener("click", () => setCostReportView("Detail"));
   $("btn-cr-lock-ob").addEventListener("click", () => $("confirm-lock-ob").classList.toggle("hidden"));
@@ -746,7 +790,7 @@ function setActiveContext(sheetName) {
   activeSheetName = sheetName || "Setup";
   $("active-tab-pill").textContent = activeSheetName;
 
-  for (const id of ["ctx-setup", "ctx-costs", "ctx-stdfees", "ctx-cp", "ctx-revenue", "ctx-loans", "ctx-lots", "ctx-actuals", "ctx-costrep", "ctx-cashflow", "ctx-default"]) {
+  for (const id of ["ctx-setup", "ctx-costs", "ctx-stdfees", "ctx-cp", "ctx-revenue", "ctx-loans", "ctx-lots", "ctx-actuals", "ctx-costrep", "ctx-cashflow", "ctx-jv", "ctx-default"]) {
     const el = $(id);
     if (el) el.classList.add("hidden");
   }
@@ -762,6 +806,7 @@ function setActiveContext(sheetName) {
     "Actuals": "ctx-actuals",
     "Cost Report": "ctx-costrep",
     "Cashflow": "ctx-cashflow",
+    "JV Waterfall": "ctx-jv",
   };
   const targetId = map[activeSheetName] || "ctx-default";
   const targetEl = $(targetId);
@@ -769,6 +814,7 @@ function setActiveContext(sheetName) {
   if (targetId === "ctx-default") $("ctx-default-sheet").textContent = activeSheetName;
   if (targetId === "ctx-costrep" || targetId === "ctx-cashflow") refreshLivePanelStatus();
   if (targetId === "ctx-cp") refreshCriticalPathPanel();
+  if (targetId === "ctx-jv") refreshJvPanel();
 
   for (const btn of $("nav-grid").querySelectorAll(".nav-btn")) {
     btn.classList.toggle("active", btn.dataset.sheet === activeSheetName);
@@ -1638,6 +1684,7 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const tv = parseTemplateVersion(rProbeV1.values[0][0]);
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV39 = isV27InlineLand && tv >= 39;
       isV36CfLayout = isV27InlineLand && tv >= 36;
       isV35Cashflow = isV27InlineLand && tv >= 35;
       isV34CritPath = isV27InlineLand && tv >= 34;
@@ -1790,6 +1837,7 @@ async function refreshDashboard(silent = false) {
       pushSettingsSnapshot();
     });
     if (isV34CritPath) refreshCriticalPathPanel();
+    if (isV39 && activeSheetName === "JV Waterfall") refreshJvPanel();
   } catch (err) {
     if (!silent) setStatus(`Refresh warning: ${friendlyErr(err)}`, "err");
   }
@@ -1825,7 +1873,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v38";
+  $("tpl-ver").textContent = "v39";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -1839,6 +1887,7 @@ function renderPreviewSample() {
   isV34CritPath = true;
   isV35Cashflow = true;
   isV36CfLayout = true;
+  isV39 = true;
   renderCfViewUI("GL");
   renderCpControlsUI();
   lotsMaxRows = 5000;
@@ -3646,9 +3695,10 @@ async function transformStages({ mode, stageIdx }) {
       const cc = getCostCols();
       const ilEndCol = isV24CostGST ? "M" : "L";
 
+      const rlMove = getRevLayout(isV31SpreadFreq, isV27InlineLand, isV39);
       const rOldN = wsSet.getRange("H20").load("values");
       const rSetHM = wsSet.getRange("H22:M71").load(["formulas", "values"]);
-      const rRevFU = wsR.getRange("F7:V56").load("formulas");
+      const rRevFU = wsR.getRange(rlMove.stgMoveRange).load("formulas");
       const rCPFG = wsCP.getRange(isV34CritPath ? "F27:BC35" : "F19:G68").load("formulas");
       const rCPAlign = isV34CritPath ? wsCP.getRange("M105:M154").load("values") : null;
       const rLnCE = wsL.getRange("C14:E33").load("formulas");
@@ -3785,9 +3835,11 @@ async function transformStages({ mode, stageIdx }) {
 
       // Build Revenue editable arrays (never touch formula cols!)
       // <=v30: F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10(esc),Q=11,R=12(gl),S=13,T=14(parcel),U=15(notes)
-      //   v31: F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10(freq),Q=11(esc),R=12,S=13(gl),T=14,U=15(parcel),V=16(notes)
+      // v31-v38: F=0,G=1,H=2,I=3,J=4,K=5,L=6,M=7,N=8,O=9,P=10(freq),Q=11(esc),R=12,S=13(gl),T=14,U=15(parcel),V=16(notes)
+      // v39+: F=0,G=1,H=2(rebate),I=3,J=4,K=5(presale),L=6,M=7(settle),N=8(span),O=9,P=10(m1),Q=11(freq),R=12(esc),S=13,T=14(gl),U=15,V=16(parcel),W=17(notes)
       const oldRev = rRevFU.formulas;
       const newRevFG = Array.from({ length: 50 }, () => ["", ""]);
+      const newRevH = Array.from({ length: 50 }, () => [""]);
       const newRevJ = Array.from({ length: 50 }, (_, i) => [`=N(INDEX(Prog_PreSale,$B${7 + i}))`]);
       const newRevLM = Array.from({ length: 50 }, (_, i) => [`=N(INDEX(Prog_Settle,$B${7 + i}))`, 2]);
       const newRevOP = Array.from({ length: 50 }, () => [0.75, "Y"]);
@@ -3805,16 +3857,25 @@ async function transformStages({ mode, stageIdx }) {
         if (!isRevenueTiedToLots) {
           newRevFG[j] = [mapRevCell(rRow[0], oldRn, newRn), mapRevCell(rRow[1], oldRn, newRn)];
         }
-        newRevJ[j] = [mapRevCell(rRow[4], oldRn, newRn)];
-        newRevLM[j] = [mapRevCell(rRow[6], oldRn, newRn), mapRevCell(rRow[7], oldRn, newRn)];
-        if (isV31SpreadFreq) {
-          newRevOQ[j] = [mapRevCell(rRow[9], oldRn, newRn), String(rRow[10] || "M").trim() || "M", mapRevCell(rRow[11], oldRn, newRn)];
-          newRevR[j] = [mapRevCell(rRow[13], oldRn, newRn)];
-          newRevTU[j] = [mapRevCell(rRow[15], oldRn, newRn), mapRevCell(rRow[16], oldRn, newRn)];
+        if (isV39) {
+          newRevH[j] = [mapRevCell(rRow[2], oldRn, newRn)];
+          newRevJ[j] = [mapRevCell(rRow[5], oldRn, newRn)];
+          newRevLM[j] = [mapRevCell(rRow[7], oldRn, newRn), mapRevCell(rRow[8], oldRn, newRn)];
+          newRevOQ[j] = [mapRevCell(rRow[10], oldRn, newRn), String(rRow[11] || "M").trim() || "M", mapRevCell(rRow[12], oldRn, newRn)];
+          newRevR[j] = [mapRevCell(rRow[14], oldRn, newRn)];
+          newRevTU[j] = [mapRevCell(rRow[16], oldRn, newRn), mapRevCell(rRow[17], oldRn, newRn)];
         } else {
-          newRevOP[j] = [mapRevCell(rRow[9], oldRn, newRn), mapRevCell(rRow[10], oldRn, newRn)];
-          newRevR[j] = [mapRevCell(rRow[12], oldRn, newRn)];
-          newRevTU[j] = [mapRevCell(rRow[14], oldRn, newRn), mapRevCell(rRow[15], oldRn, newRn)];
+          newRevJ[j] = [mapRevCell(rRow[4], oldRn, newRn)];
+          newRevLM[j] = [mapRevCell(rRow[6], oldRn, newRn), mapRevCell(rRow[7], oldRn, newRn)];
+          if (isV31SpreadFreq) {
+            newRevOQ[j] = [mapRevCell(rRow[9], oldRn, newRn), String(rRow[10] || "M").trim() || "M", mapRevCell(rRow[11], oldRn, newRn)];
+            newRevR[j] = [mapRevCell(rRow[13], oldRn, newRn)];
+            newRevTU[j] = [mapRevCell(rRow[15], oldRn, newRn), mapRevCell(rRow[16], oldRn, newRn)];
+          } else {
+            newRevOP[j] = [mapRevCell(rRow[9], oldRn, newRn), mapRevCell(rRow[10], oldRn, newRn)];
+            newRevR[j] = [mapRevCell(rRow[12], oldRn, newRn)];
+            newRevTU[j] = [mapRevCell(rRow[14], oldRn, newRn), mapRevCell(rRow[15], oldRn, newRn)];
+          }
         }
       }
 
@@ -3992,16 +4053,17 @@ async function transformStages({ mode, stageIdx }) {
         syncSetupStageRows(wsSet, newN);
 
         if (!isRevenueTiedToLots) wsR.getRange("F7:G56").formulas = newRevFG;
-        wsR.getRange("J7:J56").formulas = newRevJ;
-        wsR.getRange("L7:M56").formulas = newRevLM;
+        if (rlMove.rebateCol) wsR.getRange(`${rlMove.rebateCol}7:${rlMove.rebateCol}56`).formulas = newRevH;
+        wsR.getRange(`${rlMove.presaleCol}7:${rlMove.presaleCol}56`).formulas = newRevJ;
+        wsR.getRange(`${rlMove.settleCol}7:${rlMove.spanCol}56`).formulas = newRevLM;
         if (isV31SpreadFreq) {
-          wsR.getRange("O7:Q56").formulas = newRevOQ;
-          wsR.getRange("S7:S56").formulas = newRevR;
-          wsR.getRange("U7:V56").formulas = newRevTU;
+          wsR.getRange(`${rlMove.m1Col}7:${rlMove.escCol}56`).formulas = newRevOQ;
+          wsR.getRange(`${rlMove.glCol}7:${rlMove.glCol}56`).formulas = newRevR;
+          wsR.getRange(`${rlMove.parcelCol}7:${rlMove.notesCol}56`).formulas = newRevTU;
         } else {
-          wsR.getRange("O7:P56").formulas = newRevOP;
-          wsR.getRange("R7:R56").formulas = newRevR;
-          wsR.getRange("T7:U56").formulas = newRevTU;
+          wsR.getRange(`${rlMove.m1Col}7:${rlMove.escCol}56`).formulas = newRevOP;
+          wsR.getRange(`${rlMove.glCol}7:${rlMove.glCol}56`).formulas = newRevR;
+          wsR.getRange(`${rlMove.parcelCol}7:${rlMove.notesCol}56`).formulas = newRevTU;
         }
 
         if (isV34CritPath) {
@@ -5138,8 +5200,9 @@ async function linkTimingFromCriticalPath(scope = "all") {
         revL.push([`=N(INDEX(Prog_Settle,$B${rn}))`]);
         revCnt++;
       }
-      wsR.getRange(`J7:J${6 + nStages}`).formulas = revJ;
-      wsR.getRange(`L7:L${6 + nStages}`).formulas = revL;
+      const rlCp = getRevLayout();
+      wsR.getRange(`${rlCp.presaleCol}7:${rlCp.presaleCol}${6 + nStages}`).formulas = revJ;
+      wsR.getRange(`${rlCp.settleCol}7:${rlCp.settleCol}${6 + nStages}`).formulas = revL;
 
       if (scope === "all") { try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {} }
       try { wsR.protection.protect(protectOptsFor("Revenue")); } catch (_) {}
@@ -5223,6 +5286,7 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+  const v39 = v27 && tv >= 39;
   const v36 = v27 && tv >= 36;
   const v35 = v27 && tv >= 35;
   const v34 = v27 && tv >= 34;
@@ -5279,8 +5343,8 @@ async function readWorkbookDeal(ctx) {
   const rLpHead = wsLP ? wsLP.getRange("C4:I4").load("values") : null;
   const rLpRows = wsLP ? wsLP.getRange("C8:P17").load("formulas") : null;
   const rV27ParcelCtrl = v27 ? [wsC.getRange("C34").load("values"), wsC.getRange("C149").load("values"), wsC.getRange("B35:N122").load("formulas"), wsC.getRange("B150:R245").load("formulas")] : null;
-  const rRevStgP = v26 ? wsR.getRange(`${getRevLayout(v31, v27).parcelCol}7:${getRevLayout(v31, v27).parcelCol}56`).load("values") : null;
-  const rRevSupP = v26 ? wsR.getRange(`${getRevLayout(v31, v27).parcelCol}62:${getRevLayout(v31, v27).parcelCol}111`).load("values") : null;
+  const rRevStgP = v26 ? wsR.getRange(`${getRevLayout(v31, v27, v39).parcelCol}7:${getRevLayout(v31, v27, v39).parcelCol}56`).load("values") : null;
+  const rRevSupP = v26 ? wsR.getRange(`${getRevLayout(v31, v27, v39).parcelCol}62:${getRevLayout(v31, v27, v39).parcelCol}111`).load("values") : null;
 
   const cLand = wsC.getRange(lay.landTranchesRange).load("formulas");
   const cAcq = wsC.getRange(`B${lay.acqStart}:${cc.acqEndCol}${lay.acqStart + 19}`).load("formulas");
@@ -5295,12 +5359,14 @@ async function readWorkbookDeal(ctx) {
   const cHold = wsC.getRange(`B${lay.holdStart}:${cc.rowEndCol}${lay.holdStart + 25}`).load("formulas");
   const cBond = wsC.getRange(`B${lay.bondStart}:${cc.rowEndCol}${lay.bondStart + 299}`).load("formulas");
 
-  const rl = getRevLayout(v31, v27);
+  const rl = getRevLayout(v31, v27, v39);
   const rRevStg = wsR.getRange(rl.stgRange).load(["formulas", "values"]);
   const rTieC4 = wsR.getRange("C4").load("values");
   const rTieD4 = wsR.getRange("D4").load("values");
   const rNSup = wsR.getRange("F60").load("values");
   const rRevSup = wsR.getRange(rl.supRange).load("formulas");
+  const wsJVRead = v39 ? ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall") : null;
+  const rJvCfg = wsJVRead ? wsJVRead.getRange("D5:G17").load("formulas") : null;
 
   const rCPAssump = wsCP.getRange(v34 ? "G5:G17" : "G5:G14").load("formulas");
   const rCPModes = v34 ? wsCP.getRange("K6:K15").load("values") : null;
@@ -5425,19 +5491,32 @@ async function readWorkbookDeal(ctx) {
       const vs = normRowFormula(rowF[1], rn); if (!isBlank(vs)) st.avg_size = vs;
       const vp = normRowFormula(rowF[2], rn); if (!isBlank(vp)) st.avg_price = vp;
     }
-    for (const [k, ci] of [
-      ["presale_m", 5], ["settle_m", 7], ["settle_span", 8], ["m1_settle_pct", 10],
-      ["esc", v31 ? 12 : 11], ["gl", v31 ? 14 : 13]
-    ]) {
-      const v = normRowFormula(rowF[ci], rn);
-      if (!isBlank(v)) st[k] = v;
+    if (v39) {
+      const rb = normRowFormula(rowF[3], rn);
+      if (!isBlank(rb)) st.rebate = rb;
+      for (const [k, ci] of [
+        ["presale_m", 6], ["settle_m", 8], ["settle_span", 9], ["m1_settle_pct", 11],
+        ["esc", 13], ["gl", 15]
+      ]) {
+        const v = normRowFormula(rowF[ci], rn);
+        if (!isBlank(v)) st[k] = v;
+      }
+      st.settle_freq = String(rowV[12] || "M").trim().toUpperCase() || "M";
+    } else {
+      for (const [k, ci] of [
+        ["presale_m", 5], ["settle_m", 7], ["settle_span", 8], ["m1_settle_pct", 10],
+        ["esc", v31 ? 12 : 11], ["gl", v31 ? 14 : 13]
+      ]) {
+        const v = normRowFormula(rowF[ci], rn);
+        if (!isBlank(v)) st[k] = v;
+      }
+      if (v31) {
+        st.settle_freq = String(rowV[11] || "M").trim().toUpperCase() || "M";
+      }
     }
     if (v26 && rRevStgP) {
       const pp = clean(rRevStgP.values[i][0]);
       if (pp !== null) st.parent_parcel = pp;
-    }
-    if (v31) {
-      st.settle_freq = String(rowV[11] || "M").trim().toUpperCase() || "M";
     }
     revStages.push(st);
   }
@@ -5447,20 +5526,32 @@ async function readWorkbookDeal(ctx) {
     const rn = 62 + i;
     const row = rRevSup.formulas[i];
     const sl = { idx: i + 1 };
-    for (const [k, ci] of [
-      ["name", 0], ["area_ha", 2], ["price_ex_gst", 4], ["presale_m", 7],
-      ["settle_m", 9], ["settle_span", 10], ["m1_settle_pct", 12],
-      ["esc", v31 ? 14 : 13], ["gl", v31 ? 16 : 15]
-    ]) {
-      const v = normRowFormula(row[ci], rn);
-      if (!isBlank(v)) sl[k] = v;
+    if (v39) {
+      for (const [k, ci] of [
+        ["name", 0], ["area_ha", 2], ["price_ex_gst", 4], ["rebate", 5], ["presale_m", 8],
+        ["settle_m", 10], ["settle_span", 11], ["m1_settle_pct", 13],
+        ["esc", 15], ["gl", 17]
+      ]) {
+        const v = normRowFormula(row[ci], rn);
+        if (!isBlank(v)) sl[k] = v;
+      }
+      sl.settle_freq = String(row[14] || "M").trim().toUpperCase() || "M";
+    } else {
+      for (const [k, ci] of [
+        ["name", 0], ["area_ha", 2], ["price_ex_gst", 4], ["presale_m", 7],
+        ["settle_m", 9], ["settle_span", 10], ["m1_settle_pct", 12],
+        ["esc", v31 ? 14 : 13], ["gl", v31 ? 16 : 15]
+      ]) {
+        const v = normRowFormula(row[ci], rn);
+        if (!isBlank(v)) sl[k] = v;
+      }
+      if (v31) {
+        sl.settle_freq = String(row[13] || "M").trim().toUpperCase() || "M";
+      }
     }
     if (v26 && rRevSupP) {
       const pp = clean(rRevSupP.values[i][0]);
       if (pp !== null) sl.parent_parcel = pp;
-    }
-    if (v31) {
-      sl.settle_freq = String(row[13] || "M").trim().toUpperCase() || "M";
     }
     revSuperlots.push(sl);
   }
@@ -5625,10 +5716,30 @@ async function readWorkbookDeal(ctx) {
     landParcelsObj = { num_parcels: nP, aggregate_duty: aggD, parcels };
   }
 
+  const jvObj = (wsJVRead && !wsJVRead.isNullObject && rJvCfg) ? (() => {
+    const jf = rJvCfg.formulas;
+    const numOrNull = (v) => (typeof v === "number" && Number.isFinite(v)) ? v : null;
+    return {
+      mode: String(jf[0][0] || "Equity Waterfall").trim() === "Landowner PDA" ? "Landowner PDA" : "Equity Waterfall",
+      party_a_name: clean(jf[1][0]) || "Capital Partner (LP)",
+      party_b_name: clean(jf[1][3]) || "Developer (GP)",
+      party_a_split: numOrNull(jf[2][0]) ?? 0.8,
+      dm_fee_basis: clean(jf[3][0]) || "None",
+      dm_fee_rate: numOrNull(jf[3][3]) ?? 0,
+      tier1_hurdle: numOrNull(jf[6][0]) ?? 0.12,
+      tier2_hurdle: numOrNull(jf[7][0]) ?? 0.2,
+      tier2_party_a_pct: numOrNull(jf[7][2]) ?? 0.7,
+      tier3_party_a_pct: numOrNull(jf[8][2]) ?? 0.5,
+      pda_land_credit: numOrNull(jf[10][0]),
+      pda_priority_floor: numOrNull(jf[11][0]),
+      pda_residual_a_pct: numOrNull(jf[12][0]) ?? 0.5,
+    };
+  })() : null;
+
   const suLay = getSetupLayout(v32, contOnCosts, protoA);
   return {
     meta: {
-      schema_version: v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -5720,6 +5831,7 @@ async function readWorkbookDeal(ctx) {
     },
     lots,
     actuals,
+    ...(jvObj ? { jv: jvObj } : {}),
   };
 }
 
@@ -5902,6 +6014,25 @@ async function stageImportFile(file) {
       $("import-summary").innerHTML =
         `<strong>${escapeHtml(name)}</strong><br>` +
         `${stg} stages · ${lns} loans · ${lts.toLocaleString("en-AU")} lots · ${parsed.setup.horizon_months || 120}m`;
+      const valRes = validateDealJson(parsed);
+      const valBox = $("import-val-box");
+      if (valBox) {
+        if (valRes.errors.length > 0) {
+          valBox.className = "val-box err";
+          valBox.innerHTML = `<strong>Validation Failed (${valRes.errors.length})</strong>` +
+            valRes.errors.map((e) => `<div>&bull; ${escapeHtml(e)}</div>`).join("") +
+            valRes.warnings.map((w) => `<div>&sdot; Warning: ${escapeHtml(w)}</div>`).join("");
+        } else if (valRes.warnings.length > 0) {
+          valBox.className = "val-box warn";
+          valBox.innerHTML = `<strong>Valid with ${valRes.warnings.length} warning${valRes.warnings.length === 1 ? "" : "s"}</strong>` +
+            valRes.warnings.map((w) => `<div>&bull; ${escapeHtml(w)}</div>`).join("");
+        } else {
+          valBox.className = "val-box ok";
+          valBox.innerHTML = `<strong>Schema Check Passed</strong> (v${escapeHtml(String(parsed?.meta?.schema_version || "1.0"))})`;
+        }
+        valBox.classList.remove("hidden");
+      }
+      $("btn-confirm-import").disabled = valRes.errors.length > 0;
       $("import-confirm").classList.remove("hidden");
 
       const diffBox = $("diff-box");
@@ -5998,12 +6129,14 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const tv = parseTemplateVersion(pV1.values[0][0]);
+      const v39 = v27 && tv >= 39;
       const v36 = v27 && tv >= 36;
       const v35 = v27 && tv >= 35;
       const v34 = v27 && tv >= 34;
       const v33 = v27 && tv >= 33;
       const v32 = v27 && tv >= 32;
       const v31 = v27 && tv >= 31;
+      isV39 = v39;
       isV36CfLayout = v36;
       isV35Cashflow = v35;
       isV34CritPath = v34;
@@ -6244,9 +6377,10 @@ async function importDealJSON(deal) {
         wsCP.getRange("F19:G68").formulas = cpMat;
       }
 
-      const rl = getRevLayout(v31, v27);
+      const rl = getRevLayout(v31, v27, v39);
       const rvE = Array.from({ length: 50 }, () => [""]);
       const rvFG = Array.from({ length: 50 }, () => ["", ""]);
+      const rvH = Array.from({ length: 50 }, () => [""]);
       const rvP = Array.from({ length: 50 }, () => ["M"]);
       for (const s of rv.stages || []) {
         const idx = Number(s.idx);
@@ -6255,16 +6389,18 @@ async function importDealJSON(deal) {
           if (s.lots !== undefined) rvE[idx - 1][0] = expandRowFormula(s.lots, rn);
           if (s.avg_size !== undefined) rvFG[idx - 1][0] = expandRowFormula(s.avg_size, rn);
           if (s.avg_price !== undefined) rvFG[idx - 1][1] = expandRowFormula(s.avg_price, rn);
-          if (s.presale_m !== undefined) setOne(wsR, `J${rn}`, s.presale_m, rn);
-          if (s.settle_m !== undefined) setOne(wsR, `L${rn}`, s.settle_m, rn);
-          if (s.settle_span !== undefined) setOne(wsR, `M${rn}`, s.settle_span, rn);
-          if (s.m1_settle_pct !== undefined) setOne(wsR, `O${rn}`, s.m1_settle_pct, rn);
+          if (v39 && s.rebate !== undefined && s.rebate !== null) rvH[idx - 1][0] = expandRowFormula(s.rebate, rn);
+          if (s.presale_m !== undefined) setOne(wsR, `${rl.presaleCol}${rn}`, s.presale_m, rn);
+          if (s.settle_m !== undefined) setOne(wsR, `${rl.settleCol}${rn}`, s.settle_m, rn);
+          if (s.settle_span !== undefined) setOne(wsR, `${rl.spanCol}${rn}`, s.settle_span, rn);
+          if (s.m1_settle_pct !== undefined) setOne(wsR, `${rl.m1Col}${rn}`, s.m1_settle_pct, rn);
           if (s.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, s.esc, rn);
           if (s.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, s.gl, rn);
           if (s.settle_freq !== undefined) rvP[idx - 1][0] = String(s.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
-      if (v31) wsR.getRange("P7:P56").values = rvP;
+      if (v39) wsR.getRange(`${rl.rebateCol}7:${rl.rebateCol}56`).formulas = rvH;
+      if (v31) wsR.getRange(`${rl.freqCol}7:${rl.freqCol}56`).values = rvP;
       if (rv.tie_to_lots === true) {
         const setLF = Array.from({ length: 50 }, (_, i) => [`=IF(ROW()-21<=In_NStages,COUNTIF(Lot_Stage,H${22 + i}),"")`]);
         const revEF = Array.from({ length: 50 }, (_, i) => [`=IF(Setup!L${22 + i}="","",Setup!L${22 + i})`]);
@@ -6291,7 +6427,10 @@ async function importDealJSON(deal) {
 
       const nSup = Number(rv.num_superlots) || 0;
       setOne(wsR, "F60", nSup);
-      for (const col of ["C", "E", "G", "J", "L", "M", "O", "P", "Q", "S", "U", "V"]) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
+      const supClearCols = v39
+        ? ["C", "E", "G", "H", rl.presaleCol, rl.settleCol, rl.spanCol, rl.m1Col, rl.freqCol, rl.escCol, rl.glCol, rl.parcelCol, rl.notesCol]
+        : ["C", "E", "G", "J", "L", "M", "O", "P", "Q", "S", "U", "V"];
+      for (const col of supClearCols) wsR.getRange(`${col}62:${col}111`).values = Array.from({ length: 50 }, () => [""]);
       const supPFreq = Array.from({ length: 50 }, () => ["M"]);
       for (const sl of rv.superlots || []) {
         const idx = Number(sl.idx);
@@ -6300,16 +6439,17 @@ async function importDealJSON(deal) {
           if (sl.name !== undefined) setOne(wsR, `C${rn}`, sl.name, rn);
           if (sl.area_ha !== undefined) setOne(wsR, `E${rn}`, sl.area_ha, rn);
           if (sl.price_ex_gst !== undefined) setOne(wsR, `G${rn}`, sl.price_ex_gst, rn);
-          if (sl.presale_m !== undefined) setOne(wsR, `J${rn}`, sl.presale_m, rn);
-          if (sl.settle_m !== undefined) setOne(wsR, `L${rn}`, sl.settle_m, rn);
-          if (sl.settle_span !== undefined) setOne(wsR, `M${rn}`, sl.settle_span, rn);
-          if (sl.m1_settle_pct !== undefined) setOne(wsR, `O${rn}`, sl.m1_settle_pct, rn);
+          if (v39 && sl.rebate !== undefined && sl.rebate !== null) setOne(wsR, `${rl.rebateCol}${rn}`, sl.rebate, rn);
+          if (sl.presale_m !== undefined) setOne(wsR, `${rl.presaleCol}${rn}`, sl.presale_m, rn);
+          if (sl.settle_m !== undefined) setOne(wsR, `${rl.settleCol}${rn}`, sl.settle_m, rn);
+          if (sl.settle_span !== undefined) setOne(wsR, `${rl.spanCol}${rn}`, sl.settle_span, rn);
+          if (sl.m1_settle_pct !== undefined) setOne(wsR, `${rl.m1Col}${rn}`, sl.m1_settle_pct, rn);
           if (sl.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, sl.esc, rn);
           if (sl.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, sl.gl, rn);
           if (sl.settle_freq !== undefined) supPFreq[idx - 1][0] = String(sl.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
-      if (v31) wsR.getRange("P62:P111").values = supPFreq;
+      if (v31) wsR.getRange(`${rl.freqCol}62:${rl.freqCol}111`).values = supPFreq;
       await ctx.sync();
 
       safeSuspendScreenOnly(app);
@@ -6662,6 +6802,31 @@ async function importDealJSON(deal) {
       wsA.getRange("C8:I5007").values = aAct;
       await ctx.sync();
 
+      // 5b. JV Waterfall (v39+)
+      if (v39 && deal.jv && typeof deal.jv === "object") {
+        const wsJV = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
+        await ctx.sync();
+        if (!wsJV.isNullObject) {
+          const jv = deal.jv;
+          if (jv.mode === "Equity Waterfall" || jv.mode === "Landowner PDA") wsJV.getRange("D5").values = [[jv.mode]];
+          if (jv.party_a_name !== undefined) wsJV.getRange("D6").values = [[String(jv.party_a_name)]];
+          if (jv.party_b_name !== undefined) wsJV.getRange("G6").values = [[String(jv.party_b_name)]];
+          if (jv.party_a_split !== undefined) wsJV.getRange("D7").values = [[Number(jv.party_a_split)]];
+          if (jv.dm_fee_basis !== undefined) wsJV.getRange("D8").values = [[String(jv.dm_fee_basis)]];
+          if (jv.dm_fee_rate !== undefined) wsJV.getRange("G8").values = [[Number(jv.dm_fee_rate)]];
+          if (jv.tier1_hurdle !== undefined) wsJV.getRange("D11").values = [[Number(jv.tier1_hurdle)]];
+          if (jv.tier2_hurdle !== undefined) wsJV.getRange("D12").values = [[Number(jv.tier2_hurdle)]];
+          if (jv.tier2_party_a_pct !== undefined) wsJV.getRange("F12").values = [[Number(jv.tier2_party_a_pct)]];
+          if (jv.tier3_party_a_pct !== undefined) wsJV.getRange("F13").values = [[Number(jv.tier3_party_a_pct)]];
+          if (jv.pda_land_credit !== undefined && jv.pda_land_credit !== null) wsJV.getRange("D15").values = [[Number(jv.pda_land_credit)]];
+          else wsJV.getRange("D15").formulas = [["=Funding!E4"]];
+          if (jv.pda_priority_floor !== undefined && jv.pda_priority_floor !== null) wsJV.getRange("D16").values = [[Number(jv.pda_priority_floor)]];
+          else wsJV.getRange("D16").formulas = [["=D15"]];
+          if (jv.pda_residual_a_pct !== undefined) wsJV.getRange("D17").values = [[Number(jv.pda_residual_a_pct)]];
+          await ctx.sync();
+        }
+      }
+
       // 6. Rebuild Sub-Stage List, Recalc & Visibility Sync (keep Manual calc until after row/col hides!)
       setStatus("6/6 Recalculating & syncing layout...");
       safeSuspendScreenOnly(app);
@@ -6677,6 +6842,7 @@ async function importDealJSON(deal) {
 
     pendingDeal = null;
     $("import-confirm").classList.add("hidden");
+    $("import-val-box")?.classList.add("hidden");
     $("diff-box").classList.add("hidden");
     await refreshDashboard(true);
     setStatus(`Imported ${pendingFileName || "deal"} cleanly in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
@@ -6874,16 +7040,17 @@ async function jumpToSheet(sheetName) {
 
 async function copyAiImportPrompt() {
   const prompt = [
-    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file compatible with xFEASO importer v1.8.",
+    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file compatible with xFEASO importer v1.9.",
     "",
     "Output ONLY valid JSON (no markdown fences, no commentary) using these exact top-level keys:",
-    "- meta: { schema_version: \"1.8\", exported_at: \"YYYY-MM-DDTHH:MM:SS\", source_workbook: \"Estate Master import\" }",
+    "- meta: { schema_version: \"1.9\", exported_at: \"YYYY-MM-DDTHH:MM:SS\", source_workbook: \"Estate Master import\" }",
     "- setup: { project_name, project_ref?, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga?, address?, start_date (YYYY-MM-DD), site_area_ha, nda_ha, target_margin (decimal e.g. 0.20), horizon_months (12..240, default 120), project_mode (\"FEASIBILITY\"|\"LIVE\"), num_stages (1..50), cost_esc_rate, cost_esc_start_m, rev_esc_rate, rev_esc_start_m, escalation_mode (\"Simple\"|\"Complex\"), escalation_matrix (optional 6x10 matrix), gst_treatment (\"Taxable Supply (Full GST)\"|\"Margin Scheme\"|\"GST-Free (Going Concern / Farmland)\"), cont_method, cont_rate, stages: [{ idx (1-based), name, lots, nda? }] }",
     "- costs: { land_mode (\"Simple\"|\"Complex\"), land_price_inc_gst, gst_basis: { land, acq, prof, civil, stat, mkt, hold, bond } (each \"Ex GST\"|\"Inc GST\"), selectors: { land, acq, prof_g, prof_r, civil_g, civil_r, stat_g, stat_r, mkt, hold, bond_g, bond_r }, land_tranches: [{ idx, gl, desc, type, pct?, amt?, month }], acq_rows, prof_rows, civil_rows, stat_rows, mkt_rows, hold_rows, bond_rows, contingency: { method, rate, manual_override? } }",
-    "  Each cost row in *_rows uses: { idx (1-based), gl, desc, qty_basis (\"Fixed\"|\"Per Lot\"|\"Per m2\"|\"% Rev\" etc.), qty, amt, start_m, span, scurve (\"M\"|\"Q\"|\"A\"|\"S\"|\"DS\"), esc (\"N\"|\"S\"|\"R\"), gst (\"Y\"|\"N\"), fund_stg?, notes? }.",
-    "- revenue: { tie_to_lots (false unless lots[] supplied), stages: [{ idx (1-based), lots, avg_size, avg_price, presale_m?, settle_m, settle_span, m1_settle_pct?, settle_freq (\"M\"|\"Q\"|\"A\"), esc (\"N\"|\"S\"|\"R\"), gl?, parent_parcel? }], num_superlots, superlots: [{ idx, name, area_ha, price_ex_gst, presale_m?, settle_m, settle_span, settle_freq, esc, gl?, parent_parcel? }] }",
+    "  Each cost row in *_rows uses: { idx (1-based), gl, desc, qty_basis (\"Fixed\"|\"Per Lot\"|\"Per m2\"|\"% Rev\" etc.), qty, amt, start_m, span, scurve (\"M\"|\"Q\"|\"A\"|\"S\"|\"DS\"), esc (\"N\"|\"S\"|\"R\"), gst (\"Y\"|\"N\"), fund_stg?, notes? }. Negative amt allowed for ICP credits (use gst: \"N\").",
+    "- revenue: { tie_to_lots (false unless lots[] supplied), stages: [{ idx (1-based), lots, avg_size, avg_price, rebate? ($/lot inc GST), presale_m?, settle_m, settle_span, m1_settle_pct?, settle_freq (\"M\"|\"Q\"|\"A\"), esc (\"N\"|\"S\"|\"R\"), gl?, parent_parcel? }], num_superlots, superlots: [{ idx, name, area_ha, price_ex_gst, rebate? ($ ex GST), presale_m?, settle_m, settle_span, settle_freq, esc, gl?, parent_parcel? }] }",
     "- loans: { num_loans (0..20), facilities: [{ idx, name, type, security, limit_test, lcr?, lvr?, fixed_limit?, rate_basis, rate, est_fee_pct?, line_fee_pct? }] }",
     "- critical_path: (optional) { mode (\"Basic\"|\"Detailed\"), sales_rate_mode (\"Global\"|\"By Year\"|\"By Stage\"), qps_link (\"Y\"|\"N\"), qps_lead_mode (\"Auto\"|\"Manual\"), assumptions: {...}, sales_by_year?: [], stage_matrix?: [] }",
+    "- jv: (optional, v39+) { mode (\"Equity Waterfall\"|\"Landowner PDA\"), party_a_name, party_b_name, party_a_split, dm_fee_basis (\"None\"|\"% of Net Revenue\"|\"% of Dev Costs\"|\"Fixed ($)\"), dm_fee_rate, tier1_hurdle, tier2_hurdle, tier2_party_a_pct, tier3_party_a_pct, pda_land_credit?, pda_priority_floor?, pda_residual_a_pct }",
     "- lots: (optional, up to 5000 rows) arrays of [Stage, SubStage, LotNo, Area, PriceIncGST, Status, Comments]",
     "- actuals: (optional, up to 5000 rows) arrays of [GL, DateYYYY-MM-DD, Stage, Description, Supplier, Amount, Ref]",
     "",
@@ -6897,7 +7064,7 @@ async function copyAiImportPrompt() {
     } else {
       throw new Error("clipboard unavailable");
     }
-    setStatus("Copied AI Import Prompt (Schema v1.8) to clipboard.", "ok");
+    setStatus("Copied AI Import Prompt (Schema v1.9) to clipboard.", "ok");
   } catch (_) {
     try {
       const ta = document.createElement("textarea");
@@ -6908,7 +7075,7 @@ async function copyAiImportPrompt() {
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      setStatus("Copied AI Import Prompt (Schema v1.8) to clipboard.", "ok");
+      setStatus("Copied AI Import Prompt (Schema v1.9) to clipboard.", "ok");
     } catch (err) {
       setStatus(`Copy failed: ${friendlyErr(err)}`, "err");
     }
@@ -7995,7 +8162,7 @@ function renderKpiDeltas() {
 }
 
 function getCommandItems() {
-  const sheets = ["Summary","Setup","Costs","Revenue","Standard Fees","Critical Path","Loans","Lots","Stage Summary","Cashflow","Sensitivity","Chart","Gantt","GL Codes","User Guide","Actuals","Cost Report"];
+  const sheets = ["Summary","Setup","Costs","Revenue","Standard Fees","Critical Path","Loans","Lots","Stage Summary","JV Waterfall","Cashflow","Sensitivity","Chart","Gantt","GL Codes","User Guide","Actuals","Cost Report"];
   const items = sheets.map((sn) => ({ label: `Go to ${sn}`, cat: "Tab", run: () => jumpToSheet(sn) }));
   const costSecs = getCostSections();
   for (const [k, sp] of Object.entries(costSecs)) {
@@ -8009,7 +8176,7 @@ function getCommandItems() {
     { label: "Open Settings & Preferences", cat: "Action", run: () => openPreferencesDialog("model") },
     { label: "Solve Residual Land Value (RLV)", cat: "Action", run: () => solveRLV() },
     { label: "Export Deal JSON", cat: "Action", run: () => exportDealJSON() },
-    { label: "Copy AI Import Prompt (Schema v1.8)", cat: "Action", run: () => copyAiImportPrompt() },
+    { label: "Copy AI Import Prompt (Schema v1.9)", cat: "Action", run: () => copyAiImportPrompt() },
     { label: "Toggle Feasibility / Live Mode", cat: "Action", run: () => applyProjectMode(String(selectedMode).toUpperCase() === "LIVE" ? "FEASIBILITY" : "LIVE") },
     { label: "Link Standard Fees -> Costs", cat: "Action", run: () => openPreferencesDialog("links") },
     { label: "Link Timing from Critical Path", cat: "Action", run: () => linkTimingFromCriticalPath("all") },
@@ -8078,4 +8245,414 @@ function wireCommandPalette() {
       chosen.run();
     }
   });
+}
+
+// ---------- 15. v0.25 PRE-IMPORT VALIDATOR, JV WATERFALL & SMART CSV ACTUALS ----------
+
+function validateDealJson(deal) {
+  const errors = [];
+  const warnings = [];
+  if (!deal || typeof deal !== "object") return { errors: ["JSON root must be an object."], warnings };
+  for (const req of ["setup", "costs", "revenue"]) {
+    if (!deal[req] || typeof deal[req] !== "object") errors.push(`Missing required section: "${req}"`);
+  }
+  const st = deal.setup || {};
+  const validStates = new Set(["QLD", "NSW", "VIC", "WA", "SA", "TAS", "ACT", "NT"]);
+  if (st.state && !validStates.has(String(st.state).trim().toUpperCase())) {
+    errors.push(`Invalid AU state "${st.state}" (expected QLD/NSW/VIC/WA/SA/TAS/ACT/NT).`);
+  }
+  if (st.horizon_months !== undefined && st.horizon_months !== null) {
+    const h = Number(st.horizon_months);
+    if (!Number.isFinite(h) || h < 12 || h > 240) errors.push(`horizon_months (${st.horizon_months}) must be 12..240.`);
+  }
+  const nStg = Number(st.num_stages ?? (st.stages || []).length);
+  if (!Number.isFinite(nStg) || nStg < 1 || nStg > 50) errors.push(`num_stages (${st.num_stages}) must be 1..50.`);
+  const seenNames = new Set();
+  for (const sg of st.stages || []) {
+    const nm = String(sg?.name || "").trim().toLowerCase();
+    if (!nm) continue;
+    if (seenNames.has(nm)) errors.push(`Duplicate stage name: "${sg.name}".`);
+    seenNames.add(nm);
+  }
+  if (Array.isArray(deal.lots) && deal.lots.length > 5000) errors.push(`lots has ${deal.lots.length} rows (max 5,000).`);
+  if (Array.isArray(deal.actuals) && deal.actuals.length > 5000) errors.push(`actuals has ${deal.actuals.length} rows (max 5,000).`);
+
+  const validEsc = new Set(["Y", "N", "S", "R", ""]);
+  const validSc = new Set(["Y", "N", "M", "Q", "A", "S", "DS", ""]);
+  const cs = deal.costs || {};
+  for (const arrKey of ["acq_rows", "prof_rows", "civil_rows", "stat_rows", "mkt_rows", "hold_rows", "bond_rows"]) {
+    const rows = Array.isArray(cs[arrKey]) ? cs[arrKey] : [];
+    for (const r of rows) {
+      if (!r || typeof r !== "object") continue;
+      if (r.esc !== undefined && r.esc !== null && typeof r.esc === "string" && !r.esc.startsWith("=")) {
+        const ec = r.esc.trim().toUpperCase();
+        if (!validEsc.has(ec)) warnings.push(`${arrKey}[${r.idx}] unknown esc "${r.esc}"`);
+      }
+      if (r.scurve !== undefined && r.scurve !== null && typeof r.scurve === "string" && !r.scurve.startsWith("=")) {
+        const sc = r.scurve.trim().toUpperCase();
+        if (!validSc.has(sc)) warnings.push(`${arrKey}[${r.idx}] unknown scurve "${r.scurve}"`);
+      }
+    }
+  }
+  const rv = deal.revenue || {};
+  for (const sg of rv.stages || []) {
+    if (sg?.esc && typeof sg.esc === "string" && !sg.esc.startsWith("=")) {
+      if (!validEsc.has(sg.esc.trim().toUpperCase())) warnings.push(`revenue.stages[${sg.idx}] unknown esc "${sg.esc}"`);
+    }
+  }
+  if (deal.jv && deal.jv.mode !== undefined) {
+    if (!["Equity Waterfall", "Landowner PDA"].includes(String(deal.jv.mode))) {
+      errors.push(`Invalid jv.mode "${deal.jv.mode}" (expected Equity Waterfall or Landowner PDA).`);
+    }
+  }
+  return { errors, warnings };
+}
+
+function fmtMult(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n !== 0 ? `${n.toFixed(2)}x` : "—";
+}
+
+async function refreshJvPanel() {
+  if (!inExcel || !isV39) {
+    $("jv-mode-meta").textContent = inExcel ? "v39+ Only" : "Preview";
+    return;
+  }
+  try {
+    await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
+      await ctx.sync();
+      if (ws.isNullObject) {
+        $("jv-mode-meta").textContent = "Tab missing";
+        return;
+      }
+      const rCfg = ws.getRange("D5:G6").load("values");
+      const rSum = ws.getRange("E30:G34").load("values");
+      await ctx.sync();
+      const mode = String(rCfg.values[0][0] || "Equity Waterfall");
+      const pA = String(rCfg.values[1][0] || "Party A");
+      const pB = String(rCfg.values[1][3] || "Party B");
+      $("jv-mode-meta").textContent = mode;
+      $("btn-jv-eq").classList.toggle("active", mode === "Equity Waterfall");
+      $("btn-jv-pda").classList.toggle("active", mode === "Landowner PDA");
+      $("jv-party-a-lbl").textContent = pA.length > 12 ? pA.slice(0, 11) + "…" : pA;
+      $("jv-party-b-lbl").textContent = pB.length > 12 ? pB.slice(0, 11) + "…" : pB;
+      const sv = rSum.values;
+      $("jv-sum-tot-np").textContent = fmtCurrency(sv[0][0]);
+      $("jv-sum-a-np").textContent = fmtCurrency(sv[0][1]);
+      $("jv-sum-b-np").textContent = fmtCurrency(sv[0][2]);
+      $("jv-sum-tot-em").textContent = fmtMult(sv[2][0]);
+      $("jv-sum-a-em").textContent = fmtMult(sv[2][1]);
+      $("jv-sum-b-em").textContent = fmtMult(sv[2][2]);
+      $("jv-sum-tot-irr").textContent = typeof sv[3][0] === "number" ? fmtPct(sv[3][0]) : String(sv[3][0] || "n/a");
+      $("jv-sum-a-irr").textContent = typeof sv[3][1] === "number" ? fmtPct(sv[3][1]) : String(sv[3][1] || "n/a");
+      $("jv-sum-b-irr").textContent = typeof sv[3][2] === "number" ? fmtPct(sv[3][2]) : String(sv[3][2] || "n/a");
+      const chk = String(sv[4][0] || "");
+      const badge = $("jv-recon-badge");
+      badge.textContent = chk === "RECONCILED" ? "RECONCILED" : (chk || "—");
+      badge.className = "badge " + (chk === "RECONCILED" ? "badge-ok" : "badge-warn");
+    });
+  } catch (err) {
+    setStatus(`JV refresh failed: ${friendlyErr(err)}`, "err");
+  }
+}
+
+async function applyJvMode(mode) {
+  if (!inExcel || !isV39 || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
+      await ctx.sync();
+      if (ws.isNullObject) throw new Error("JV Waterfall tab not found (requires v39+).");
+      try { ws.protection.unprotect(); } catch (_) {}
+      ws.getRange("D5").values = [[mode]];
+      await ctx.sync();
+    });
+    await refreshJvPanel();
+    setStatus(`JV Waterfall mode set to ${mode}.`, "ok");
+  } catch (err) {
+    setStatus(`JV mode update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyJvPreset(preset) {
+  if (!inExcel || !isV39 || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
+      await ctx.sync();
+      if (ws.isNullObject) throw new Error("JV Waterfall tab not found (requires v39+).");
+      try { ws.protection.unprotect(); } catch (_) {}
+      if (preset === "8020") {
+        ws.getRange("D5").values = [["Equity Waterfall"]];
+        ws.getRange("D6").values = [["Capital Partner (LP)"]];
+        ws.getRange("G6").values = [["Developer (GP)"]];
+        ws.getRange("D7").values = [[0.8]];
+        ws.getRange("D11").values = [[0.12]];
+        ws.getRange("D12").values = [[0.2]];
+        ws.getRange("F12").values = [[0.7]];
+        ws.getRange("F13").values = [[0.5]];
+      } else if (preset === "5050") {
+        ws.getRange("D5").values = [["Equity Waterfall"]];
+        ws.getRange("D6").values = [["Partner A"]];
+        ws.getRange("G6").values = [["Partner B"]];
+        ws.getRange("D7").values = [[0.5]];
+        ws.getRange("D11").values = [[0.08]];
+        ws.getRange("D12").values = [[0.18]];
+        ws.getRange("F12").values = [[0.5]];
+        ws.getRange("F13").values = [[0.5]];
+      } else if (preset === "pda") {
+        ws.getRange("D5").values = [["Landowner PDA"]];
+        ws.getRange("D6").values = [["Landowner"]];
+        ws.getRange("G6").values = [["Developer"]];
+        ws.getRange("D15").formulas = [["=Funding!E4"]];
+        ws.getRange("D16").formulas = [["=D15"]];
+        ws.getRange("D17").values = [[0.5]];
+      }
+      await ctx.sync();
+    });
+    await refreshJvPanel();
+    const lbl = preset === "8020" ? "80/20 Institutional" : preset === "5050" ? "50/50 Equal JV" : "Landowner PDA";
+    setStatus(`Applied JV preset: ${lbl}.`, "ok");
+  } catch (err) {
+    setStatus(`JV preset failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+function parseCsvRfc4180(text) {
+  const rows = [];
+  let row = [], cur = "", inQ = false;
+  const s = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQ) {
+      if (ch === '"' && s[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else if (ch === '"') {
+      inQ = true;
+    } else if (ch === ",") {
+      row.push(cur); cur = "";
+    } else if (ch === "\r" && s[i + 1] === "\n") {
+      row.push(cur); rows.push(row); row = []; cur = ""; i++;
+    } else if (ch === "\n" || ch === "\r") {
+      row.push(cur); rows.push(row); row = []; cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c || "").trim() !== ""));
+}
+
+const CSV_FIELDS = [
+  { key: "gl", label: "GL Code", rx: /^(gl|account\s*code|cost\s*code|acct|code)$/i },
+  { key: "date", label: "Date", rx: /(date|trans.*date|posting|invoice\s*date)/i },
+  { key: "stage", label: "Stage", rx: /(stage|tracking|job|phase|precinct)/i },
+  { key: "desc", label: "Description", rx: /(desc|memo|narrative|detail|line\s*item)/i },
+  { key: "supplier", label: "Supplier", rx: /(supplier|vendor|contact|payee|name|contractor)/i },
+  { key: "amount", label: "Amount", rx: /(amount|total|net|debit|ex.*gst|value|cost)/i },
+  { key: "ref", label: "Reference", rx: /(ref|invoice\s*n|inv|doc|voucher|po\s*n)/i },
+];
+
+function detectCsvMapping(headers) {
+  const map = {};
+  const used = new Set();
+  for (const f of CSV_FIELDS) {
+    let hit = -1;
+    for (let i = 0; i < headers.length; i++) {
+      if (used.has(i)) continue;
+      if (f.rx.test(String(headers[i] || "").trim())) { hit = i; break; }
+    }
+    if (hit < 0 && f.key === "gl") {
+      for (let i = 0; i < headers.length; i++) {
+        if (!used.has(i) && /account/i.test(String(headers[i] || ""))) { hit = i; break; }
+      }
+    }
+    map[f.key] = hit;
+    if (hit >= 0) used.add(hit);
+  }
+  const hStr = headers.join(" ").toLowerCase();
+  const fmt = (hStr.includes("contact") && hStr.includes("invoice number")) ? "Xero"
+    : (hStr.includes("card id") || hStr.includes("memo/payee")) ? "MYOB"
+    : (hStr.includes("cost code") && hStr.includes("job")) ? "Jobpac"
+    : "Generic CSV";
+  return { map, fmt };
+}
+
+function parseCsvAmount(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return 0;
+  let neg = false;
+  if (s.startsWith("(") && s.endsWith(")")) { neg = true; s = s.slice(1, -1); }
+  s = s.replace(/[$,\s]/g, "");
+  const n = parseFloat(s);
+  if (!Number.isFinite(n)) return 0;
+  return neg ? -n : n;
+}
+
+function parseCsvDateToSerial(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  let iso = "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    iso = s.slice(0, 10);
+  } else {
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      let d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = parseInt(m[3], 10);
+      if (y < 100) y += 2000;
+      if (mo > 12 && d <= 12) { const t = d; d = mo; mo = t; }
+      iso = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+  if (!iso) return s;
+  return isoToExcelSerial(iso);
+}
+
+async function stageActualsCsvFile(file) {
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const rows = parseCsvRfc4180(String(reader.result || ""));
+      if (rows.length < 2) {
+        setStatus("CSV file must include a header row and at least 1 data row.", "err");
+        return;
+      }
+      const headers = rows[0].map((h) => String(h || "").trim());
+      const dataRows = rows.slice(1);
+      const { map, fmt } = detectCsvMapping(headers);
+      let glSet = new Set();
+      if (inExcel) {
+        try {
+          await Excel.run(async (ctx) => {
+            const wsGL = ctx.workbook.worksheets.getItem("GL Codes");
+            const rGL = wsGL.getRange("B10:B120").load("values");
+            await ctx.sync();
+            for (const r of rGL.values) {
+              const v = String(r[0] || "").trim();
+              if (v) glSet.add(v.split(/\s*[–—-]\s*/)[0].trim());
+            }
+          });
+        } catch (_) {}
+      }
+      pendingCsvData = { fileName: file.name, headers, dataRows, map, fmt, glSet };
+      renderCsvPreview();
+      $("act-csv-preview").classList.remove("hidden");
+      setStatus(`Detected ${fmt} CSV (${dataRows.length} rows). Review column mapping.`);
+    } catch (err) {
+      setStatus(`CSV parse failed: ${friendlyErr(err)}`, "err");
+    }
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+function renderCsvPreview() {
+  if (!pendingCsvData) return;
+  const { headers, dataRows, map, fmt, glSet } = pendingCsvData;
+  $("act-csv-meta").textContent = `${fmt} · ${dataRows.length} row${dataRows.length === 1 ? "" : "s"}`;
+  const grid = $("act-csv-map-grid");
+  grid.innerHTML = "";
+  for (const f of CSV_FIELDS) {
+    const lbl = document.createElement("span");
+    lbl.className = "csv-map-lbl";
+    lbl.textContent = f.label;
+    const sel = document.createElement("select");
+    sel.className = "csv-map-sel";
+    const noneOpt = document.createElement("option");
+    noneOpt.value = "-1";
+    noneOpt.textContent = "(skip)";
+    sel.appendChild(noneOpt);
+    headers.forEach((h, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.textContent = h || `Col ${idx + 1}`;
+      if (map[f.key] === idx) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener("change", () => {
+      pendingCsvData.map[f.key] = parseInt(sel.value, 10);
+      updateCsvGlStats();
+    });
+    grid.appendChild(lbl);
+    grid.appendChild(sel);
+  }
+  updateCsvGlStats();
+}
+
+function updateCsvGlStats() {
+  if (!pendingCsvData) return;
+  const { dataRows, map, glSet } = pendingCsvData;
+  const badge = $("act-csv-gl-stats");
+  if (map.gl < 0 || glSet.size === 0) {
+    badge.textContent = map.gl < 0 ? "No GL col" : "GL check n/a";
+    badge.className = "badge badge-muted";
+    return;
+  }
+  let matched = 0;
+  for (const r of dataRows) {
+    const code = String(r[map.gl] || "").trim().split(/\s*[–—-]\s*/)[0].trim();
+    if (code && glSet.has(code)) matched++;
+  }
+  badge.textContent = `${matched}/${dataRows.length} GL match`;
+  badge.className = "badge " + (matched === dataRows.length ? "badge-ok" : matched > 0 ? "badge-warn" : "badge-muted");
+}
+
+async function commitActualsCsvImport() {
+  if (!inExcel || busy || !pendingCsvData) return;
+  const { dataRows, map, fileName } = pendingCsvData;
+  busy = true;
+  $("btn-csv-import").disabled = true;
+  try {
+    const mapped = dataRows.map((r) => [
+      map.gl >= 0 ? String(r[map.gl] || "").trim() : "",
+      map.date >= 0 ? parseCsvDateToSerial(r[map.date]) : "",
+      map.stage >= 0 ? String(r[map.stage] || "").trim() : "",
+      map.desc >= 0 ? String(r[map.desc] || "").trim() : "",
+      map.supplier >= 0 ? String(r[map.supplier] || "").trim() : "",
+      map.amount >= 0 ? parseCsvAmount(r[map.amount]) : 0,
+      map.ref >= 0 ? String(r[map.ref] || "").trim() : "",
+    ]);
+    let wrote = 0;
+    await Excel.run(async (ctx) => {
+      const wsA = ctx.workbook.worksheets.getItem("Actuals");
+      try { wsA.protection.unprotect(); } catch (_) {}
+      let startIdx = 0;
+      if (csvImportMode === "append") {
+        const cur = wsA.getRange("C8:I5007").load("values");
+        await ctx.sync();
+        for (let i = cur.values.length - 1; i >= 0; i--) {
+          if (cur.values[i].some((v) => v !== null && v !== undefined && String(v).trim() !== "")) {
+            startIdx = i + 1;
+            break;
+          }
+        }
+      } else {
+        wsA.getRange("C8:I5007").clear(Excel.ClearApplyTo.contents);
+      }
+      const space = Math.max(0, 5000 - startIdx);
+      const slice = mapped.slice(0, space);
+      if (slice.length > 0) {
+        wsA.getRange(`C${8 + startIdx}:I${7 + startIdx + slice.length}`).values = slice;
+        wrote = slice.length;
+      }
+      try { wsA.protection.protect(protectOptsFor("Actuals")); } catch (_) {}
+      await ctx.sync();
+    });
+    pendingCsvData = null;
+    $("act-csv-preview").classList.add("hidden");
+    setStatus(`Imported ${wrote} actuals row${wrote === 1 ? "" : "s"} from ${fileName} (${csvImportMode}).`, "ok");
+    refreshDashboard(true);
+  } catch (err) {
+    setStatus(`CSV import failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+    $("btn-csv-import").disabled = false;
+  }
 }

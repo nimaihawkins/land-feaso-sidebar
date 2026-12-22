@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.24" />
+  <link rel="stylesheet" href="styles.css?v=0.25" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v38</span>
+            <span id="tpl-ver" class="ver-tag">v39</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -328,6 +328,7 @@
 
         <div id="import-confirm" class="confirm-box hidden">
           <div id="import-summary" class="confirm-text"></div>
+          <div id="import-val-box" class="val-box hidden"></div>
           <div id="diff-box" class="diff-box hidden"></div>
           <div class="confirm-actions">
             <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
@@ -632,6 +633,33 @@
           <button id="btn-clear-act-filter" class="btn btn-secondary btn-sm" type="button">Clear Filters</button>
         </div>
       </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">SMART CSV ACTUALS IMPORT</span>
+          <span class="meta-text">Xero &middot; MYOB &middot; Jobpac</span>
+        </div>
+        <div id="act-csv-drop" class="dropzone" tabindex="0" role="button" aria-label="Import Actuals CSV">
+          <input id="act-csv-file" type="file" accept=".csv,text/csv" hidden />
+          <div class="dz-title">Drop Actuals CSV</div>
+          <div class="dz-sub">Auto-detects Xero, MYOB, Jobpac or generic CSV</div>
+        </div>
+        <div id="act-csv-preview" class="confirm-box hidden">
+          <div class="card-hdr">
+            <span id="act-csv-meta" class="meta-text">0 rows</span>
+            <span id="act-csv-gl-stats" class="badge badge-muted">&mdash;</span>
+          </div>
+          <div id="act-csv-map-grid" class="csv-map-grid"></div>
+          <div class="seg">
+            <button id="btn-csv-append" class="seg-btn active" type="button">Append</button>
+            <button id="btn-csv-replace" class="seg-btn" type="button">Replace All</button>
+          </div>
+          <div class="confirm-actions">
+            <button id="btn-csv-import" class="btn btn-primary btn-sm" type="button">Import Rows</button>
+            <button id="btn-csv-cancel" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- CONTEXT: COST REPORT (Live Mode Snapshots) -->
@@ -692,6 +720,69 @@
       </section>
     </div>
 
+    <!-- CONTEXT: JV WATERFALL -->
+    <div id="ctx-jv" class="ctx-panel hidden">
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">JV WATERFALL &amp; PDA</span>
+          <span id="jv-mode-meta" class="meta-text">Equity Waterfall</span>
+        </div>
+        <div class="field">
+          <span class="field-lbl">Structure Mode (D5)</span>
+          <div class="seg">
+            <button id="btn-jv-eq" class="seg-btn active" type="button">Equity Waterfall</button>
+            <button id="btn-jv-pda" class="seg-btn" type="button">Landowner PDA</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-lbl">Quick Presets</span>
+          <div class="seg seg-3">
+            <button id="btn-jv-pre-8020" class="seg-btn" type="button">80/20 Inst.</button>
+            <button id="btn-jv-pre-5050" class="seg-btn" type="button">50/50 Equal</button>
+            <button id="btn-jv-pre-pda" class="seg-btn" type="button">PDA Floor</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span class="section-label">PARTNER RETURNS</span>
+          <span id="jv-recon-badge" class="badge badge-muted">&mdash;</span>
+        </div>
+        <table class="jv-tbl">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Project</th>
+              <th id="jv-party-a-lbl">Party A</th>
+              <th id="jv-party-b-lbl">Party B</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Net Profit</td>
+              <td id="jv-sum-tot-np" class="mono">&mdash;</td>
+              <td id="jv-sum-a-np" class="mono">&mdash;</td>
+              <td id="jv-sum-b-np" class="mono">&mdash;</td>
+            </tr>
+            <tr>
+              <td>Eq. Mult</td>
+              <td id="jv-sum-tot-em" class="mono">&mdash;</td>
+              <td id="jv-sum-a-em" class="mono">&mdash;</td>
+              <td id="jv-sum-b-em" class="mono">&mdash;</td>
+            </tr>
+            <tr>
+              <td>IRR (nom)</td>
+              <td id="jv-sum-tot-irr" class="mono">&mdash;</td>
+              <td id="jv-sum-a-irr" class="mono">&mdash;</td>
+              <td id="jv-sum-b-irr" class="mono">&mdash;</td>
+            </tr>
+          </tbody>
+        </table>
+        <button id="btn-jv-refresh" class="btn btn-secondary btn-sm" type="button">Refresh Returns</button>
+      </section>
+    </div>
+
     <!-- CONTEXT: DEFAULT (Summary, Stage Summary, Gantt, Sensitivity, etc.) -->
     <div id="ctx-default" class="ctx-panel hidden">
       <section class="card">
@@ -745,6 +836,7 @@
         <button class="nav-btn" data-sheet="Loans" type="button">Loans</button>
         <button class="nav-btn" data-sheet="Lots" type="button">Lots</button>
         <button class="nav-btn" data-sheet="Stage Summary" type="button">Stage Summary</button>
+        <button class="nav-btn" data-sheet="JV Waterfall" type="button">JV Waterfall</button>
         <button class="nav-btn" data-sheet="Cashflow" type="button">Cashflow</button>
         <button class="nav-btn" data-sheet="Sensitivity" type="button">Sensitivity</button>
         <button id="nav-actuals" class="nav-btn hidden" data-sheet="Actuals" type="button">Actuals</button>
@@ -763,7 +855,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.24</span>
+      <span>xFEASO v0.25</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -773,6 +865,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.24"></script>
+  <script src="app.js?v=0.25"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Preferences</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.24" />
+  <link rel="stylesheet" href="styles.css?v=0.25" />
   <style>
     body { margin: 0; background: var(--bg); color: var(--ink); }
     .dlg-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
@@ -68,8 +68,8 @@
           </svg>
         </div>
         <div>
-          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v38</span></div>
-          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.24</div>
+          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v39</span></div>
+          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.25</div>
         </div>
       </div>
       <button id="btn-dlg-close" class="btn btn-ghost btn-sm btn-fit" type="button">Done</button>
@@ -275,7 +275,7 @@
             </div>
             <button id="dlg-sync-layout" class="btn btn-secondary btn-sm btn-action" type="button">Sync All Rows &amp; Columns</button>
             <button id="dlg-relink-parcels" class="btn btn-ghost btn-sm btn-action" type="button">Re-link Unlinked Parent Parcels on Revenue</button>
-            <p class="hint-text">Re-link resets any orphaned or blank <code>Revenue!U</code> (<code>v31+</code>) / <code>T</code> Parent Parcel cell back to live <code>=Costs!$C$35</code> (Parcel 1).</p>
+            <p class="hint-text">Re-link resets any orphaned or blank <code>Revenue!V</code> (<code>v39+</code>) / <code>U</code> (<code>v31&ndash;v38</code>) Parent Parcel cell back to live <code>=Costs!$C$35</code> (Parcel 1).</p>
           </section>
 
           <section class="card">
@@ -283,7 +283,7 @@
               <span class="section-label">DIAGNOSTICS &amp; OFFLINE CACHE</span>
               <span class="meta-text">xFEASO</span>
             </div>
-            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.24</span></div>
+            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.25</span></div>
             <div class="kv-row"><span class="meta-text">Template Detected</span><span id="dlg-diag-tpl" class="mono">&mdash;</span></div>
             <div class="kv-row"><span class="meta-text">Network / Cache</span><span id="dlg-diag-net" class="mono">&mdash;</span></div>
           </section>
@@ -297,6 +297,6 @@
     </footer>
   </div>
 
-  <script src="settings.js?v=0.24"></script>
+  <script src="settings.js?v=0.25"></script>
 </body>
 </html>

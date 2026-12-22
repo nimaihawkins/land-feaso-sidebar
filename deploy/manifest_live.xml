@@ -5,13 +5,13 @@
            xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
            xsi:type="TaskPaneApp">
   <Id>8f4e2a10-7c3b-4d9e-9a12-202612040001</Id>
-  <Version>0.24.0.0</Version>
+  <Version>0.25.0.0</Version>
   <ProviderName>xFEASO</ProviderName>
   <DefaultLocale>en-AU</DefaultLocale>
   <DisplayName DefaultValue="xFEASO" />
   <Description DefaultValue="Context-sensitive Australian land subdivision feasibility sidebar with live KPIs, RLV solver, Critical Path links, smart Lot syncing, and AI-ready JSON deal import/export." />
-  <IconUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-32.png?v=0.24" />
-  <HighResolutionIconUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-64.png?v=0.24" />
+  <IconUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-32.png?v=0.25" />
+  <HighResolutionIconUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-64.png?v=0.25" />
   <SupportUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/support.html" />
 
   <AppDomains>
@@ -23,7 +23,7 @@
   </Hosts>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/index.html?v=0.24" />
+    <SourceLocation DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/index.html?v=0.25" />
   </DefaultSettings>
 
   <Permissions>ReadWriteDocument</Permissions>
@@ -72,13 +72,13 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16x16" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-16.png?v=0.24" />
-        <bt:Image id="Icon.32x32" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-32.png?v=0.24" />
-        <bt:Image id="Icon.80x80" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-80.png?v=0.24" />
+        <bt:Image id="Icon.16x16" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-16.png?v=0.25" />
+        <bt:Image id="Icon.32x32" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-32.png?v=0.25" />
+        <bt:Image id="Icon.80x80" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-80.png?v=0.25" />
       </bt:Images>
       <bt:Urls>
         <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/support.html" />
-        <bt:Url id="Taskpane.Url" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/index.html?v=0.24" />
+        <bt:Url id="Taskpane.Url" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/index.html?v=0.25" />
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="GetStarted.Title" DefaultValue="xFEASO Ready" />
