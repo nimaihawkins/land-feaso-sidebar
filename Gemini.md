@@ -42,6 +42,7 @@ Read these 12 rules before modifying **any** `.xlsx`, `.js`, `.xml`, or `.ps1` f
 10. **ALWAYS restore `Excel.CalculationMode.automatic` in `importDealJSON` (including inside `catch`):** Leaving Excel in `Manual` mode after an error causes confusing stale strikethroughs across the whole workbook.
 11. **Keep `manifest.xml`, `setup-sideload.ps1`, and `uninstall-sideload.ps1` 100% pure ASCII (`ord(ch) <= 127`):** Windows PowerShell 5.1 misparses UTF-8 em-dashes and smart quotes without a BOM.
 12. **ALWAYS bump `?v=0.X` query strings on `styles.css` and `app.js` in `index.html`:** Excel Desktop WebView2 caches static add-in assets aggressively.
+13. **ALWAYS implement bidirectional formula-reference migration & real-JSON round-trip testing when shifting columns/rows:** Whenever a template version inserts/moves columns or rows (e.g., `v39` inserting `Revenue!H` Rebates), add bidirectional regex migration (e.g., `shiftRevFormula`) to `importDealJSON()` for BOTH bare cell refs and cross-sheet refs (`Revenue!...`, `Costs!...`) inside user-entered formulas (`=J{R}+12`, `=E{R}/Prog_Rate`, etc.). Always validate with `tools\qa_roundtrip.ps1` using **real formula-rich deal JSONs** (such as `North_Shore v4.json` and `Project_in_Kagaru_Deal.json`) — never only hardcoded numbers — asserting `0` formula errors and exact `diff=0` on both headline KPIs AND per-stage `Settle start` / `Revenue escalated`.
 
 ---
 

@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Pop-Up Preferences Dialog Controller (v0.25)
+ * xFEASO — Pop-Up Preferences Dialog Controller (v0.26)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 

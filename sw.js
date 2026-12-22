@@ -1,21 +1,21 @@
 /* ============================================================================
- * xFEASO — Service Worker for Offline Sidebar & Preferences Pop-Up (v0.25)
+ * xFEASO — Service Worker for Offline Sidebar & Preferences Pop-Up (v0.26)
  * Strategy: Network-first for same-origin app assets with local cache fallback.
  * ============================================================================ */
 
-const CACHE_NAME = "xfeaso-v0.25";
+const CACHE_NAME = "xfeaso-v0.26";
 const PRECACHE_URLS = [
   "./",
   "index.html",
-  "index.html?v=0.25",
+  "index.html?v=0.26",
   "styles.css",
-  "styles.css?v=0.25",
+  "styles.css?v=0.26",
   "app.js",
-  "app.js?v=0.25",
+  "app.js?v=0.26",
   "settings.html",
-  "settings.html?v=0.25",
+  "settings.html?v=0.26",
   "settings.js",
-  "settings.js?v=0.25",
+  "settings.js?v=0.26",
   "version.json",
 ];
 

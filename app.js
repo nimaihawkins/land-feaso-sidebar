@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.25";
+const SIDEBAR_VERSION = "0.26";
 
 function parseTemplateVersion(rawTag) {
   const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
@@ -925,6 +925,43 @@ function normGstFlag(val, fallback = "Y") {
   if (s === "Y" || s === "YES" || s === "TRUE") return "Y";
   if (s === "N" || s === "NO" || s === "FALSE") return "N";
   return fallback;
+}
+
+function shiftRevColIdx(ci, srcVer, dstV31, dstV39) {
+  let c = ci;
+  const srcV31 = srcVer >= 1.4;
+  const srcV39 = srcVer >= 1.9;
+  // Forward shifts (older schema -> newer template)
+  if (!srcV31 && dstV31 && c >= 16) c += 1;
+  if (!srcV39 && dstV39 && c >= 8) c += 1;
+  // Reverse shifts (newer schema -> older template)
+  if (srcV39 && !dstV39 && c >= 9) c -= 1;
+  if (srcV31 && !dstV31 && c >= 17) c -= 1;
+  return c;
+}
+
+function shiftRevFormula(val, isOnRevSheet, srcVer, dstV31, dstV39) {
+  if (typeof val !== "string" || !val.startsWith("=")) return val;
+  if ((srcVer >= 1.9) === Boolean(dstV39) && (srcVer >= 1.4) === Boolean(dstV31)) return val;
+  const parts = val.split(/("[^"]*")/);
+  const rx = /(?:'[^']+'|[A-Za-z_][A-Za-z0-9_.]*)!\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|(?<![A-Za-z0-9_!'$])(\$?)([A-Z]{1,3})(\$?\d+)(?![A-Za-z0-9_!(])/g;
+  for (let i = 0; i < parts.length; i += 2) {
+    parts[i] = parts[i].replace(rx, (full, p, col, row) => {
+      if (full.includes("!")) {
+        if (/^'?Revenue'?!/i.test(full)) {
+          return full.replace(/(\$?)([A-Z]{1,3})(\$?\d+)/g, (_, ap, ac, ar) => {
+            const ni = shiftRevColIdx(colToIdx(ac), srcVer, dstV31, dstV39);
+            return `${ap}${idxToCol(ni)}${ar}`;
+          });
+        }
+        return full;
+      }
+      if (!isOnRevSheet) return full;
+      const ni = shiftRevColIdx(colToIdx(col), srcVer, dstV31, dstV39);
+      return `${p}${idxToCol(ni)}${row}`;
+    });
+  }
+  return parts.join("");
 }
 
 function adaptCostFormula(val, rn, srcSchemaV11, dstV24) {
@@ -6166,7 +6203,8 @@ async function importDealJSON(deal) {
       isV26MultiLand = v26;
       isV27InlineLand = v27;
 
-      const srcSchemaV13 = parseFloat(deal?.meta?.schema_version || "1.0") >= 1.3;
+      const srcVer = parseFloat(deal?.meta?.schema_version || "1.0") || 1.0;
+      const srcSchemaV13 = srcVer >= 1.3;
       const shiftCostsRowV27 = (rn) => (rn <= 4 ? rn : rn <= 32 ? rn + 1 : rn <= 57 ? rn + 91 : rn + 189);
       const shiftCostsRefFormula = (val) => {
         if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=") || !val.includes("Costs!")) return val;
@@ -6182,7 +6220,9 @@ async function importDealJSON(deal) {
           }
         );
       };
-      const setOne = (ws, addr, val, rn = 0) => { ws.getRange(addr).formulas = [[shiftCostsRefFormula(expandRowFormula(val, rn))]]; };
+      const setOne = (ws, addr, val, rn = 0, isRev = false) => {
+        ws.getRange(addr).formulas = [[shiftRevFormula(shiftCostsRefFormula(expandRowFormula(val, rn)), isRev, srcVer, v31, v39)]];
+      };
 
       safeSuspendScreenOnly(app);
       // 1. Setup
@@ -6386,16 +6426,16 @@ async function importDealJSON(deal) {
         const idx = Number(s.idx);
         if (idx >= 1 && idx <= 50) {
           const rn = 6 + idx;
-          if (s.lots !== undefined) rvE[idx - 1][0] = expandRowFormula(s.lots, rn);
-          if (s.avg_size !== undefined) rvFG[idx - 1][0] = expandRowFormula(s.avg_size, rn);
-          if (s.avg_price !== undefined) rvFG[idx - 1][1] = expandRowFormula(s.avg_price, rn);
-          if (v39 && s.rebate !== undefined && s.rebate !== null) rvH[idx - 1][0] = expandRowFormula(s.rebate, rn);
-          if (s.presale_m !== undefined) setOne(wsR, `${rl.presaleCol}${rn}`, s.presale_m, rn);
-          if (s.settle_m !== undefined) setOne(wsR, `${rl.settleCol}${rn}`, s.settle_m, rn);
-          if (s.settle_span !== undefined) setOne(wsR, `${rl.spanCol}${rn}`, s.settle_span, rn);
-          if (s.m1_settle_pct !== undefined) setOne(wsR, `${rl.m1Col}${rn}`, s.m1_settle_pct, rn);
-          if (s.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, s.esc, rn);
-          if (s.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, s.gl, rn);
+          if (s.lots !== undefined) rvE[idx - 1][0] = shiftRevFormula(expandRowFormula(s.lots, rn), true, srcVer, v31, v39);
+          if (s.avg_size !== undefined) rvFG[idx - 1][0] = shiftRevFormula(expandRowFormula(s.avg_size, rn), true, srcVer, v31, v39);
+          if (s.avg_price !== undefined) rvFG[idx - 1][1] = shiftRevFormula(expandRowFormula(s.avg_price, rn), true, srcVer, v31, v39);
+          if (v39 && s.rebate !== undefined && s.rebate !== null) rvH[idx - 1][0] = shiftRevFormula(expandRowFormula(s.rebate, rn), true, srcVer, v31, v39);
+          if (s.presale_m !== undefined) setOne(wsR, `${rl.presaleCol}${rn}`, s.presale_m, rn, true);
+          if (s.settle_m !== undefined) setOne(wsR, `${rl.settleCol}${rn}`, s.settle_m, rn, true);
+          if (s.settle_span !== undefined) setOne(wsR, `${rl.spanCol}${rn}`, s.settle_span, rn, true);
+          if (s.m1_settle_pct !== undefined) setOne(wsR, `${rl.m1Col}${rn}`, s.m1_settle_pct, rn, true);
+          if (s.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, s.esc, rn, true);
+          if (s.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, s.gl, rn, true);
           if (s.settle_freq !== undefined) rvP[idx - 1][0] = String(s.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
@@ -6436,16 +6476,16 @@ async function importDealJSON(deal) {
         const idx = Number(sl.idx);
         if (idx >= 1 && idx <= 50) {
           const rn = 61 + idx;
-          if (sl.name !== undefined) setOne(wsR, `C${rn}`, sl.name, rn);
-          if (sl.area_ha !== undefined) setOne(wsR, `E${rn}`, sl.area_ha, rn);
-          if (sl.price_ex_gst !== undefined) setOne(wsR, `G${rn}`, sl.price_ex_gst, rn);
-          if (v39 && sl.rebate !== undefined && sl.rebate !== null) setOne(wsR, `${rl.rebateCol}${rn}`, sl.rebate, rn);
-          if (sl.presale_m !== undefined) setOne(wsR, `${rl.presaleCol}${rn}`, sl.presale_m, rn);
-          if (sl.settle_m !== undefined) setOne(wsR, `${rl.settleCol}${rn}`, sl.settle_m, rn);
-          if (sl.settle_span !== undefined) setOne(wsR, `${rl.spanCol}${rn}`, sl.settle_span, rn);
-          if (sl.m1_settle_pct !== undefined) setOne(wsR, `${rl.m1Col}${rn}`, sl.m1_settle_pct, rn);
-          if (sl.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, sl.esc, rn);
-          if (sl.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, sl.gl, rn);
+          if (sl.name !== undefined) setOne(wsR, `C${rn}`, sl.name, rn, true);
+          if (sl.area_ha !== undefined) setOne(wsR, `E${rn}`, sl.area_ha, rn, true);
+          if (sl.price_ex_gst !== undefined) setOne(wsR, `G${rn}`, sl.price_ex_gst, rn, true);
+          if (v39 && sl.rebate !== undefined && sl.rebate !== null) setOne(wsR, `${rl.rebateCol}${rn}`, sl.rebate, rn, true);
+          if (sl.presale_m !== undefined) setOne(wsR, `${rl.presaleCol}${rn}`, sl.presale_m, rn, true);
+          if (sl.settle_m !== undefined) setOne(wsR, `${rl.settleCol}${rn}`, sl.settle_m, rn, true);
+          if (sl.settle_span !== undefined) setOne(wsR, `${rl.spanCol}${rn}`, sl.settle_span, rn, true);
+          if (sl.m1_settle_pct !== undefined) setOne(wsR, `${rl.m1Col}${rn}`, sl.m1_settle_pct, rn, true);
+          if (sl.esc !== undefined) setOne(wsR, `${rl.escCol}${rn}`, sl.esc, rn, true);
+          if (sl.gl !== undefined) setOne(wsR, `${rl.glCol}${rn}`, sl.gl, rn, true);
           if (sl.settle_freq !== undefined) supPFreq[idx - 1][0] = String(sl.settle_freq || "M").trim().toUpperCase() || "M";
         }
       }
@@ -6637,7 +6677,7 @@ async function importDealJSON(deal) {
         const mIL = Array.from({ length: maxRows }, () => (v24 ? ["", "", "", "", defaultGst] : ["", "", "", ""]));
         const mF = fundCol ? Array.from({ length: maxRows }, () => [""]) : null;
         const mN = notesCol ? Array.from({ length: maxRows }, () => [""]) : null;
-        const fixV27CostF = (val, rn) => adaptCostFormula(shiftBareCostsFormula(val), rn, srcSchemaV11, v24);
+        const fixV27CostF = (val, rn) => shiftRevFormula(adaptCostFormula(shiftBareCostsFormula(val), rn, srcSchemaV11, v24), false, srcVer, v31, v39);
 
         for (const item of rowsArr || []) {
           const rawIdx = Number(item.idx);
