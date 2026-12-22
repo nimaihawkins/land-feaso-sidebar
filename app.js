@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Context-Sensitive Office.js Sidebar (v0.23)
+ * xFEASO — Context-Sensitive Office.js Sidebar (v0.24)
  * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
  * - DF Purple (Feasibility) / DM Pink (Live) Project Mode Bar
  * - Horizon in Years (1-20) + Auto-Expand, 10-Yr Complex Escalation & Escalate (N/S/R)
@@ -12,7 +12,12 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.23";
+const SIDEBAR_VERSION = "0.24";
+
+function parseTemplateVersion(rawTag) {
+  const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
+  return m ? parseInt(m[1], 10) : 0;
+}
 let lastStageMoveUndo = null;
 let snapClearArmed = false;
 let snapClearTimer = null;
@@ -1631,22 +1636,22 @@ async function refreshDashboard(silent = false) {
       isV22OverrideCont = isV27InlineLand || fG64.includes("G65");
       isV23ProtoA = escL4 === "Simple" || escL4 === "Complex";
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
-      const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
+      const tv = parseTemplateVersion(rProbeV1.values[0][0]);
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
-      isV36CfLayout = isV27InlineLand && v1Tag === "v36";
-      isV35Cashflow = isV27InlineLand && (v1Tag === "v35" || v1Tag === "v36");
-      isV34CritPath = isV27InlineLand && (v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
-      isV33EscNSR = isV27InlineLand && (v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
-      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
-      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
-      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
-      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36")) || fLoB5.includes("5009");
-      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
+      isV36CfLayout = isV27InlineLand && tv >= 36;
+      isV35Cashflow = isV27InlineLand && tv >= 35;
+      isV34CritPath = isV27InlineLand && tv >= 34;
+      isV33EscNSR = isV27InlineLand && tv >= 33;
+      isV32Lga = isV27InlineLand && tv >= 32;
+      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || tv >= 28);
+      isV31SpreadFreq = isV28Polish && tv >= 31;
+      isV30Lots5k = (isV28Polish && tv >= 30) || fLoB5.includes("5009");
+      isV29StdFees = isV28Polish && tv >= 29;
       lotsMaxRows = isV30Lots5k ? 5000 : 1500;
       const tmNum = Number(rTargetMargin.values[0][0]);
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
 
-      $("tpl-ver").textContent = isV36CfLayout ? "v36" : isV35Cashflow ? "v35" : isV34CritPath ? "v34" : isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = (isV27InlineLand && tv >= 28) ? `v${tv}` : (isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18");
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String((isV32Lga ? rGstTreat22 : rGstTreat21).values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1784,6 +1789,7 @@ async function refreshDashboard(silent = false) {
       );
       pushSettingsSnapshot();
     });
+    if (isV34CritPath) refreshCriticalPathPanel();
   } catch (err) {
     if (!silent) setStatus(`Refresh warning: ${friendlyErr(err)}`, "err");
   }
@@ -3464,7 +3470,7 @@ async function applyStagesCount() {
           }
         }
         hideBlockDelta(wsR, 7, oldStages, nStages, 50);
-        hideBlockDelta(wsCP, 19, oldStages, nStages, 50);
+        hideBlockDelta(wsCP, isV34CritPath ? 40 : 19, oldStages, nStages, 50);
         hideBlockDelta(wsSS, 6, Math.min(12, oldStages), Math.min(12, nStages), 12);
 
         for (const [s, nm] of [[wsSet, "Setup"], [wsC, "Costs"], [wsR, "Revenue"], [wsCP, "Critical Path"], [wsSS, "Stage Summary"]]) {
@@ -4020,7 +4026,7 @@ async function transformStages({ mode, stageIdx }) {
           }
         }
         hideBlockDelta(wsR, 7, oldN, newN, 50);
-        hideBlockDelta(wsCP, 19, oldN, newN, 50);
+        hideBlockDelta(wsCP, isV34CritPath ? 40 : 19, oldN, newN, 50);
         hideBlockDelta(wsSS, 6, Math.min(12, oldN), Math.min(12, newN), 12);
 
         if (loansDirty) wsL.getRange("C14:E33").formulas = newLnCE;
@@ -5211,18 +5217,18 @@ async function readWorkbookDeal(ctx) {
   const rProbeLoB5 = wsLo.getRange("B5").load("formulas");
   await ctx.sync();
   const dealLotsMax = String(rProbeLoB5.formulas[0][0] || "").includes("5009") ? 5000 : 1500;
-  const v1DealTag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
+  const tv = parseTemplateVersion(rProbeV1.values[0][0]);
 
   const g256Val = String(rProbeG256.values[0][0] || "").trim();
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
-  const v36 = v27 && v1DealTag === "v36";
-  const v35 = v27 && (v1DealTag === "v35" || v1DealTag === "v36");
-  const v34 = v27 && (v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
-  const v33 = v27 && (v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
-  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
-  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
+  const v36 = v27 && tv >= 36;
+  const v35 = v27 && tv >= 35;
+  const v34 = v27 && tv >= 34;
+  const v33 = v27 && tv >= 33;
+  const v32 = v27 && tv >= 32;
+  const v31 = v27 && tv >= 31;
   const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
   const cc = getCostCols(v24, v27);
   const lay = getCostLayout(v27);
@@ -5991,13 +5997,13 @@ async function importDealJSON(deal) {
       const j3Now = String(pJ3.values[0][0] || "").trim();
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
-      const pV1Tag = String(pV1.values[0][0] || "").trim().toLowerCase();
-      const v36 = v27 && pV1Tag === "v36";
-      const v35 = v27 && (pV1Tag === "v35" || pV1Tag === "v36");
-      const v34 = v27 && (pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
-      const v33 = v27 && (pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
-      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
-      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
+      const tv = parseTemplateVersion(pV1.values[0][0]);
+      const v36 = v27 && tv >= 36;
+      const v35 = v27 && tv >= 35;
+      const v34 = v27 && tv >= 34;
+      const v33 = v27 && tv >= 33;
+      const v32 = v27 && tv >= 32;
+      const v31 = v27 && tv >= 31;
       isV36CfLayout = v36;
       isV35Cashflow = v35;
       isV34CritPath = v34;
@@ -6179,9 +6185,9 @@ async function importDealJSON(deal) {
       ]) if (val !== undefined) setOne(wsCP, addr, val);
 
       if (v34) {
-        if (cpa.qps_link !== undefined) setOne(wsCP, "G15", String(cpa.qps_link).toUpperCase() === "Y" ? "Y" : "N");
-        if (cpa.qps_lead_m !== undefined) setOne(wsCP, "G16", cpa.qps_lead_m);
-        if (cpa.qps_lead_mode !== undefined) setOne(wsCP, "K15", String(cpa.qps_lead_mode).toLowerCase() === "manual" ? "Manual" : "Auto");
+        setOne(wsCP, "G15", cpa.qps_link !== undefined && String(cpa.qps_link).toUpperCase() === "Y" ? "Y" : "N");
+        setOne(wsCP, "G16", cpa.qps_lead_m !== undefined ? cpa.qps_lead_m : 0);
+        setOne(wsCP, "K15", cpa.qps_lead_mode !== undefined && String(cpa.qps_lead_mode).toLowerCase() === "manual" ? "Manual" : "Auto");
         const hasLegacyOvr = Array.isArray(cp.overrides) && cp.overrides.length > 0;
         const hasMatrix = Array.isArray(cp.stage_matrix) && cp.stage_matrix.length > 0;
         const impMode = cpa.mode ? (String(cpa.mode).toLowerCase() === "detailed" ? "Detailed" : "Basic") : ((hasMatrix || hasLegacyOvr) ? "Detailed" : "Basic");

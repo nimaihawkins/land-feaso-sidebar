@@ -600,6 +600,11 @@ try {
       if ($appTxt -notmatch "SIDEBAR_VERSION\s*=\s*""$([regex]::Escape($ver))""") {
         $errors.Add("app.js SIDEBAR_VERSION does not match version.json ($ver)")
       }
+      if ($appTxt -match '(v1Tag|pV1Tag|v1DealTag)\s*===\s*"v3\d"') {
+        $errors.Add("app.js contains hardcoded template-version equality check (use parseTemplateVersion() >= N)")
+      } else {
+        $passes.Add("app.js uses numeric template version detection (no hardcoded === 'v3x')")
+      }
       foreach ($vf in @("index.html","settings.html","sw.js")) {
         $vTxt = [System.IO.File]::ReadAllText((Join-Path $siteFull $vf))
         if ($vTxt -notmatch [regex]::Escape("v=$ver") -and $vTxt -notmatch [regex]::Escape("v$ver")) {
