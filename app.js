@@ -1,16 +1,18 @@
 /* ============================================================================
- * xFEASO — Context-Sensitive Office.js Sidebar (v0.19)
+ * xFEASO — Context-Sensitive Office.js Sidebar (v0.20)
  * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
- * - Horizon in Years (1-20) + Auto-Expand, Project Mode (Feasibility/Live) & Escalation (N/S/R)
+ * - DF Purple (Feasibility) / DM Pink (Live) Project Mode Bar
+ * - Horizon in Years (1-20) + Auto-Expand, 10-Yr Complex Escalation & Escalate (N/S/R)
  * - Critical Path Engine: Basic/Detailed, Global/By Year/By Stage Sales Rate, Loans QPS Auto Equity Nexus
+ * - Cashflow Views: Category | GL | Line (on-demand live Calc links) + Grouped Stage Breakdown
  * - Settings Dialog: Model, Land, Cost Entry GST Basis, Templates & Links, Data & Sync
  * - Cost Line Manager in exact Costs tab order (1. Land -> 9. Bonds) + Row Manager
- * - Save-As dialog for Export Deal JSON (v1.7 + backwards compatible to v1.0)
+ * - Save-As dialog for Export Deal JSON (v1.8 + backwards compatible to v1.0)
  * - Lots Row-8 dropdown filtering + Smart incremental Lot syncing
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.19";
+const SIDEBAR_VERSION = "0.20";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -29,6 +31,8 @@ let isV31SpreadFreq = true;
 let isV32Lga = true;
 let isV33EscNSR = true;
 let isV34CritPath = true;
+let isV35Cashflow = true;
+let currentCfView = "GL";
 let cpMode = "Basic";
 let cpSalesMode = "Global";
 let cpQpsLink = "N";
@@ -474,8 +478,12 @@ function wireUI() {
   $("btn-cr-snap-pm").addEventListener("click", () => snapshotBudgetSheet("PM Budget"));
   $("btn-cr-roll-m").addEventListener("click", () => rollCostReportMonth());
   $("btn-cr-sync").addEventListener("click", () => syncSingleSheet("Cost Report"));
+  $("btn-cf-cat").addEventListener("click", () => applyCashflowView("Category"));
+  $("btn-cf-gl").addEventListener("click", () => applyCashflowView("GL"));
+  $("btn-cf-line").addEventListener("click", () => applyCashflowView("Line"));
   $("sel-cf-stage").addEventListener("change", () => applyCashflowStageFilter($("sel-cf-stage").value));
   $("btn-cf-sync-cols").addEventListener("click", () => applyHorizon(selectedHorizon));
+  $("btn-mode-bar").addEventListener("click", () => openPreferencesDialog("model"));
 
   // Default Panel
   $("btn-open-prefs-def").addEventListener("click", () => openPreferencesDialog("model"));
@@ -864,7 +872,7 @@ function buildSettingsSnapshot(initialTab = null) {
   }
   return {
     initialTab,
-    templateLabel: $("tpl-ver").textContent || "v34",
+    templateLabel: $("tpl-ver").textContent || "v35",
     projectTitle: $("project-subtitle").textContent || "xFEASO",
     horizon: selectedHorizon,
     autoExpandHorizon,
@@ -1109,9 +1117,16 @@ function setHorizonToggle(h) {
 
 function setModeToggle(m) {
   selectedMode = String(m || "FEASIBILITY").toUpperCase() === "LIVE" ? "LIVE" : "FEASIBILITY";
-  $("btn-mode-feas").classList.toggle("active", selectedMode === "FEASIBILITY");
-  $("btn-mode-live").classList.toggle("active", selectedMode === "LIVE");
   const isLive = selectedMode === "LIVE";
+  $("btn-mode-feas").classList.toggle("active", !isLive);
+  $("btn-mode-live").classList.toggle("active", isLive);
+  const barCard = $("mode-bar-card");
+  if (barCard) {
+    barCard.classList.toggle("mode-live", isLive);
+    barCard.classList.toggle("mode-feas", !isLive);
+  }
+  const badge = $("mode-badge");
+  if (badge) badge.textContent = isLive ? "LIVE" : "FEASIBILITY";
   $("nav-actuals").classList.toggle("hidden", !isLive);
   $("nav-costrep").classList.toggle("hidden", !isLive);
   updateSetupModeSummary();
@@ -1154,6 +1169,12 @@ function setDutyAggUI(yn) {
 function syncSetupEscCols(wsSet, escMode, horizon) {
   if (!isV23ProtoA) return;
   const isComplex = String(escMode || "Simple").trim().toLowerCase() === "complex";
+  if (isV35Cashflow) {
+    // v35: 10-year Complex Escalation Matrix (H:Q); R:AA (Yr 11-20) permanently hidden
+    wsSet.getRange("N:Q").columnHidden = !isComplex;
+    wsSet.getRange("R:AA").columnHidden = true;
+    return;
+  }
   const yrs = Math.max(1, Math.min(20, Math.round((Number(horizon) || 120) / 12)));
   if (!isComplex) {
     wsSet.getRange("N:AA").columnHidden = true;
@@ -1540,18 +1561,19 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
-      isV34CritPath = isV27InlineLand && v1Tag === "v34";
-      isV33EscNSR = isV27InlineLand && (v1Tag === "v33" || v1Tag === "v34");
-      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
-      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
-      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
-      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34")) || fLoB5.includes("5009");
-      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34");
+      isV35Cashflow = isV27InlineLand && v1Tag === "v35";
+      isV34CritPath = isV27InlineLand && (v1Tag === "v34" || v1Tag === "v35");
+      isV33EscNSR = isV27InlineLand && (v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
+      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
+      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
+      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
+      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35")) || fLoB5.includes("5009");
+      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
       lotsMaxRows = isV30Lots5k ? 5000 : 1500;
       const tmNum = Number(rTargetMargin.values[0][0]);
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
 
-      $("tpl-ver").textContent = isV34CritPath ? "v34" : isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV35Cashflow ? "v35" : isV34CritPath ? "v34" : isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String((isV32Lga ? rGstTreat22 : rGstTreat21).values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1685,7 +1707,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v34";
+  $("tpl-ver").textContent = "v35";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -1697,6 +1719,8 @@ function renderPreviewSample() {
   isV32Lga = true;
   isV33EscNSR = true;
   isV34CritPath = true;
+  isV35Cashflow = true;
+  renderCfViewUI("GL");
   renderCpControlsUI();
   lotsMaxRows = 5000;
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = k === "land" ? "Inc GST" : "Ex GST";
@@ -1752,6 +1776,16 @@ async function applyHorizon(h, isAuto = false) {
     const rSM = wsCP.getRange("K6").load("values");
     await ctx.sync();
     syncCriticalPathCols(wsCP, nStages, horizon, String(rM.values[0][0] || "Basic"), String(rSM.values[0][0] || "Global"));
+  }
+  if (isV35Cashflow) {
+    const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
+    const rCF = wsCF.getRange("C5:E5").load("values");
+    await ctx.sync();
+    const stgVal = String(rCF.values[0][0] || "All stages").trim();
+    const vVal = String(rCF.values[0][2] || "GL").trim();
+    if (vVal !== "Line") {
+      syncCashflowStageBreakdown(wsCF, stgVal, nStages);
+    }
   }
 
   const monthSheets = [
@@ -1896,18 +1930,19 @@ async function copySimpleToEscalationMatrix() {
       if (!Number.isFinite(cRate)) cRate = 0.03;
       if (!Number.isFinite(rRate)) rRate = 0.03;
 
+      const colsN = isV35Cashflow ? 10 : 20;
       const mat = [
-        Array(20).fill(rRate), // Row 9: Residential Revenue
-        Array(20).fill(rRate), // Row 10: Superlot Revenue
-        Array(20).fill(cRate), // Row 11: Professional Fees
-        Array(20).fill(cRate), // Row 12: Civil & Landscaping
-        Array(20).fill(cRate), // Row 13: Statutory Fees
-        Array(20).fill(cRate), // Row 14: Mkt, Holding & Other
+        Array(colsN).fill(rRate), // Row 9: Residential Revenue
+        Array(colsN).fill(rRate), // Row 10: Superlot Revenue
+        Array(colsN).fill(cRate), // Row 11: Professional Fees
+        Array(colsN).fill(cRate), // Row 12: Civil & Landscaping
+        Array(colsN).fill(cRate), // Row 13: Statutory Fees
+        Array(colsN).fill(cRate), // Row 14: Mkt, Holding & Other
       ];
 
       safeSuspend(app);
       try { wsSet.protection.unprotect(); } catch (_) {}
-      wsSet.getRange("H9:AA14").values = mat;
+      wsSet.getRange(isV35Cashflow ? "H9:Q14" : "H9:AA14").values = mat;
       try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
       await ctx.sync();
     });
@@ -4822,10 +4857,11 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
-  const v34 = v27 && v1DealTag === "v34";
-  const v33 = v27 && (v1DealTag === "v33" || v1DealTag === "v34");
-  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34");
-  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34");
+  const v35 = v27 && v1DealTag === "v35";
+  const v34 = v27 && (v1DealTag === "v34" || v1DealTag === "v35");
+  const v33 = v27 && (v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35");
+  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35");
+  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35");
   const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
   const cc = getCostCols(v24, v27);
   const lay = getCostLayout(v27);
@@ -4848,7 +4884,7 @@ async function readWorkbookDeal(ctx) {
 
   const sSetupCD = wsSet.getRange("C5:D58").load("formulas");
   const sSetupEscSmp = wsSet.getRange("J5:L6").load("formulas");
-  const sSetupEscMat = wsSet.getRange("H9:AA14").load("values");
+  const sSetupEscMat = wsSet.getRange(v35 ? "H9:Q14" : "H9:AA14").load("values");
   const sSetupNStg = wsSet.getRange("H20").load("values");
   const sSetupStg = wsSet.getRange("H22:M71").load(["formulas", "values"]);
   const sActM = wsCR.getRange("D5").load("formulas");
@@ -5225,7 +5261,7 @@ async function readWorkbookDeal(ctx) {
   const suLay = getSetupLayout(v32, contOnCosts, protoA);
   return {
     meta: {
-      schema_version: v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -5595,10 +5631,12 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const pV1Tag = String(pV1.values[0][0] || "").trim().toLowerCase();
-      const v34 = v27 && pV1Tag === "v34";
-      const v33 = v27 && (pV1Tag === "v33" || pV1Tag === "v34");
-      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34");
-      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34");
+      const v35 = v27 && pV1Tag === "v35";
+      const v34 = v27 && (pV1Tag === "v34" || pV1Tag === "v35");
+      const v33 = v27 && (pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35");
+      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35");
+      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35");
+      isV35Cashflow = v35;
       isV34CritPath = v34;
       isV33EscNSR = v33;
       isV32Lga = v32;
@@ -5676,17 +5714,18 @@ async function importDealJSON(deal) {
         const defC = Number.isFinite(Number(st.cost_esc_rate)) ? Number(st.cost_esc_rate) : 0.03;
         const defR = Number.isFinite(Number(st.rev_esc_rate)) ? Number(st.rev_esc_rate) : 0.03;
         const em = st.escalation_matrix || {};
-        const pad20 = (arr, fallback) => Array.from({ length: 20 }, (_, i) => {
+        const escCols = v35 ? 10 : 20;
+        const padEsc = (arr, fallback) => Array.from({ length: escCols }, (_, i) => {
           const v = Array.isArray(arr) ? arr[i] : undefined;
           return v !== undefined && v !== null && v !== "" ? Number(v) : fallback;
         });
-        wsSet.getRange("H9:AA14").values = [
-          pad20(em.resi_rev, defR),
-          pad20(em.superlot_rev, defR),
-          pad20(em.prof, defC),
-          pad20(em.civil, defC),
-          pad20(em.stat, defC),
-          pad20(em.other, defC),
+        wsSet.getRange(v35 ? "H9:Q14" : "H9:AA14").values = [
+          padEsc(em.resi_rev, defR),
+          padEsc(em.superlot_rev, defR),
+          padEsc(em.prof, defC),
+          padEsc(em.civil, defC),
+          padEsc(em.stat, defC),
+          padEsc(em.other, defC),
         ];
 
         const suLay = getSetupLayout(v32, contOnCosts, protoA);
@@ -6360,6 +6399,16 @@ async function syncVisibilityInContext(ctx, nStages, nLoans, horizon, escMode = 
     await ctx.sync();
     syncCriticalPathCols(wsCP, nStages, horizon, String(rM.values[0][0] || "Basic"), String(rSM.values[0][0] || "Global"));
   }
+  if (isV35Cashflow) {
+    const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
+    const rCF = wsCF.getRange("C5:E5").load("values");
+    await ctx.sync();
+    const stgVal = String(rCF.values[0][0] || "All stages").trim();
+    const vVal = String(rCF.values[0][2] || "GL").trim();
+    if (vVal !== "Line") {
+      syncCashflowStageBreakdown(wsCF, stgVal, nStages);
+    }
+  }
 
   const monthSheets = [
     { sheet: "Calc", firstCol: 11 },
@@ -6438,11 +6487,11 @@ async function jumpToSheet(sheetName) {
 
 async function copyAiImportPrompt() {
   const prompt = [
-    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file (schema_version: \"1.7\").",
+    "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file (schema_version: \"1.8\").",
     "",
     "Output ONLY valid JSON (no markdown fences, no commentary) matching these exact top-level keys:",
-    "- schema_version: \"1.7\"",
-    "- setup: { project_name, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga (optional AU LGA name matching Lists!AX or \"<STATE> \u2013 State Default\"), start_date (YYYY-MM-DD), horizon_months (12..240, default 120), mode (\"FEASIBILITY\"|\"LIVE\"), escalation_mode (\"Simple\"|\"Complex\"), gst_treatment, target_margin (decimal, e.g. 0.20), num_stages, escalation_simple: { revenue, prof, civil, stat, mkt, hold } }",
+    "- schema_version: \"1.8\"",
+    "- setup: { project_name, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga (optional AU LGA name matching Lists!AX or \"<STATE> \u2013 State Default\"), start_date (YYYY-MM-DD), horizon_months (12..240, default 120), mode (\"FEASIBILITY\"|\"LIVE\"), escalation_mode (\"Simple\"|\"Complex\"), escalation_matrix (6x10 yrs; Yrs 11-20 carry forward Yr 10), gst_treatment, target_margin (decimal, e.g. 0.20), num_stages, escalation_simple: { revenue, prof, civil, stat, mkt, hold } }",
     "- critical_path: { assumptions: { presale_m, sales_rate, presale_pct, const_m, da_m, cs_m, prof_pct, stat_m_prior, buf_m, mode (\"Basic\"|\"Detailed\"), sales_rate_mode (\"Global\"|\"By Year\"|\"By Stage\"), qps_link (\"Y\"|\"N\"), qps_lead_mode (\"Auto\"|\"Manual\"), qps_lead_m }, sales_by_year: [20 numbers or null], stage_matrix: [{ idx, sales_rate?, presale_pct?, da_m?, buf_m?, const_m?, cs_m?, prof_pct?, stat_m_prior?, qps_lead_m? }], qps_aligned_lead: [{ idx, lead_m }] }",
     "- stages: array of { name, lots, avg_size_sqm, avg_price_inc_gst, presale_start_m, settle_start_m, settle_span_m, month1_settle_pct, freq (\"M\"|\"Q\"|\"A\"), escalate (\"N\"|\"S\"|\"R\") }",
     "- superlots: array (optional) of { name, area_sqm, price_inc_gst, presale_start_m, settle_start_m, settle_span_m, freq (\"M\"|\"Q\"|\"A\"), escalate (\"N\"|\"S\"|\"R\") }",
@@ -6469,7 +6518,7 @@ async function copyAiImportPrompt() {
     } else {
       throw new Error("clipboard unavailable");
     }
-    setStatus("Copied AI Import Prompt (Schema v1.7) to clipboard.", "ok");
+    setStatus("Copied AI Import Prompt (Schema v1.8) to clipboard.", "ok");
   } catch (_) {
     try {
       const ta = document.createElement("textarea");
@@ -6480,7 +6529,7 @@ async function copyAiImportPrompt() {
       ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      setStatus("Copied AI Import Prompt (Schema v1.7) to clipboard.", "ok");
+      setStatus("Copied AI Import Prompt (Schema v1.8) to clipboard.", "ok");
     } catch (err) {
       setStatus(`Copy failed: ${friendlyErr(err)}`, "err");
     }
@@ -6620,7 +6669,7 @@ async function refreshLivePanelStatus() {
       const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
       const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
       const rCR = wsCR.getRange("D5:D10").load("values");
-      const rCF = wsCF.getRange("C5").load("values");
+      const rCF = wsCF.getRange("C5:E5").load("values");
       await ctx.sync();
 
       const actM = Number(rCR.values[0][0]) || 0;
@@ -6643,6 +6692,9 @@ async function refreshLivePanelStatus() {
         }
         cfSel.innerHTML = opts.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("");
         if (opts.includes(curCf)) cfSel.value = curCf;
+      }
+      if (isV35Cashflow) {
+        renderCfViewUI(String(rCF.values[0][2] || "GL").trim());
       }
     });
   } catch (_) {}
@@ -6801,20 +6853,220 @@ async function applyActualsRow6Filters() {
   }
 }
 
+function renderCfViewUI(view) {
+  const v = ["Category", "GL", "Line"].includes(view) ? view : "GL";
+  currentCfView = v;
+  if ($("btn-cf-cat")) $("btn-cf-cat").classList.toggle("active", v === "Category");
+  if ($("btn-cf-gl")) $("btn-cf-gl").classList.toggle("active", v === "GL");
+  if ($("btn-cf-line")) $("btn-cf-line").classList.toggle("active", v === "Line");
+  if ($("cf-meta")) $("cf-meta").textContent = `${v} View`;
+}
+
+function syncCashflowStageBreakdown(wsCF, stageVal, nStages) {
+  const isAll = String(stageVal || "All stages").trim().toLowerCase() === "all stages";
+  if (!isAll) {
+    wsCF.getRange("405:656").rowHidden = true;
+    return;
+  }
+  const active = Math.max(1, Math.min(50, Number(nStages) || currentNStages || 10));
+  const lastVis = 406 + active * 5;
+  wsCF.getRange(`405:${lastVis}`).rowHidden = false;
+  if (lastVis < 656) wsCF.getRange(`${lastVis + 1}:656`).rowHidden = true;
+}
+
+async function applyCashflowView(view) {
+  const v = ["Category", "GL", "Line"].includes(view) ? view : "GL";
+  const wasLine = currentCfView === "Line";
+  renderCfViewUI(v);
+  if (!inExcel || !isV35Cashflow || busy) return;
+  busy = true;
+  const t0 = performance.now();
+  setStatus(v === "Line" ? "Populating live Line-Item Cashflow from Calc..." : `Switching Cashflow to ${v} view...`);
+  try {
+    let infoMsg = "";
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
+      const rC5 = wsCF.getRange("C5").load("values");
+      const prot = await unprotectSheets(ctx, ["Cashflow"]);
+
+      if (v === "Category") {
+        await ctx.sync();
+        const stgVal = String(rC5.values[0][0] || "All stages").trim();
+        await runWithManualCalc(ctx, async (a, wasManual) => {
+          wsCF.getRange("E5").values = [["Category"]];
+          if (wasLine) wsCF.getRange("B662:IP961").clear(Excel.ClearApplyTo.contents);
+          wsCF.getRange("660:961").rowHidden = true;
+          wsCF.getRange("14:24").rowHidden = false;
+          wsCF.getRange("25:144").rowHidden = true;
+          syncCashflowStageBreakdown(wsCF, stgVal, currentNStages);
+          if (wasManual) a.calculate(Excel.CalculationType.recalculate);
+        });
+        infoMsg = `Cashflow set to Category view (${((performance.now() - t0) / 1000).toFixed(1)}s)`;
+      } else if (v === "GL") {
+        const rC = wsCF.getRange("C25:C144").load("values");
+        const rI = wsCF.getRange("I25:I144").load("values");
+        const rJ = wsCF.getRange("J25:J144").load("values");
+        await ctx.sync();
+        const stgVal = String(rC5.values[0][0] || "All stages").trim();
+
+        const flags = Array.from({ length: 120 }, () => ["hide"]);
+        let hdrIdx = -1, hdrHasData = false;
+        for (let i = 0; i < 120; i++) {
+          const lbl = String(rC.values[i][0] || "").trim();
+          const gl = String(rJ.values[i][0] || "").trim();
+          const tot = Number(rI.values[i][0]) || 0;
+          if (!gl && lbl) {
+            if (hdrIdx >= 0 && hdrHasData) flags[hdrIdx][0] = "show";
+            hdrIdx = i;
+            hdrHasData = false;
+          } else if (gl) {
+            if (Math.abs(tot) > 0.5) {
+              flags[i][0] = "show";
+              hdrHasData = true;
+            }
+          }
+        }
+        if (hdrIdx >= 0 && hdrHasData) flags[hdrIdx][0] = "show";
+
+        await runWithManualCalc(ctx, async (a, wasManual) => {
+          wsCF.getRange("E5").values = [["GL"]];
+          if (wasLine) wsCF.getRange("B662:IP961").clear(Excel.ClearApplyTo.contents);
+          wsCF.getRange("660:961").rowHidden = true;
+          wsCF.getRange("14:16").rowHidden = false;
+          wsCF.getRange("17:19").rowHidden = true;
+          wsCF.getRange("20:20").rowHidden = false;
+          wsCF.getRange("21:24").rowHidden = true;
+          applyHideRuns(wsCF, flags, 25);
+          syncCashflowStageBreakdown(wsCF, stgVal, currentNStages);
+          if (wasManual) a.calculate(Excel.CalculationType.recalculate);
+        });
+        infoMsg = `Cashflow set to GL view (${((performance.now() - t0) / 1000).toFixed(1)}s)`;
+      } else {
+        // Line view: on-demand live Calc links (zero permanent bloat)
+        const wsCa = ctx.workbook.worksheets.getItem("Calc");
+        const rRev = wsCa.getRange("B10:J109").load("values");
+        const rCost = wsCa.getRange("B132:J1091").load("values");
+        const rBond = wsCa.getRange("B1315:J1614").load("values");
+        const rAcq = wsCa.getRange("B1620:J1637").load("values");
+        await ctx.sync();
+
+        const stgVal = String(rC5.values[0][0] || "All stages").trim();
+        const isAll = stgVal.toLowerCase() === "all stages";
+        const isGlob = stgVal.toLowerCase() === "global";
+        let targetIdx = -1;
+        if (!isAll && !isGlob) {
+          const hit = cachedStageList.findIndex((s) => String(s.name || "").trim().toLowerCase() === stgVal.toLowerCase());
+          targetIdx = hit >= 0 ? hit + 1 : -1;
+        }
+        const matchStage = (stgNum) => isAll || (isGlob ? stgNum <= 0 : stgNum === targetIdx);
+
+        const items = [];
+        // Revenue stages (10..59) & Superlots (60..109)
+        for (let i = 0; i < rRev.values.length; i++) {
+          const row = rRev.values[i];
+          const tot = Number(row[7]) || 0;
+          const stgNum = i < 50 ? i + 1 : 0;
+          if (Math.abs(tot) > 0.5 && matchStage(stgNum)) {
+            items.push({ cat: i < 50 ? "Revenue" : "Superlot", calcRow: 10 + i, sign: 1, meta: i < 50 ? `Stage ${stgNum}` : "Global" });
+          }
+        }
+        const pushCostBlock = (vals, startRow, fallbackCat) => {
+          for (let i = 0; i < vals.length; i++) {
+            const row = vals[i];
+            const stgNum = Number(row[2]);
+            const tot = Number(row[7]) || 0;
+            if (stgNum >= 0 && Math.abs(tot) > 0.5 && matchStage(stgNum)) {
+              const cat = String(row[0] || fallbackCat).trim();
+              const gl = String(row[8] || "").trim();
+              const meta = gl ? (stgNum > 0 ? `${gl} · S${stgNum}` : gl) : (stgNum > 0 ? `Stage ${stgNum}` : "Global");
+              items.push({ cat, calcRow: startRow + i, sign: -1, meta });
+            }
+          }
+        };
+        pushCostBlock(rAcq.values, 1620, "ACQ");
+        pushCostBlock(rCost.values, 132, "COST");
+        pushCostBlock(rBond.values, 1315, "BOND");
+
+        const capped = items.slice(0, 300);
+        const colLetters = [];
+        for (let c = 11; c <= 250; c++) colLetters.push(idxToCol(c));
+
+        await runWithManualCalc(ctx, async (a, wasManual) => {
+          wsCF.getRange("E5").values = [["Line"]];
+          wsCF.getRange("B662:IP961").clear(Excel.ClearApplyTo.contents);
+          wsCF.getRange("14:144").rowHidden = true;
+          wsCF.getRange("405:656").rowHidden = true;
+          if (capped.length > 0) {
+            const outB = [], outC = [], outI = [], outJ = [], outM = [];
+            for (let k = 0; k < capped.length; k++) {
+              const it = capped[k];
+              const tr = 662 + k;
+              const pfx = it.sign < 0 ? "-" : "";
+              outB.push([it.cat]);
+              outC.push([`=Calc!C${it.calcRow}`]);
+              outI.push([`=SUM(K${tr}:IP${tr})`]);
+              outJ.push([it.meta]);
+              outM.push(colLetters.map((cl) => `=${pfx}Calc!${cl}${it.calcRow}`));
+            }
+            const lastR = 661 + capped.length;
+            wsCF.getRange(`B662:B${lastR}`).values = outB;
+            wsCF.getRange(`C662:C${lastR}`).formulas = outC;
+            wsCF.getRange(`I662:I${lastR}`).formulas = outI;
+            wsCF.getRange(`J662:J${lastR}`).values = outJ;
+            wsCF.getRange(`K662:IP${lastR}`).formulas = outM;
+            wsCF.getRange(`660:${lastR}`).rowHidden = false;
+            if (lastR < 961) wsCF.getRange(`${lastR + 1}:961`).rowHidden = true;
+          } else {
+            wsCF.getRange("C662").values = [["No active non-zero lines for this stage filter."]];
+            wsCF.getRange("660:662").rowHidden = false;
+            wsCF.getRange("663:961").rowHidden = true;
+          }
+          if (wasManual) a.calculate(Excel.CalculationType.recalculate);
+        });
+        const truncNote = items.length > 300 ? " (capped at 300)" : "";
+        infoMsg = `Line view linked ${capped.length} active lines${truncNote} in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+      }
+
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus(infoMsg, "ok");
+  } catch (err) {
+    setStatus(`Cashflow view switch failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
 async function applyCashflowStageFilter(val) {
   if (!inExcel || busy) return;
   busy = true;
   const v = String(val || "All stages");
+  let activeView = currentCfView;
   try {
     await Excel.run(async (ctx) => {
       const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
+      const rE5 = isV35Cashflow ? wsCF.getRange("E5").load("values") : null;
       const prot = await unprotectSheets(ctx, ["Cashflow"]);
       await runWithManualCalc(ctx, async (app, wasManual) => {
         wsCF.getRange("C5").values = [[v]];
         if (wasManual) app.calculate(Excel.CalculationType.recalculate);
       });
+      if (isV35Cashflow) {
+        activeView = String(rE5.values[0][0] || "GL").trim();
+        if (activeView !== "Line") {
+          safeSuspendScreenOnly(ctx.workbook.application);
+          syncCashflowStageBreakdown(wsCF, v, currentNStages);
+        }
+      }
       await reprotectSheets(ctx, prot);
+      await ctx.sync();
     });
+    if (isV35Cashflow && activeView === "Line") {
+      busy = false;
+      await applyCashflowView("Line");
+      return;
+    }
     setStatus(`Cashflow filter set to "${v}".`, "ok");
     refreshKpisOnly();
   } catch (err) {

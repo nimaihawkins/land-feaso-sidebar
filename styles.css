@@ -138,6 +138,21 @@ html, body {
 .meta-text { font-size: 11px; color: var(--muted); }
 .hint-text { font-size: 11px; color: var(--muted); line-height: 1.45; }
 
+/* Mode Bar (Estate Master DF Purple / DM Pink nod) */
+.mode-bar-card { transition: background 0.15s, border-color 0.15s; }
+.mode-bar-card.mode-feas { background: #f5f0ff; border-color: #d8b4fe; }
+.mode-bar-card.mode-feas:hover { background: #ede3ff; border-color: #c084fc; }
+.mode-bar-card.mode-feas .section-label { color: #6b21a8; }
+.mode-bar-card.mode-feas .dot { background: #9333ea; }
+.mode-bar-card.mode-feas .badge { background: #e9d5ff; color: #581c87; }
+.mode-bar-card.mode-live { background: #fdf2f8; border-color: #f9a8d4; }
+.mode-bar-card.mode-live:hover { background: #fce7f3; border-color: #f472b6; }
+.mode-bar-card.mode-live .section-label { color: #9d174d; }
+.mode-bar-card.mode-live .dot { background: #db2777; }
+.mode-bar-card.mode-live .badge { background: #fbcfe8; color: #831843; }
+.seg-btn.mode-feas-btn.active { background: #f3e8ff; color: #6b21a8; border-color: #a855f7; font-weight: 700; }
+.seg-btn.mode-live-btn.active { background: #fce7f3; color: #9d174d; border-color: #ec4899; font-weight: 700; }
+
 /* Health Bar */
 .health-bar {
   width: 100%; background: transparent; border: none; padding: 0; cursor: pointer;

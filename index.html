@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.19" />
+  <link rel="stylesheet" href="styles.css?v=0.20" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v34</span>
+            <span id="tpl-ver" class="ver-tag">v35</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -77,8 +77,8 @@
         <div class="field">
           <span class="field-lbl">Project Mode</span>
           <div class="seg">
-            <button id="btn-mode-feas" class="seg-btn" type="button">Feasibility</button>
-            <button id="btn-mode-live" class="seg-btn" type="button">Live</button>
+            <button id="btn-mode-feas" class="seg-btn mode-feas-btn" type="button">Feasibility</button>
+            <button id="btn-mode-live" class="seg-btn mode-live-btn" type="button">Live</button>
           </div>
         </div>
 
@@ -161,6 +161,19 @@
         </div>
       </button>
       <div id="health-list" class="health-list hidden"></div>
+    </section>
+
+    <!-- PINNED TOP: 1B. PROJECT MODE BAR (DF Purple / DM Pink) -->
+    <section id="mode-bar-card" class="card mode-bar-card mode-feas">
+      <button id="btn-mode-bar" class="health-bar mode-bar" type="button" title="Click to switch Project Mode in Settings">
+        <div class="health-left">
+          <span id="mode-dot" class="dot"></span>
+          <span class="section-label">PROJECT MODE</span>
+        </div>
+        <div class="health-right">
+          <span id="mode-badge" class="badge">FEASIBILITY</span>
+        </div>
+      </button>
     </section>
 
     <!-- PINNED TOP: 2. KEY METRICS (ONLY 5 INDICATORS: NRV, Costs, Net Profit, Dev Margin, Equity IRR) -->
@@ -267,7 +280,7 @@
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">DEAL DATA (JSON v1.7)</span>
+          <span class="section-label">DEAL DATA (JSON v1.8)</span>
           <span class="meta-text">AI-Ready</span>
         </div>
 
@@ -275,7 +288,7 @@
           Export Deal JSON...
         </button>
         <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-          Copy AI Import Prompt (Schema v1.7)
+          Copy AI Import Prompt (Schema v1.8)
         </button>
 
         <!-- Fallback filename prompt if browser blocks Save As picker -->
@@ -643,12 +656,21 @@
       <section class="card">
         <div class="card-hdr">
           <span class="section-label">CASHFLOW CONTROLS</span>
-          <span class="meta-text">Monthly View</span>
+          <span id="cf-meta" class="meta-text">GL View</span>
+        </div>
+        <div class="field">
+          <span class="field-lbl">Cashflow View (Cashflow!E5)</span>
+          <div class="seg seg-3">
+            <button id="btn-cf-cat" class="seg-btn" type="button">Category</button>
+            <button id="btn-cf-gl" class="seg-btn active" type="button">GL</button>
+            <button id="btn-cf-line" class="seg-btn" type="button">Line</button>
+          </div>
         </div>
         <label class="field">
           <span class="field-lbl">Stage Filter (Cashflow!C5)</span>
           <select id="sel-cf-stage" class="input"></select>
         </label>
+        <p id="cf-view-hint" class="hint-text">In <strong>Category</strong> or <strong>GL</strong> view with <em>All stages</em> selected, a grouped stage-by-stage breakdown displays below Funding. <strong>Line</strong> populates active non-zero Calc lines live.</p>
         <button id="btn-cf-sync-cols" class="btn btn-secondary btn-sm" type="button">Sync Horizon Columns</button>
       </section>
     </div>
@@ -715,7 +737,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.19</span>
+      <span>xFEASO v0.20</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -725,6 +747,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.19"></script>
+  <script src="app.js?v=0.20"></script>
 </body>
 </html>

@@ -265,3 +265,13 @@ All existing `v1.0`–`v1.6` JSON deal files import cleanly into `v34` (legacy `
 * **`critical_path.sales_by_year`**: Optional 20-element array of avg monthly sales rates (`Yr 1..Yr 20`; `null` = linked to Global `sales_rate`). Stored in `Critical Path!F23:Y23`.
 * **`critical_path.stage_matrix`**: Array of per-stage overrides (`{ idx, sales_rate?, presale_pct?, da_m?, buf_m?, const_m?, cs_m?, prof_pct?, stat_m_prior?, qps_lead_m? }`). Unspecified fields retain live mint-green links to Global assumptions. Stored in `Critical Path!F27:BC35`.
 * **`critical_path.qps_aligned_lead`**: Optional array of exact Equity Nexus lead-in offsets (`{ idx, lead_m }`) produced by the sidebar's `Align Exact QPS Nexus` solver (`Critical Path!M105:M154`).
+
+---
+
+## 10-Yr Escalation, DF/DM Mode & Cashflow Views (`v35` / Sidebar `v0.20` / Schema `v1.8` — Backwards Compatible with `v1.0`–`v1.7`)
+
+All existing `v1.0`–`v1.7` JSON deal files import cleanly into `v35` (20-year `escalation_matrix` arrays are safely trimmed to Years `1–10`; Years `11–20` automatically carry forward Year `10`'s rate). Exporting from `v35` sets `meta.schema_version` to `"1.8"`:
+
+* **`setup.escalation_matrix`**: Each category array now stores `10` annual rates (`Setup!H9:Q14`). `Calc` rows `1865–1870` use `MIN(10, INT((M$3-2)/12)+1)` so Years `11–20` carry forward Year `10`.
+* **`Cashflow` View Selector (`Cashflow!E5`, `CF_View`):** `"Category"` | `"GL"` | `"Line"`. `"Category"` and `"GL"` display the grouped **Stage-by-Stage Breakdown** (`Rows 405–656`, Revenue / Dev Costs / Net CF per stage) whenever `Cashflow!C5 = "All stages"`; `"Line"` populates active non-zero `Calc` lines on demand (`Rows 662–961`, zero permanent formula bloat).
+* **Project Mode Bar:** Moved out of `Setup` (row `18` hidden, `Setup!C18` / `In_Mode` preserved) into the sidebar between `MODEL HEALTH` and `KEY METRICS` using subtle DF purple (`FEASIBILITY`) and DM pink (`LIVE`).
