@@ -1,5 +1,5 @@
 # ==============================================================================
-# xFEASO Sidebar (v0.20) - Zero-Admin Windows Desktop Excel Sideload Setup
+# xFEASO Sidebar (v0.21) - Zero-Admin Windows Desktop Excel Sideload Setup
 # Writes ONLY to your per-user registry (HKCU) - no admin password required.
 # ==============================================================================
 $ErrorActionPreference = "Stop"
@@ -14,7 +14,7 @@ if (-not (Test-Path $TemplateManifest)) {
 }
 
 Write-Host ""
-Write-Host "=== xFEASO Sidebar (v0.20) - Zero-Admin Sideload Setup ===" -ForegroundColor Cyan
+Write-Host "=== xFEASO Sidebar (v0.21) - Zero-Admin Sideload Setup ===" -ForegroundColor Cyan
 Write-Host "Paste your GitHub Pages URL (example: https://yourname.github.io/land-feaso-sidebar)"
 $SiteUrl = (Read-Host "GitHub Pages URL").Trim().TrimEnd("/")
 
@@ -42,8 +42,8 @@ New-ItemProperty -Path $RegPath -Name $AddinId -Value $TargetManifest -PropertyT
 Write-Host ""
 Write-Host "SUCCESS! xFEASO manifest installed and registered:" -ForegroundColor Green
 Write-Host "  Manifest : $TargetManifest"
-Write-Host "  Hosted at: $SiteUrl/index.html?v=0.20"
+Write-Host "  Hosted at: $SiteUrl/index.html?v=0.21"
 Write-Host ""
-Write-Host "Close all Excel windows, reopen AU_Land_Feaso_Template_v35.xlsx, and open:" -ForegroundColor Cyan
+Write-Host "Close all Excel windows, reopen AU_Land_Feaso_Template_v36.xlsx, and open:" -ForegroundColor Cyan
 Write-Host "  Home -> Add-ins -> Developer Add-ins -> xFEASO"
 Write-Host ""

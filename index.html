@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.20" />
+  <link rel="stylesheet" href="styles.css?v=0.21" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div>
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v35</span>
+            <span id="tpl-ver" class="ver-tag">v36</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -670,7 +670,7 @@
           <span class="field-lbl">Stage Filter (Cashflow!C5)</span>
           <select id="sel-cf-stage" class="input"></select>
         </label>
-        <p id="cf-view-hint" class="hint-text">In <strong>Category</strong> or <strong>GL</strong> view with <em>All stages</em> selected, a grouped stage-by-stage breakdown displays below Funding. <strong>Line</strong> populates active non-zero Calc lines live.</p>
+        <p id="cf-view-hint" class="hint-text">All views display <strong>above Funding</strong>. <strong>Category</strong>/<strong>GL</strong> include a grouped stage breakdown when <em>All stages</em> is selected; <strong>Line</strong> groups active Calc lines by stage &amp; category with blank zeros.</p>
         <button id="btn-cf-sync-cols" class="btn btn-secondary btn-sm" type="button">Sync Horizon Columns</button>
       </section>
     </div>
@@ -737,7 +737,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.20</span>
+      <span>xFEASO v0.21</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -747,6 +747,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.20"></script>
+  <script src="app.js?v=0.21"></script>
 </body>
 </html>

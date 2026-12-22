@@ -1,10 +1,10 @@
 /* ============================================================================
- * xFEASO — Context-Sensitive Office.js Sidebar (v0.20)
+ * xFEASO — Context-Sensitive Office.js Sidebar (v0.21)
  * - 5 Key Metrics: NRV, Costs, Net Profit, Dev Margin, Equity IRR
  * - DF Purple (Feasibility) / DM Pink (Live) Project Mode Bar
  * - Horizon in Years (1-20) + Auto-Expand, 10-Yr Complex Escalation & Escalate (N/S/R)
  * - Critical Path Engine: Basic/Detailed, Global/By Year/By Stage Sales Rate, Loans QPS Auto Equity Nexus
- * - Cashflow Views: Category | GL | Line (on-demand live Calc links) + Grouped Stage Breakdown
+ * - Cashflow Views (Above Funding): Category | GL | Line (grouped by Stage & Category, blank zeros) + Stage Breakdown
  * - Settings Dialog: Model, Land, Cost Entry GST Basis, Templates & Links, Data & Sync
  * - Cost Line Manager in exact Costs tab order (1. Land -> 9. Bonds) + Row Manager
  * - Save-As dialog for Export Deal JSON (v1.8 + backwards compatible to v1.0)
@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.20";
+const SIDEBAR_VERSION = "0.21";
 
 let inExcel = false;
 let isV19Decoupled = true;
@@ -32,6 +32,7 @@ let isV32Lga = true;
 let isV33EscNSR = true;
 let isV34CritPath = true;
 let isV35Cashflow = true;
+let isV36CfLayout = true;
 let currentCfView = "GL";
 let cpMode = "Basic";
 let cpSalesMode = "Global";
@@ -872,7 +873,7 @@ function buildSettingsSnapshot(initialTab = null) {
   }
   return {
     initialTab,
-    templateLabel: $("tpl-ver").textContent || "v35",
+    templateLabel: $("tpl-ver").textContent || "v36",
     projectTitle: $("project-subtitle").textContent || "xFEASO",
     horizon: selectedHorizon,
     autoExpandHorizon,
@@ -1561,19 +1562,20 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const v1Tag = String(rProbeV1.values[0][0] || "").trim().toLowerCase();
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
-      isV35Cashflow = isV27InlineLand && v1Tag === "v35";
-      isV34CritPath = isV27InlineLand && (v1Tag === "v34" || v1Tag === "v35");
-      isV33EscNSR = isV27InlineLand && (v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
-      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
-      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
-      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
-      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35")) || fLoB5.includes("5009");
-      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35");
+      isV36CfLayout = isV27InlineLand && v1Tag === "v36";
+      isV35Cashflow = isV27InlineLand && (v1Tag === "v35" || v1Tag === "v36");
+      isV34CritPath = isV27InlineLand && (v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
+      isV33EscNSR = isV27InlineLand && (v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
+      isV32Lga = isV27InlineLand && (v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
+      isV28Polish = isV27InlineLand && (fX7.includes("LP_NAMES") || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
+      isV31SpreadFreq = isV28Polish && (v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
+      isV30Lots5k = (isV28Polish && (v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36")) || fLoB5.includes("5009");
+      isV29StdFees = isV28Polish && (v1Tag === "v29" || v1Tag === "v30" || v1Tag === "v31" || v1Tag === "v32" || v1Tag === "v33" || v1Tag === "v34" || v1Tag === "v35" || v1Tag === "v36");
       lotsMaxRows = isV30Lots5k ? 5000 : 1500;
       const tmNum = Number(rTargetMargin.values[0][0]);
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
 
-      $("tpl-ver").textContent = isV35Cashflow ? "v35" : isV34CritPath ? "v34" : isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
+      $("tpl-ver").textContent = isV36CfLayout ? "v36" : isV35Cashflow ? "v35" : isV34CritPath ? "v34" : isV33EscNSR ? "v33" : isV32Lga ? "v32" : isV31SpreadFreq ? "v31" : isV30Lots5k ? "v30" : isV29StdFees ? "v29" : isV28Polish ? "v28" : isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18";
       $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
       currentGstTreat = String((isV32Lga ? rGstTreat22 : rGstTreat21).values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
@@ -1707,7 +1709,7 @@ function renderCostMgrState() {
 }
 
 function renderPreviewSample() {
-  $("tpl-ver").textContent = "v35";
+  $("tpl-ver").textContent = "v36";
   isV24CostGST = true;
   isV25MarginCol = true;
   isV26MultiLand = true;
@@ -1720,6 +1722,7 @@ function renderPreviewSample() {
   isV33EscNSR = true;
   isV34CritPath = true;
   isV35Cashflow = true;
+  isV36CfLayout = true;
   renderCfViewUI("GL");
   renderCpControlsUI();
   lotsMaxRows = 5000;
@@ -4857,11 +4860,12 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
-  const v35 = v27 && v1DealTag === "v35";
-  const v34 = v27 && (v1DealTag === "v34" || v1DealTag === "v35");
-  const v33 = v27 && (v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35");
-  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35");
-  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35");
+  const v36 = v27 && v1DealTag === "v36";
+  const v35 = v27 && (v1DealTag === "v35" || v1DealTag === "v36");
+  const v34 = v27 && (v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
+  const v33 = v27 && (v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
+  const v32 = v27 && (v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
+  const v31 = v27 && (v1DealTag === "v31" || v1DealTag === "v32" || v1DealTag === "v33" || v1DealTag === "v34" || v1DealTag === "v35" || v1DealTag === "v36");
   const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(rProbeG67.values[0][0] || "").trim());
   const cc = getCostCols(v24, v27);
   const lay = getCostLayout(v27);
@@ -5631,11 +5635,13 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const pV1Tag = String(pV1.values[0][0] || "").trim().toLowerCase();
-      const v35 = v27 && pV1Tag === "v35";
-      const v34 = v27 && (pV1Tag === "v34" || pV1Tag === "v35");
-      const v33 = v27 && (pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35");
-      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35");
-      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35");
+      const v36 = v27 && pV1Tag === "v36";
+      const v35 = v27 && (pV1Tag === "v35" || pV1Tag === "v36");
+      const v34 = v27 && (pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
+      const v33 = v27 && (pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
+      const v32 = v27 && (pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
+      const v31 = v27 && (pV1Tag === "v31" || pV1Tag === "v32" || pV1Tag === "v33" || pV1Tag === "v34" || pV1Tag === "v35" || pV1Tag === "v36");
+      isV36CfLayout = v36;
       isV35Cashflow = v35;
       isV34CritPath = v34;
       isV33EscNSR = v33;
@@ -6863,15 +6869,17 @@ function renderCfViewUI(view) {
 }
 
 function syncCashflowStageBreakdown(wsCF, stageVal, nStages) {
+  const stgStart = isV36CfLayout ? 455 : 405;
+  const stgEnd = isV36CfLayout ? 706 : 656;
   const isAll = String(stageVal || "All stages").trim().toLowerCase() === "all stages";
   if (!isAll) {
-    wsCF.getRange("405:656").rowHidden = true;
+    wsCF.getRange(`${stgStart}:${stgEnd}`).rowHidden = true;
     return;
   }
   const active = Math.max(1, Math.min(50, Number(nStages) || currentNStages || 10));
-  const lastVis = 406 + active * 5;
-  wsCF.getRange(`405:${lastVis}`).rowHidden = false;
-  if (lastVis < 656) wsCF.getRange(`${lastVis + 1}:656`).rowHidden = true;
+  const lastVis = (stgStart + 1) + active * 5;
+  wsCF.getRange(`${stgStart}:${lastVis}`).rowHidden = false;
+  if (lastVis < stgEnd) wsCF.getRange(`${lastVis + 1}:${stgEnd}`).rowHidden = true;
 }
 
 async function applyCashflowView(view) {
@@ -6881,22 +6889,33 @@ async function applyCashflowView(view) {
   if (!inExcel || !isV35Cashflow || busy) return;
   busy = true;
   const t0 = performance.now();
-  setStatus(v === "Line" ? "Populating live Line-Item Cashflow from Calc..." : `Switching Cashflow to ${v} view...`);
+  const lnHdrStart = isV36CfLayout ? 150 : 660;
+  const lnDataStart = isV36CfLayout ? 152 : 662;
+  const lnDataEnd = isV36CfLayout ? 451 : 961;
+  const stgStart = isV36CfLayout ? 455 : 405;
+  const stgEnd = isV36CfLayout ? 706 : 656;
+  setStatus(v === "Line" ? "Building grouped Line-Item Cashflow above Funding..." : `Switching Cashflow to ${v} view...`);
   try {
     let infoMsg = "";
     await Excel.run(async (ctx) => {
-      const app = ctx.workbook.application;
       const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
       const rC5 = wsCF.getRange("C5").load("values");
       const prot = await unprotectSheets(ctx, ["Cashflow"]);
+
+      const resetLineBlock = () => {
+        const rng = wsCF.getRange(`B${lnDataStart}:IP${lnDataEnd}`);
+        rng.clear(Excel.ClearApplyTo.contents);
+        wsCF.getRange(`B${lnDataStart}:I${lnDataEnd}`).format.fill.clear();
+        wsCF.getRange(`B${lnDataStart}:IP${lnDataEnd}`).format.font.bold = false;
+      };
 
       if (v === "Category") {
         await ctx.sync();
         const stgVal = String(rC5.values[0][0] || "All stages").trim();
         await runWithManualCalc(ctx, async (a, wasManual) => {
           wsCF.getRange("E5").values = [["Category"]];
-          if (wasLine) wsCF.getRange("B662:IP961").clear(Excel.ClearApplyTo.contents);
-          wsCF.getRange("660:961").rowHidden = true;
+          if (wasLine) resetLineBlock();
+          wsCF.getRange(`${lnHdrStart}:${lnDataEnd}`).rowHidden = true;
           wsCF.getRange("14:24").rowHidden = false;
           wsCF.getRange("25:144").rowHidden = true;
           syncCashflowStageBreakdown(wsCF, stgVal, currentNStages);
@@ -6931,8 +6950,8 @@ async function applyCashflowView(view) {
 
         await runWithManualCalc(ctx, async (a, wasManual) => {
           wsCF.getRange("E5").values = [["GL"]];
-          if (wasLine) wsCF.getRange("B662:IP961").clear(Excel.ClearApplyTo.contents);
-          wsCF.getRange("660:961").rowHidden = true;
+          if (wasLine) resetLineBlock();
+          wsCF.getRange(`${lnHdrStart}:${lnDataEnd}`).rowHidden = true;
           wsCF.getRange("14:16").rowHidden = false;
           wsCF.getRange("17:19").rowHidden = true;
           wsCF.getRange("20:20").rowHidden = false;
@@ -6943,7 +6962,7 @@ async function applyCashflowView(view) {
         });
         infoMsg = `Cashflow set to GL view (${((performance.now() - t0) / 1000).toFixed(1)}s)`;
       } else {
-        // Line view: on-demand live Calc links (zero permanent bloat)
+        // Grouped Line View: Stage -> Category -> Line Items + Stage Net Subtotal, ABOVE Funding, blank zeros!
         const wsCa = ctx.workbook.worksheets.getItem("Calc");
         const rRev = wsCa.getRange("B10:J109").load("values");
         const rCost = wsCa.getRange("B132:J1091").load("values");
@@ -6961,71 +6980,158 @@ async function applyCashflowView(view) {
         }
         const matchStage = (stgNum) => isAll || (isGlob ? stgNum <= 0 : stgNum === targetIdx);
 
-        const items = [];
-        // Revenue stages (10..59) & Superlots (60..109)
+        const CAT_ORDER = ["REV", "SL", "ACQ", "PROF", "CIVIL", "STAT", "MKT", "HOLD", "BOND"];
+        const CAT_LABEL = {
+          REV: "Revenue",
+          SL: "Superlots",
+          ACQ: "Acquisition Costs",
+          PROF: "Professional Fees",
+          CIVIL: "Civil & Landscaping",
+          STAT: "Statutory Fees",
+          MKT: "Marketing & Selling",
+          HOLD: "Land Holding Costs",
+          BOND: "Bonds",
+        };
+        const mapCatKey = (raw, fallback) => {
+          const u = String(raw || fallback || "").toUpperCase();
+          if (u.startsWith("PROF")) return "PROF";
+          if (u.startsWith("CIV")) return "CIVIL";
+          if (u.startsWith("STAT")) return "STAT";
+          if (u.startsWith("MKT") || u.startsWith("MARK")) return "MKT";
+          if (u.startsWith("HOLD")) return "HOLD";
+          if (u.startsWith("BOND")) return "BOND";
+          if (u.startsWith("ACQ")) return "ACQ";
+          if (u.startsWith("REV")) return "REV";
+          if (u.startsWith("SL") || u.startsWith("SUP")) return "SL";
+          return fallback || "PROF";
+        };
+
+        // Group by stage number (0 = Global, 1..50 = Stage s) -> category key -> items[]
+        const stageMap = new Map();
+        const addItem = (stgNum, catKey, calcRow, sign, gl) => {
+          if (!stageMap.has(stgNum)) stageMap.set(stgNum, new Map());
+          const cm = stageMap.get(stgNum);
+          if (!cm.has(catKey)) cm.set(catKey, []);
+          cm.get(catKey).push({ catKey, calcRow, sign, gl });
+        };
+
         for (let i = 0; i < rRev.values.length; i++) {
-          const row = rRev.values[i];
-          const tot = Number(row[7]) || 0;
+          const tot = Number(rRev.values[i][7]) || 0;
           const stgNum = i < 50 ? i + 1 : 0;
           if (Math.abs(tot) > 0.5 && matchStage(stgNum)) {
-            items.push({ cat: i < 50 ? "Revenue" : "Superlot", calcRow: 10 + i, sign: 1, meta: i < 50 ? `Stage ${stgNum}` : "Global" });
+            addItem(stgNum, i < 50 ? "REV" : "SL", 10 + i, 1, "");
           }
         }
-        const pushCostBlock = (vals, startRow, fallbackCat) => {
+        const scanCosts = (vals, startRow, fallback) => {
           for (let i = 0; i < vals.length; i++) {
             const row = vals[i];
-            const stgNum = Number(row[2]);
+            const stgNum = Math.max(0, Number(row[2]) || 0);
+            const rawStg = Number(row[2]);
             const tot = Number(row[7]) || 0;
-            if (stgNum >= 0 && Math.abs(tot) > 0.5 && matchStage(stgNum)) {
-              const cat = String(row[0] || fallbackCat).trim();
-              const gl = String(row[8] || "").trim();
-              const meta = gl ? (stgNum > 0 ? `${gl} · S${stgNum}` : gl) : (stgNum > 0 ? `Stage ${stgNum}` : "Global");
-              items.push({ cat, calcRow: startRow + i, sign: -1, meta });
+            if (Number.isFinite(rawStg) && rawStg >= 0 && Math.abs(tot) > 0.5 && matchStage(stgNum)) {
+              addItem(stgNum, mapCatKey(row[0], fallback), startRow + i, -1, String(row[8] || "").trim());
             }
           }
         };
-        pushCostBlock(rAcq.values, 1620, "ACQ");
-        pushCostBlock(rCost.values, 132, "COST");
-        pushCostBlock(rBond.values, 1315, "BOND");
+        scanCosts(rAcq.values, 1620, "ACQ");
+        scanCosts(rCost.values, 132, "PROF");
+        scanCosts(rBond.values, 1315, "BOND");
 
-        const capped = items.slice(0, 300);
+        const stgKeys = Array.from(stageMap.keys()).sort((a, b) => a - b);
+        const rows = [];
+        let lineCount = 0;
+        for (const sk of stgKeys) {
+          if (rows.length >= 298) break;
+          const stgName = sk === 0
+            ? "GLOBAL / PROJECT-WIDE"
+            : `${(cachedStageList[sk - 1] && cachedStageList[sk - 1].name) ? cachedStageList[sk - 1].name : `Stage ${sk}`}`.toUpperCase();
+          rows.push({ kind: "stg", label: stgName });
+          const stgFirstRow = lnDataStart + rows.length; // 1-based sheet row of first content row in stage
+          const cm = stageMap.get(sk);
+          for (const ck of CAT_ORDER) {
+            const list = cm.get(ck);
+            if (!list || list.length === 0) continue;
+            if (rows.length >= 299) break;
+            rows.push({ kind: "cat", label: `  ${CAT_LABEL[ck] || ck}` });
+            for (const it of list) {
+              if (rows.length >= 299) break;
+              rows.push({ kind: "line", ...it });
+              lineCount++;
+            }
+          }
+          const stgLastRow = lnDataStart + rows.length - 1;
+          if (rows.length < 300 && stgLastRow >= stgFirstRow) {
+            rows.push({ kind: "sub", label: sk === 0 ? "  Global Net Cash Flow" : `  ${stgName} Net Cash Flow`, r1: stgFirstRow, r2: stgLastRow });
+          }
+          if (rows.length < 300) rows.push({ kind: "gap" });
+        }
+
         const colLetters = [];
         for (let c = 11; c <= 250; c++) colLetters.push(idxToCol(c));
+        const blank240 = Array(240).fill("");
+        const styleOps = [];
 
         await runWithManualCalc(ctx, async (a, wasManual) => {
           wsCF.getRange("E5").values = [["Line"]];
-          wsCF.getRange("B662:IP961").clear(Excel.ClearApplyTo.contents);
+          resetLineBlock();
           wsCF.getRange("14:144").rowHidden = true;
-          wsCF.getRange("405:656").rowHidden = true;
-          if (capped.length > 0) {
+          wsCF.getRange(`${stgStart}:${stgEnd}`).rowHidden = true;
+          if (rows.length > 0) {
             const outB = [], outC = [], outI = [], outJ = [], outM = [];
-            for (let k = 0; k < capped.length; k++) {
-              const it = capped[k];
-              const tr = 662 + k;
-              const pfx = it.sign < 0 ? "-" : "";
-              outB.push([it.cat]);
-              outC.push([`=Calc!C${it.calcRow}`]);
-              outI.push([`=SUM(K${tr}:IP${tr})`]);
-              outJ.push([it.meta]);
-              outM.push(colLetters.map((cl) => `=${pfx}Calc!${cl}${it.calcRow}`));
+            for (let k = 0; k < rows.length; k++) {
+              const rw = rows[k];
+              const tr = lnDataStart + k;
+              if (rw.kind === "stg") {
+                outB.push([""]); outC.push([rw.label]); outI.push([""]); outJ.push([""]); outM.push(blank240);
+                styleOps.push({ tr, kind: "stg" });
+              } else if (rw.kind === "cat") {
+                outB.push([""]); outC.push([rw.label]); outI.push([""]); outJ.push([""]); outM.push(blank240);
+                styleOps.push({ tr, kind: "cat" });
+              } else if (rw.kind === "line") {
+                const pfx = rw.sign < 0 ? "-" : "";
+                outB.push([CAT_LABEL[rw.catKey] || rw.catKey]);
+                outC.push([`=Calc!C${rw.calcRow}`]);
+                outI.push([`=SUM(K${tr}:IP${tr})`]);
+                outJ.push([rw.gl]);
+                outM.push(colLetters.map((cl) => `=${pfx}Calc!${cl}${rw.calcRow}`));
+              } else if (rw.kind === "sub") {
+                outB.push([""]); outC.push([rw.label]); outI.push([`=SUM(I${rw.r1}:I${rw.r2})`]); outJ.push([""]);
+                outM.push(colLetters.map((cl) => `=SUM(${cl}${rw.r1}:${cl}${rw.r2})`));
+                styleOps.push({ tr, kind: "sub" });
+              } else {
+                outB.push([""]); outC.push([""]); outI.push([""]); outJ.push([""]); outM.push(blank240);
+              }
             }
-            const lastR = 661 + capped.length;
-            wsCF.getRange(`B662:B${lastR}`).values = outB;
-            wsCF.getRange(`C662:C${lastR}`).formulas = outC;
-            wsCF.getRange(`I662:I${lastR}`).formulas = outI;
-            wsCF.getRange(`J662:J${lastR}`).values = outJ;
-            wsCF.getRange(`K662:IP${lastR}`).formulas = outM;
-            wsCF.getRange(`660:${lastR}`).rowHidden = false;
-            if (lastR < 961) wsCF.getRange(`${lastR + 1}:961`).rowHidden = true;
+            const lastR = lnDataStart + rows.length - 1;
+            wsCF.getRange(`B${lnDataStart}:B${lastR}`).values = outB;
+            wsCF.getRange(`C${lnDataStart}:C${lastR}`).formulas = outC;
+            wsCF.getRange(`I${lnDataStart}:I${lastR}`).formulas = outI;
+            wsCF.getRange(`J${lnDataStart}:J${lastR}`).values = outJ;
+            wsCF.getRange(`K${lnDataStart}:IP${lastR}`).formulas = outM;
+            wsCF.getRange(`K${lnDataStart}:IP${lastR}`).numberFormat = Array.from({ length: rows.length }, () => Array(240).fill('$#,##0;($#,##0);""'));
+            for (const op of styleOps) {
+              if (op.kind === "stg") {
+                const rBI = wsCF.getRange(`B${op.tr}:I${op.tr}`);
+                rBI.format.fill.color = "#EAEAE6";
+                rBI.format.font.bold = true;
+              } else if (op.kind === "cat") {
+                const rBI = wsCF.getRange(`B${op.tr}:I${op.tr}`);
+                rBI.format.fill.color = "#F7F7F5";
+                rBI.format.font.bold = true;
+              } else if (op.kind === "sub") {
+                wsCF.getRange(`C${op.tr}:IP${op.tr}`).format.font.bold = true;
+              }
+            }
+            wsCF.getRange(`${lnHdrStart}:${lastR}`).rowHidden = false;
+            if (lastR < lnDataEnd) wsCF.getRange(`${lastR + 1}:${lnDataEnd}`).rowHidden = true;
           } else {
-            wsCF.getRange("C662").values = [["No active non-zero lines for this stage filter."]];
-            wsCF.getRange("660:662").rowHidden = false;
-            wsCF.getRange("663:961").rowHidden = true;
+            wsCF.getRange(`C${lnDataStart}`).values = [["No active non-zero lines for this stage filter."]];
+            wsCF.getRange(`${lnHdrStart}:${lnDataStart}`).rowHidden = false;
+            wsCF.getRange(`${lnDataStart + 1}:${lnDataEnd}`).rowHidden = true;
           }
           if (wasManual) a.calculate(Excel.CalculationType.recalculate);
         });
-        const truncNote = items.length > 300 ? " (capped at 300)" : "";
-        infoMsg = `Line view linked ${capped.length} active lines${truncNote} in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+        infoMsg = `Line view grouped ${lineCount} active lines across ${stgKeys.length} stage group(s) in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
       }
 
       await reprotectSheets(ctx, prot);
