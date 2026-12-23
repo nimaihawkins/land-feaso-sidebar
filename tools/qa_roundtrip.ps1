@@ -141,6 +141,13 @@ function Has-Prop($obj, [string]$name) {
   return ($null -ne $obj.PSObject.Properties[$name])
 }
 
+function Detect-IsV39($wb) {
+  $wsC = Retry-Com { $wb.Worksheets.Item("Costs") }
+  $tplTag = Retry-Com { [string]$wsC.Range("V1").Value2 }
+  if ($tplTag -match '^v(\d+)$') { return ([int]$Matches[1] -ge 39) }
+  return $false
+}
+
 function Populate-Deal($wb, $deal, [bool]$isV39) {
   $srcVer = 1.0
   if ((Has-Prop $deal "meta") -and (Has-Prop $deal.meta "schema_version")) {
@@ -321,8 +328,12 @@ function Read-Snapshot($wb, [int]$nStg, [bool]$isV39) {
   $wsF   = Retry-Com { $wb.Worksheets.Item("Funding") }
   $wsCP  = Retry-Com { $wb.Worksheets.Item("Critical Path") }
   $wsR   = Retry-Com { $wb.Worksheets.Item("Revenue") }
-  $stCol = if ($isV39) { "M" } else { "L" }
-  $erCol = if ($isV39) { "S" } else { "R" }
+  $wsC   = Retry-Com { $wb.Worksheets.Item("Costs") }
+  $tplTag = Retry-Com { [string]$wsC.Range("V1").Value2 }
+  $wbIsV39 = $false
+  if ($tplTag -match '^v(\d+)$') { $wbIsV39 = ([int]$Matches[1] -ge 39) }
+  $stCol = if ($wbIsV39) { "M" } else { "L" }
+  $erCol = if ($wbIsV39) { "S" } else { "R" }
   $settleStarts = @()
   $escRevs = @()
   for ($i = 1; $i -le $nStg; $i++) {
@@ -367,11 +378,12 @@ try {
   if ($null -eq $wbA) { throw "Workbooks.Open returned null for baseline" }
   Start-Sleep -Milliseconds 500
   Retry-Com { $excelA.Calculation = -4135 } | Out-Null
-  Populate-Deal $wbA $deal $false
+  $baseV39 = Detect-IsV39 $wbA
+  Populate-Deal $wbA $deal $baseV39
   Retry-Com { $excelA.Calculation = -4105 } | Out-Null
   Retry-Com { $excelA.CalculateFullRebuild() } | Out-Null
   Wait-Calc $excelA
-  $kA = Read-Snapshot $wbA $nStg $false
+  $kA = Read-Snapshot $wbA $nStg $baseV39
   $wbA.Close($false); [System.Runtime.InteropServices.Marshal]::ReleaseComObject($wbA) | Out-Null; $wbA = $null
   $excelA.Quit(); [System.Runtime.InteropServices.Marshal]::ReleaseComObject($excelA) | Out-Null; $excelA = $null
   Start-Sleep -Seconds 2
@@ -384,11 +396,12 @@ try {
   if ($null -eq $wbB) { throw "Workbooks.Open returned null for candidate" }
   Start-Sleep -Milliseconds 500
   Retry-Com { $excelB.Calculation = -4135 } | Out-Null
-  Populate-Deal $wbB $deal $true
+  $candV39 = Detect-IsV39 $wbB
+  Populate-Deal $wbB $deal $candV39
   Retry-Com { $excelB.Calculation = -4105 } | Out-Null
   Retry-Com { $excelB.CalculateFullRebuild() } | Out-Null
   Wait-Calc $excelB
-  $kB = Read-Snapshot $wbB $nStg $true
+  $kB = Read-Snapshot $wbB $nStg $candV39
 
   Write-Output "=== KEY-SHEET ERROR SCAN (v39) ==="
   $kErrs = @(Scan-KeySheetErrors $wbB @("Revenue","Summary","Funding","Critical Path","JV Waterfall"))

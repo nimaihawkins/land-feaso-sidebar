@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.26" />
+  <link rel="stylesheet" href="styles.css?v=0.27" />
 </head>
 <body>
   <div class="app">
@@ -23,10 +23,10 @@
             </text>
           </svg>
         </div>
-        <div>
+        <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v39</span>
+            <span id="tpl-ver" class="ver-tag">v40</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -34,13 +34,58 @@
       </div>
       <div class="hdr-actions">
         <button id="btn-cmd-k" class="btn-cmd-icon" type="button" title="Quick search &amp; commands (Ctrl+K)" aria-label="Quick search">&#8981;</button>
-        <button id="btn-settings" class="btn-settings-cta" type="button" title="Open xFEASO Settings &amp; Preferences">SETTINGS</button>
       </div>
     </header>
 
+    <!-- PINNED TOP ACTION BAR: SETTINGS | IMPORT | EXPORT -->
+    <div class="top-action-bar">
+      <button id="btn-settings" class="btn-settings-cta" type="button" title="Open xFEASO Settings &amp; Preferences">SETTINGS</button>
+      <button id="btn-top-import" class="btn-action-dark" type="button" title="Import Deal JSON or copy AI Import Prompt">IMPORT</button>
+      <button id="btn-top-export" class="btn-action-dark" type="button" title="Export Deal JSON (Save As...)">EXPORT</button>
+    </div>
+
+    <!-- IMPORT CHOOSER DIALOG (works from any tab) -->
+    <section id="import-modal" class="card import-modal-card hidden">
+      <div class="card-hdr">
+        <span class="section-label">IMPORT DEAL DATA</span>
+        <button id="btn-close-import-modal" class="link-btn" type="button">&times; Close</button>
+      </div>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Existing Deal JSON">
+        <input id="file-input" type="file" accept=".json,application/json" hidden />
+        <div class="dz-title">Import Existing Deal JSON</div>
+        <div class="dz-sub">Drop a <code>.json</code> deal file here or click to browse</div>
+      </div>
+      <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
+        Copy AI Import Prompt (Schema v1.10)
+      </button>
+    </section>
+
+    <!-- SAVE-AS FALLBACK PROMPT (if browser blocks native Save As picker) -->
+    <div id="export-fallback" class="confirm-box hidden">
+      <label class="field">
+        <span class="field-lbl">Save As Filename</span>
+        <input id="in-export-name" type="text" class="input mono" />
+      </label>
+      <div class="confirm-actions">
+        <button id="btn-export-fb-ok" class="btn btn-primary btn-sm" type="button">Download JSON</button>
+        <button id="btn-export-fb-cancel" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+      </div>
+    </div>
+
+    <!-- PRE-IMPORT VALIDATION & DIFF CONFIRMATION -->
+    <div id="import-confirm" class="confirm-box hidden">
+      <div id="import-summary" class="confirm-text"></div>
+      <div id="import-val-box" class="val-box hidden"></div>
+      <div id="diff-box" class="diff-box hidden"></div>
+      <div class="confirm-actions">
+        <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
+        <button id="btn-cancel-import" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+      </div>
+    </div>
+
     <!-- PREVIEW MODE BANNER (hidden inside Excel) -->
     <div id="preview-banner" class="banner hidden">
-      <strong>Browser Preview Mode</strong> — Click tabs in <em>Jump To Tab</em> below to preview each contextual panel. Open inside Excel to connect live.
+      <strong>Browser Preview Mode</strong> — Use the search icon (<code>Ctrl+K</code>) to preview any contextual panel. Open inside Excel to connect live.
     </div>
 
     <!-- OFFLINE STAGE RENAME RECONCILIATION BANNER -->
@@ -291,48 +336,6 @@
           <div class="confirm-actions">
             <button id="btn-stg-del-yes" class="btn btn-danger btn-sm" type="button">Remove Stage</button>
             <button id="btn-stg-del-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-hdr">
-          <span class="section-label">DEAL DATA (JSON v1.8)</span>
-          <span class="meta-text">AI-Ready</span>
-        </div>
-
-        <button id="btn-export" class="btn btn-primary" type="button">
-          Export Deal JSON...
-        </button>
-        <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-          Copy AI Import Prompt (Schema v1.8)
-        </button>
-
-        <!-- Fallback filename prompt if browser blocks Save As picker -->
-        <div id="export-fallback" class="confirm-box hidden">
-          <label class="field">
-            <span class="field-lbl">Save As Filename</span>
-            <input id="in-export-name" type="text" class="input mono" />
-          </label>
-          <div class="confirm-actions">
-            <button id="btn-export-fb-ok" class="btn btn-primary btn-sm" type="button">Download JSON</button>
-            <button id="btn-export-fb-cancel" class="btn btn-ghost btn-sm" type="button">Cancel</button>
-          </div>
-        </div>
-
-        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Import Deal JSON">
-          <input id="file-input" type="file" accept=".json,application/json" hidden />
-          <div class="dz-title">Import Deal JSON (With Diff Check)</div>
-          <div class="dz-sub">Drop an AI-updated <code>.json</code> here or click to browse</div>
-        </div>
-
-        <div id="import-confirm" class="confirm-box hidden">
-          <div id="import-summary" class="confirm-text"></div>
-          <div id="import-val-box" class="val-box hidden"></div>
-          <div id="diff-box" class="diff-box hidden"></div>
-          <div class="confirm-actions">
-            <button id="btn-confirm-import" class="btn btn-primary btn-sm" type="button">Load Into Workbook</button>
-            <button id="btn-cancel-import" class="btn btn-ghost btn-sm" type="button">Cancel</button>
           </div>
         </div>
       </section>
@@ -819,30 +822,6 @@
         <div id="snap-list" class="snap-list"><span class="hint-text">Save up to 4 snapshots to compare Profit, Margin &amp; IRR deltas live.</span></div>
       </div>
     </section>
-
-    <!-- PINNED BOTTOM: QUICK TAB NAVIGATION (COLLAPSIBLE) -->
-    <section class="card">
-      <button id="nav-toggle" class="health-bar" type="button" aria-expanded="false">
-        <span class="section-label">JUMP TO TAB</span>
-        <span id="nav-chevron" class="chev">&#9662;</span>
-      </button>
-      <div id="nav-grid" class="nav-grid hidden">
-        <button class="nav-btn" data-sheet="Summary" type="button">Summary</button>
-        <button class="nav-btn" data-sheet="Setup" type="button">Setup</button>
-        <button class="nav-btn" data-sheet="Costs" type="button">Costs</button>
-        <button class="nav-btn" data-sheet="Revenue" type="button">Revenue</button>
-        <button class="nav-btn" data-sheet="Standard Fees" type="button">Standard Fees</button>
-        <button class="nav-btn" data-sheet="Critical Path" type="button">Critical Path</button>
-        <button class="nav-btn" data-sheet="Loans" type="button">Loans</button>
-        <button class="nav-btn" data-sheet="Lots" type="button">Lots</button>
-        <button class="nav-btn" data-sheet="Stage Summary" type="button">Stage Summary</button>
-        <button class="nav-btn" data-sheet="JV Waterfall" type="button">JV Waterfall</button>
-        <button class="nav-btn" data-sheet="Cashflow" type="button">Cashflow</button>
-        <button class="nav-btn" data-sheet="Sensitivity" type="button">Sensitivity</button>
-        <button id="nav-actuals" class="nav-btn hidden" data-sheet="Actuals" type="button">Actuals</button>
-        <button id="nav-costrep" class="nav-btn hidden" data-sheet="Cost Report" type="button">Cost Report</button>
-      </div>
-    </section>
     </div>
 
     <!-- COMMAND PALETTE (Ctrl+K) -->
@@ -855,7 +834,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.26</span>
+      <span>xFEASO v0.27</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -865,6 +844,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.26"></script>
+  <script src="app.js?v=0.27"></script>
 </body>
 </html>

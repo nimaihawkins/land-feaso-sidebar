@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Preferences</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.26" />
+  <link rel="stylesheet" href="styles.css?v=0.27" />
   <style>
     body { margin: 0; background: var(--bg); color: var(--ink); }
     .dlg-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
@@ -68,8 +68,8 @@
           </svg>
         </div>
         <div>
-          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v39</span></div>
-          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.26</div>
+          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v40</span></div>
+          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.27</div>
         </div>
       </div>
       <button id="btn-dlg-close" class="btn btn-ghost btn-sm btn-fit" type="button">Done</button>
@@ -81,7 +81,8 @@
         <button id="tab-btn-land" class="dlg-nav-btn" data-tab="land" type="button">2. Land Acquisition</button>
         <button id="tab-btn-gst" class="dlg-nav-btn" data-tab="gst" type="button">3. GST &amp; Tax Basis</button>
         <button id="tab-btn-links" class="dlg-nav-btn" data-tab="links" type="button">4. Templates &amp; Links</button>
-        <button id="tab-btn-sync" class="dlg-nav-btn" data-tab="sync" type="button">5. Data &amp; Sync</button>
+        <button id="tab-btn-io" class="dlg-nav-btn" data-tab="io" type="button">5. Import / Export</button>
+        <button id="tab-btn-sync" class="dlg-nav-btn" data-tab="sync" type="button">6. Data &amp; Sync</button>
       </nav>
 
       <main class="dlg-main">
@@ -266,7 +267,37 @@
           </section>
         </div>
 
-        <!-- TAB 5: DATA & SYNC -->
+        <!-- TAB 5: IMPORT / EXPORT -->
+        <div id="tab-io" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">EXPORT DEAL JSON</span>
+              <span class="meta-text">Schema v1.10</span>
+            </div>
+            <p class="hint-text">Saves every input, formula, stage, lot, loan, and JV Waterfall setting from this workbook into a single portable <code>.json</code> file for backups, version upgrades, or sharing with consultants and AI assistants.</p>
+            <button id="dlg-io-export" class="btn btn-primary btn-sm btn-action" type="button">Export Deal JSON...</button>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">IMPORT EXISTING DEAL JSON</span>
+              <span class="meta-text">Pre-Import Diff</span>
+            </div>
+            <p class="hint-text">Opens the sidebar Import chooser so you can drop or select a <code>.json</code> deal file. Runs automatic schema validation and a section-by-section Pre-Import Diff before touching your workbook.</p>
+            <button id="dlg-io-import" class="btn btn-secondary btn-sm btn-action" type="button">Import Existing Deal JSON...</button>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">COPY AI IMPORT PROMPT</span>
+              <span class="meta-text">Estate Master &rarr; JSON</span>
+            </div>
+            <p class="hint-text">Copies a structured prompt to your clipboard describing the exact Schema <code>v1.10</code> contract so you can feed an Estate Master export, QS OPC, or PDF term sheet to any AI assistant and get back a ready-to-import <code>.json</code>.</p>
+            <button id="dlg-io-ai-prompt" class="btn btn-secondary btn-sm btn-action" type="button">Copy AI Import Prompt (Schema v1.10)</button>
+          </section>
+        </div>
+
+        <!-- TAB 6: DATA & SYNC -->
         <div id="tab-sync" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
@@ -280,10 +311,14 @@
 
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">DIAGNOSTICS &amp; OFFLINE CACHE</span>
+              <span class="section-label">SIDEBAR &amp; SUPPORT</span>
               <span class="meta-text">xFEASO</span>
             </div>
-            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.26</span></div>
+            <div class="row-actions">
+              <button id="dlg-reload-sidebar" class="btn btn-secondary btn-sm" type="button">Reload Sidebar</button>
+              <a class="btn btn-ghost btn-sm" href="support.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">Get Support &rarr;</a>
+            </div>
+            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.27</span></div>
             <div class="kv-row"><span class="meta-text">Template Detected</span><span id="dlg-diag-tpl" class="mono">&mdash;</span></div>
             <div class="kv-row"><span class="meta-text">Network / Cache</span><span id="dlg-diag-net" class="mono">&mdash;</span></div>
           </section>
@@ -297,6 +332,6 @@
     </footer>
   </div>
 
-  <script src="settings.js?v=0.26"></script>
+  <script src="settings.js?v=0.27"></script>
 </body>
 </html>

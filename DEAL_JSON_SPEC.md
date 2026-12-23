@@ -308,3 +308,18 @@ All existing `v1.0`–`v1.8` JSON deal files import cleanly into `v39` (omitted 
   }
   ```
   `pda_land_credit` / `pda_priority_floor` default to live formulas (`=Funding!E4`, `=D15`) when omitted or `null`.
+
+---
+
+## Rolling Precincts & UI Overhaul (`v40` / Sidebar `v0.27` / Schema `v1.10` — Backwards Compatible with `v1.0`–`v1.9`)
+
+All existing `v1.0`–`v1.9` JSON deal files import cleanly into `v40` (`stage_type` defaults to `"Single"`). Exporting from `v40` sets `meta.schema_version` to `"1.10"`:
+
+* **Canonical JSON Schema:** [schema/xfeaso_deal_v1.10.json](schema/xfeaso_deal_v1.10.json).
+* **`critical_path.stage_matrix[].stage_type`** (`Critical Path!F36:BC36`, `Prog_StgType`): `"Single"` (default) or `"Precinct"`.
+  * In `Detailed` mode, setting a stage to **`"Precinct"`** makes:
+    * `Prog_CivSpan` (`Col O`): `MAX(sub-stage build CT, ROUNDUP(Lots/Rate, 0))` — spans the full multi-year precinct delivery window.
+    * `Prog_Settle` (`Col M`): `CivilStart + sub-stage build CT - 1 + CS` — Year-1 settlements begin as soon as the **first sub-stage** completes, so tweaking `Construction timeframe` directly pulls settlements earlier and lifts Equity IRR.
+    * `EstFinalSettle` (`N105:N154`): `SettleStart + CivSpan - 1` (used by `G18` Last Settlement Month).
+    * `Critical Driver` (`Col U`): displays purple **`"Rolling Precinct"`** badge (`P:` count in `S9`).
+* **Top Action Bar & Settings `5. Import / Export`:** `SETTINGS` (green), `IMPORT` (black), and `EXPORT` (black) sit directly under the header line; Settings gains **`5. Import / Export`** and moves `Data & Sync` to **`6. Data & Sync`** with `Reload Sidebar` + Support link. Legacy `Jump To Tab` footer drawer is removed in favour of header Search (`Ctrl+K`) which now scrolls directly to any `Costs` section header.

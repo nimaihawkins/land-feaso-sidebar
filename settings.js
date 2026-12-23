@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Pop-Up Preferences Dialog Controller (v0.26)
+ * xFEASO — Pop-Up Preferences Dialog Controller (v0.27)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -24,7 +24,7 @@ function setDlgStatus(msg, kind = "") {
 
 function switchTab(tab) {
   curTab = (tab && tab !== "logos") ? tab : "model";
-  for (const t of ["model", "land", "gst", "links", "sync"]) {
+  for (const t of ["model", "land", "gst", "links", "io", "sync"]) {
     const panel = $(`tab-${t}`);
     const btn = $(`tab-btn-${t}`);
     if (panel) panel.classList.toggle("hidden", t !== curTab);
@@ -133,7 +133,7 @@ function applySnapshot(s) {
 }
 
 function wireDialogUI() {
-  for (const t of ["model", "land", "gst", "links", "sync"]) {
+  for (const t of ["model", "land", "gst", "links", "io", "sync"]) {
     $(`tab-btn-${t}`).addEventListener("click", () => switchTab(t));
   }
   $("btn-dlg-close").addEventListener("click", () => sendParent({ type: "close" }));
@@ -236,6 +236,10 @@ function wireDialogUI() {
   $("dlg-tie-off").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: false }));
   $("dlg-tie-on").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: true }));
 
+  $("dlg-io-export").addEventListener("click", () => sendParent({ type: "action", cmd: "exportDeal" }));
+  $("dlg-io-import").addEventListener("click", () => sendParent({ type: "action", cmd: "openImport" }));
+  $("dlg-io-ai-prompt").addEventListener("click", () => sendParent({ type: "action", cmd: "copyAiPrompt" }));
+  $("dlg-reload-sidebar").addEventListener("click", () => sendParent({ type: "action", cmd: "reloadSidebar" }));
   $("dlg-sync-layout").addEventListener("click", () => sendParent({ type: "action", cmd: "syncLayout" }));
   $("dlg-relink-parcels").addEventListener("click", () => sendParent({ type: "action", cmd: "relinkParcels" }));
 }
