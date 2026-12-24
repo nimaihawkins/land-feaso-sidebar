@@ -1,0 +1,9 @@
+{
+  "name": "xfeaso-site",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./website",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "none"
+  }
+}
