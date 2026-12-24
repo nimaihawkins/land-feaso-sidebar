@@ -1,9 +1,11 @@
 (function () {
   "use strict";
 
-  // 1. Hero Interactive 3D Sales-Rate Simulator (gentle auto-loop until user interacts)
-  const slider = document.getElementById("sales-rate-slider");
+  // 1. Hero Interactive 3D Sales-Rate & Civil Construction Period Simulator
+  const salesSlider = document.getElementById("sales-rate-slider");
+  const civilSlider = document.getElementById("civil-period-slider");
   const rateOut = document.getElementById("sim-rate");
+  const civilOut = document.getElementById("sim-civil");
   const settleOut = document.getElementById("sim-settle");
   const debtOut = document.getElementById("sim-debt");
   const marginOut = document.getElementById("sim-margin");
@@ -12,17 +14,18 @@
   const isoL4Irr = document.getElementById("iso-l4-irr");
   const isoL4End = document.getElementById("iso-l4-end");
 
-  function computeSim(rate) {
-    // Grounded illustrative scaling around Curly Creek (16 lots/mth base)
-    const months = Math.round(118 + (16 - rate) * 11.2);
+  function computeSim(rate, civilMths) {
+    // Grounded illustrative scaling for a 1,200-lot, 12-stage project
+    const months = Math.round(6 + (1200 / rate) * 0.92 + civilMths * 1.35);
     const startYear = 2027, startMonth = 0; // Jan-27
     const endDate = new Date(startYear, startMonth + months, 1);
     const endTxt = endDate.toLocaleDateString("en-AU", { month: "short", year: "2-digit" });
-    const peakDebt = Math.max(68, 104.2 + (16 - rate) * 3.1);
-    const margin = Math.min(39.5, Math.max(24.0, 33.48 + (rate - 16) * 0.58));
-    const irr = Math.min(28.5, Math.max(13.2, 20.6 + (rate - 16) * 0.92));
+    const peakDebt = Math.max(24, 48.5 + (12 - rate) * 2.1 + (civilMths - 9) * 2.4);
+    const margin = Math.min(34.5, Math.max(14.5, 25.4 + (rate - 12) * 0.55 - (civilMths - 9) * 0.42));
+    const irr = Math.min(32.0, Math.max(9.5, 21.2 + (rate - 12) * 0.85 - (civilMths - 9) * 0.65));
 
     if (rateOut) rateOut.textContent = `${rate} lots/mth`;
+    if (civilOut) civilOut.textContent = `${civilMths} months`;
     if (settleOut) settleOut.textContent = `M${months} (${endTxt})`;
     if (debtOut) debtOut.textContent = `$${peakDebt.toFixed(1)}M`;
     if (marginOut) marginOut.textContent = `${margin.toFixed(1)}%`;
@@ -30,11 +33,14 @@
     if (isoL4Irr) isoL4Irr.textContent = `${irr.toFixed(1)}%`;
     if (isoL4End) isoL4End.textContent = `M${months}`;
 
-    // Animate 3D cashflow bars dynamically with sales rate
-    const speedFactor = (rate - 10) / 14; // 0..1
+    // Animate 3D cashflow bars dynamically with both sales rate and civil period
+    const speedFactor = (rate - 5) / 15; // 0..1
+    const civilFactor = (civilMths - 6) / 8; // 0..1
     heroBars.forEach((b, i) => {
-      const base = [16, 26, 38, 22, 34, 48, 62, 54][i] || 30;
-      const shift = i < 3 ? (1 - speedFactor) * 14 : speedFactor * 26;
+      const base = [18, 28, 36, 22, 34, 48, 62, 52][i] || 30;
+      const shift = i < 3
+        ? (1 - speedFactor) * 14 + civilFactor * 16
+        : speedFactor * 24 - civilFactor * 10;
       const h = Math.max(12, Math.min(96, base + shift));
       b.style.height = `${h}%`;
     });
@@ -42,22 +48,28 @@
 
   let simPaused = false;
   let simDir = 1;
-  let simVal = 16;
-  if (slider) {
-    computeSim(16);
-    slider.addEventListener("input", () => {
+  let simRate = 12;
+  let simCivil = 9;
+  if (salesSlider && civilSlider) {
+    computeSim(simRate, simCivil);
+    salesSlider.addEventListener("input", () => {
       simPaused = true;
-      simVal = Number(slider.value);
-      computeSim(simVal);
+      simRate = Number(salesSlider.value);
+      computeSim(simRate, simCivil);
+    });
+    civilSlider.addEventListener("input", () => {
+      simPaused = true;
+      simCivil = Number(civilSlider.value);
+      computeSim(simRate, simCivil);
     });
     setInterval(() => {
       if (simPaused) return;
-      simVal += simDir;
-      if (simVal >= 22) simDir = -1;
-      if (simVal <= 12) simDir = 1;
-      slider.value = String(simVal);
-      computeSim(simVal);
-    }, 950);
+      simRate += simDir;
+      if (simRate >= 18) simDir = -1;
+      if (simRate <= 8) simDir = 1;
+      salesSlider.value = String(simRate);
+      computeSim(simRate, simCivil);
+    }, 1050);
   }
 
   // 2. Interactive fx Formula Bar (Curly Creek summary)
@@ -75,34 +87,34 @@
   // 3. Animated Critical Path Cascade Loop (#timing)
   const cpFrames = [
     {
-      label: "Base Case: 15 lots/mth · Global Mode",
+      label: "Base Case: 12 lots/mth · Global Mode",
       bars: [
         { left: 6, width: 22, cls: "sales", pill: "Sales-Led" },
         { left: 16, width: 26, cls: "qps", pill: "QPS-Gated" },
         { left: 28, width: 28, cls: "const", pill: "Const-Led" },
         { left: 42, width: 52, cls: "prec", pill: "Rolling Precinct" },
       ],
-      end: "Final Settle: M118",
+      end: "Final Settle: M110",
     },
     {
-      label: "Slow Market: 11 lots/mth · By Year Mode",
+      label: "Slow Market: 8 lots/mth · By Year Mode",
       bars: [
         { left: 6, width: 28, cls: "sales", pill: "Sales-Led" },
         { left: 22, width: 32, cls: "qps", pill: "QPS-Gated" },
         { left: 38, width: 26, cls: "sales", pill: "Sales-Led" },
         { left: 50, width: 46, cls: "prec", pill: "Rolling Precinct" },
       ],
-      end: "Final Settle: M142 (+24m)",
+      end: "Final Settle: M156 (+46m)",
     },
     {
-      label: "Strong Demand: 20 lots/mth · Parallel Civils",
+      label: "Strong Demand: 18 lots/mth · Parallel Civils",
       bars: [
         { left: 6, width: 17, cls: "sales", pill: "Sales-Led" },
         { left: 13, width: 22, cls: "qps", pill: "QPS-Gated" },
         { left: 21, width: 27, cls: "const", pill: "Const-Led" },
         { left: 31, width: 41, cls: "prec", pill: "Rolling Precinct" },
       ],
-      end: "Final Settle: M96 (-22m)",
+      end: "Final Settle: M79 (-31m)",
     },
   ];
   const cpLabel = document.getElementById("cp-loop-label");
@@ -218,14 +230,14 @@
         });
         if (!res.ok) throw new Error();
         form.reset();
-        status.textContent = "Thanks — I've got your details and will be in touch shortly.";
+        status.textContent = "Thanks, I've got your details and will be in touch shortly.";
         status.className = "ok";
       } catch (_) {
         status.textContent = "Could not send right now. Email support@xfeaso.com directly.";
         status.className = "err";
       }
       send.disabled = false;
-      send.textContent = "Get Early Access";
+      send.textContent = "Get early access";
     });
   }
 })();

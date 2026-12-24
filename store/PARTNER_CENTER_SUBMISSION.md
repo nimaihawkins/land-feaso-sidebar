@@ -12,13 +12,12 @@ Screenshots (1366×768 PNG): `store/screenshot_01_summary.png` through `store/sc
 1. Confirm Partner Center **Verification status** shows **Verified / Authorized**.
 2. Add Cloudflare DNS CNAME: `app` → `nimaihawkins.github.io` (**DNS only / grey cloud**).
 3. In GitHub repo (`nimaihawkins/land-feaso-sidebar`) → **Settings → Pages → Custom domain**, enter **`app.xfeaso.com`**, save, and wait for **Enforce HTTPS** to turn green.
-4. Deploy `website/` to `xfeaso.com` so these live URLs return HTTP 200:
+4. Verify `website/` is live on `xfeaso.com` so these URLs return HTTP 200:
    - `https://xfeaso.com/`
    - `https://xfeaso.com/privacy`
    - `https://xfeaso.com/terms`
    - `https://xfeaso.com/support`
-   - `https://xfeaso.com/downloads/AU_Land_Feaso_Template_v42.xlsx`
-   - `https://xfeaso.com/downloads/Project_in_Kagaru_Deal.json`
+   *(The workbook template is distributed privately via early access / reviewer package, not via a public download link.)*
 5. *(Optional CLI validation)* Run:
    ```powershell
    npx office-addin-manifest validate deploy\manifest_store.xml
@@ -67,19 +66,17 @@ TEST INSTRUCTIONS FOR MICROSOFT CERTIFICATION REVIEWER
    - Launch Excel and open a brand-new blank workbook.
    - Open xFEASO from Home -> Feasibility -> xFEASO.
    - Confirm the clean Welcome screen renders with zero errors, offering:
-     * Download Blank Template (v42): https://xfeaso.com/downloads/AU_Land_Feaso_Template_v42.xlsx
-     * Download Sample Deal JSON: https://xfeaso.com/downloads/Project_in_Kagaru_Deal.json
-     * "Re-check Open Workbook" button and Support link.
+     * Request Workbook Access (https://xfeaso.com/#access)
+     * Setup & Support Guide (https://xfeaso.com/support)
+     * "Re-check Open Workbook" button.
 
 3. Live feasibility workbook test:
-   - Download and open AU_Land_Feaso_Template_v42.xlsx from:
-     https://xfeaso.com/downloads/AU_Land_Feaso_Template_v42.xlsx
+   - Email support@xfeaso.com (or attach the private test workbook + Curly Creek demo JSON directly in the Partner Center certification notes) for a reviewer copy of the latest xFEASO workbook.
    - Open the xFEASO sidebar (Home -> Feasibility -> xFEASO).
    - Confirm the sidebar detects the template automatically (displays "v42", Model Health, Project Mode, Key Metrics).
-   - Click IMPORT -> Import Existing Deal JSON, and select Project_in_Kagaru_Deal.json:
-     https://xfeaso.com/downloads/Project_in_Kagaru_Deal.json
+   - Click IMPORT -> Import Existing Deal JSON, and select the demo Curly Creek JSON file.
    - Review the Pre-Import Diff and click "Load Into Workbook".
-   - Confirm live KPIs populate (1,277 lots, NRV, Costs, Net Profit, Dev Margin, Equity IRR).
+   - Confirm live KPIs populate (3,120 lots, NRV, Costs, Net Profit, Dev Margin, Equity IRR).
    - Switch between Setup, Costs, Revenue, Critical Path, Loans, and Summary tabs to verify context-sensitive sidebar panels auto-update cleanly.
    - Click SETTINGS to verify the Settings dialog opens cleanly.
    - Click EXPORT to verify local Save-As Deal JSON export works cleanly.

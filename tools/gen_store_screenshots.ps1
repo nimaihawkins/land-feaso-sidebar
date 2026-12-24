@@ -14,7 +14,7 @@ $slides = @(
     Kicker = "EXECUTIVE SUMMARY"
     Title = "Board-Ready. 100% Auditable. Zero Macros."
     Sub = "Banks, valuers, and JV partners open your .xlsx cleanly with no add-in required."
-    Img = "v42_summary.png"
+    Img = "preview_gantt.webp"
   },
   @{
     Out = "screenshot_02_critical_path.png"

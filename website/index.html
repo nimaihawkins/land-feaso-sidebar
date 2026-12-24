@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>xFEASO &mdash; Transparent Cashflow Engine for Land Developers</title>
-  <meta name="description" content="Estate Master-level depth for Australian land subdivisions in a macro-free, auditable Excel workbook. One sales rate drives the whole programme." />
+  <title>xFEASO: Cashflow Engine for Land Developers</title>
+  <meta name="description" content="A feasibility tool for Australian land subdivisions that lives in a normal Excel workbook. Every result is a formula you can click on." />
   <link rel="canonical" href="https://xfeaso.com/" />
   <link rel="icon" type="image/png" href="images/favicon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://xfeaso.com/" />
-  <meta property="og:title" content="xFEASO — Cashflow Engine for Land Developers" />
-  <meta property="og:description" content="One sales rate. Whole programme. Transparent, macro-free Australian land subdivision feasibility in native Excel." />
-  <meta property="og:image" content="https://xfeaso.com/images/v42_summary.png" />
+  <meta property="og:title" content="xFEASO: Cashflow Engine for Land Developers" />
+  <meta property="og:description" content="A feasibility tool for Australian land subdivisions, in a normal Excel workbook." />
+  <meta property="og:image" content="https://xfeaso.com/images/preview_gantt.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="site.css?v=1.0" />
+  <link rel="stylesheet" href="site.css?v=1.1" />
 </head>
 <body>
 
@@ -26,7 +26,7 @@
   </a>
   <nav class="top-links" aria-label="Primary navigation">
     <a href="#numbers" class="hide-sm">Check numbers</a>
-    <a href="#timing" class="hide-sm">Critical path</a>
+    <a href="#timing" class="hide-sm">Timing</a>
     <a href="/support" class="hide-sm">Support</a>
     <a href="#access" class="top-cta">Get Early Access</a>
   </nav>
@@ -40,14 +40,14 @@
       <div class="hero-grid">
         <div>
           <div class="hero-badge-row">
-            <span class="hero-pill em">TEMPLATE v42 &middot; MACRO-FREE .XLSX</span>
+            <span class="hero-pill em">EXCEL ADD-IN &middot; TEMPLATE v42</span>
             <span class="hero-pill">BUILT IN BRISBANE</span>
           </div>
-          <h1>One sales rate.<br><span class="hl">Whole programme.</span><br>Pure Excel.</h1>
-          <p class="hero-sub">xFEASO gives Australian land developers Estate Master-level depth inside a normal, auditable Excel workbook &mdash; from a 20-lot infill to multi-decade masterplanned communities. No macros. No black box. No data leaving your machine.</p>
+          <h1>Cashflow Engine for <span class="hl">Land Developers</span></h1>
+          <p class="hero-sub">xFEASO is a feasibility tool for Australian land subdivisions, from cooking up a quick 20-lot infill to modelling masterplanned communities spanning decades over multiple acquisition tranches. It lives in a normal Excel workbook with no macros, and every result in it is a formula you can click on.</p>
           <div class="btn-row">
             <a class="btn btn-green" href="#access">Get Early Access</a>
-            <a class="btn btn-outline" href="downloads/AU_Land_Feaso_Template_v42.xlsx" download>Download Template (v42)</a>
+            <a class="btn btn-outline" href="#numbers">Check the numbers</a>
           </div>
           <div class="hero-proof">
             <div>
@@ -65,11 +65,11 @@
           </div>
         </div>
 
-        <!-- 3D ISOMETRIC EXCEL ENGINE + LIVE SALES RATE LOOP -->
+        <!-- 3D ISOMETRIC EXCEL ENGINE + LIVE SLIDERS -->
         <div class="engine-card" aria-label="Interactive 3D Excel Engine demonstration">
           <div class="engine-top">
-            <span><span class="engine-dot"></span>LIVE ENGINE &middot; CURLY CREEK (3,120 LOTS)</span>
-            <span>NO MACROS</span>
+            <span><span class="engine-dot"></span>LIVE DEMO &middot; 1,200 LOTS &middot; 12 STAGES</span>
+            <span>PURE EXCEL</span>
           </div>
 
           <div class="iso-stage">
@@ -104,39 +104,48 @@
               <div class="iso-layer iso-l4">
                 <div class="iso-tag" style="color:#107C41;">xFEASO Summary &middot; Auditable</div>
                 <div class="iso-l4-kpi">
-                  <div class="iso-l4-box"><span>Equity IRR</span><strong class="em" id="iso-l4-irr">20.6%</strong></div>
-                  <div class="iso-l4-box"><span>Last Settle</span><strong id="iso-l4-end">M118</strong></div>
+                  <div class="iso-l4-box"><span>Equity IRR</span><strong class="em" id="iso-l4-irr">21.2%</strong></div>
+                  <div class="iso-l4-box"><span>Last Settle</span><strong id="iso-l4-end">M110</strong></div>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="engine-ctrl">
-            <div class="ctrl-head">
-              <label for="sales-rate-slider" style="margin:0;color:#CBD5E1;">DRAG SALES RATE</label>
-              <span class="ctrl-rate" id="sim-rate">16 lots/mth</span>
+            <div class="ctrl-group">
+              <div class="ctrl-head">
+                <label for="sales-rate-slider" style="margin:0;color:#CBD5E1;">SALES RATE</label>
+                <span class="ctrl-rate" id="sim-rate">12 lots/mth</span>
+              </div>
+              <input id="sales-rate-slider" class="rate-slider" type="range" min="5" max="20" step="1" value="12" aria-label="Sales rate lots per month" />
             </div>
-            <input id="sales-rate-slider" class="rate-slider" type="range" min="10" max="24" step="1" value="16" aria-label="Sales rate lots per month" />
+            <div class="ctrl-group">
+              <div class="ctrl-head">
+                <label for="civil-period-slider" style="margin:0;color:#CBD5E1;">CIVIL CONSTRUCTION PERIOD</label>
+                <span class="ctrl-rate" id="sim-civil">9 months</span>
+              </div>
+              <input id="civil-period-slider" class="rate-slider" type="range" min="6" max="14" step="1" value="9" aria-label="Civil construction period in months" />
+            </div>
             <div class="ctrl-kpis">
-              <div class="ctrl-kpi"><span>Final Settle</span><strong id="sim-settle">M118 (Nov-36)</strong></div>
-              <div class="ctrl-kpi"><span>Peak Debt</span><strong id="sim-debt">$104.2M</strong></div>
-              <div class="ctrl-kpi"><span>Dev Margin</span><strong id="sim-margin" class="em">33.5%</strong></div>
-              <div class="ctrl-kpi"><span>Equity IRR</span><strong id="sim-irr" class="em">20.6%</strong></div>
+              <div class="ctrl-kpi"><span>Final Settle</span><strong id="sim-settle">M110 (Mar 36)</strong></div>
+              <div class="ctrl-kpi"><span>Peak Debt</span><strong id="sim-debt">$48.5M</strong></div>
+              <div class="ctrl-kpi"><span>Dev Margin</span><strong id="sim-margin" class="em">25.4%</strong></div>
+              <div class="ctrl-kpi"><span>Equity IRR</span><strong id="sim-irr" class="em">21.2%</strong></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- CRISP v42 WORKBOOK SHOWCASE -->
+      <!-- CURLY CREEK GANTT + DOCKED SIDEBAR SHOWCASE -->
       <figure class="hero-shot-wrap">
         <div class="shot-bar">
-          <span>AU_LAND_FEASO_TEMPLATE_V42.XLSX &mdash; EXECUTIVE SUMMARY</span>
+          <span>CURLY CREEK (DEMO ESTATE) &middot; GANTT &amp; xFEASO SIDEBAR</span>
           <span>CLICK TO ZOOM &#10530;</span>
         </div>
-        <button class="shot-btn" type="button" aria-label="Enlarge Executive Summary screenshot">
-          <img src="images/v42_summary.png" alt="xFEASO v42 Executive Summary sheet showing board-ready revenue, costs, performance indicators, and funding summary." />
+        <button class="shot-btn" type="button" aria-label="Enlarge the Gantt screenshot">
+          <img src="images/preview_gantt.webp" alt="An xFEASO workbook open in Excel. A Gantt chart shows costs and revenue for each stage by month, with the xFEASO panel on the right." />
         </button>
-        <figcaption>Opens cleanly in standard Excel with zero add-in required &mdash; lenders, valuers, and JV partners can click any cell to verify the maths.</figcaption>
+        <figcaption>The Gantt tab for Curly Creek, the demo estate I use throughout this page: 3,120 lots over 15 stages. The panel on the right is xFEASO. The rest is just Excel.</figcaption>
       </figure>
     </div>
   </section>
@@ -145,20 +154,21 @@
   <section id="why" class="sheet">
     <div class="wrap founder">
       <figure>
-        <div class="photo"><img src="images/founder.webp" alt="Nimai Hawkins, founder of xFEASO" /></div>
-        <figcaption class="founder-cap"><strong>Nimai Hawkins</strong>Brisbane, QLD &middot; 13+ yrs land development</figcaption>
+        <div class="photo"><img src="images/founder.webp" alt="Nimai Hawkins" loading="lazy" /></div>
+        <figcaption class="founder-cap"><strong>Nimai Hawkins</strong>Land developer, Brisbane</figcaption>
       </figure>
       <div>
         <span class="kicker">Why I built it</span>
-        <h2>Built by a land developer, not a SaaS committee.</h2>
-        <p class="lead">I&rsquo;ve spent over 13 years developing land in Victoria and Queensland, for private developers and state government. Most software underestimates how complex a masterplanned community really is:</p>
+        <h2>Why I built it</h2>
+        <p class="lead">I&rsquo;ve spent more than 13 years developing land in Victoria and Queensland, for private developers and for state government. Most people underestimate how complex a masterplanned community is, and in my experience the tools available don&rsquo;t accurately reflect the variables:</p>
         <ul>
-          <li>Finance that changes stage by stage, across land, construction, and corporate debt.</li>
-          <li>Sub-stages, where one civil construction package feeds several revenue stages.</li>
-          <li>Multiple land parcels with different GST treatments inside the same project.</li>
-          <li>Delivery programmes driven dynamically by sales rates &mdash; not manual links.</li>
+          <li>Finance that changes from stage to stage, across land, construction and corporate debt.</li>
+          <li>Sub-stages, where one civil construction package is split into several revenue stages.</li>
+          <li>More than one GST treatment in the same project.</li>
+          <li>Delivery programmes driven by sales rates.</li>
         </ul>
-        <p>I&rsquo;m accredited in Estate Master, and I used to handle all of this in extra tabs bolted onto the side. <strong>xFEASO builds it cleanly into one transparent workbook</strong> &mdash; and works seamlessly with AI so engineer cost updates and lot schedules drop right in without touching a formula.</p>
+        <p>I&rsquo;m accredited in Estate Master, and I was handling most of this in extra tabs bolted onto it. xFEASO builds it into the one workbook.</p>
+        <p>It also works with AI. When your engineers send through a new cost estimate, AI can update the cashflow model with it. It can populate your lot details too, so you&rsquo;re not typing them in one by one.</p>
       </div>
     </div>
   </section>
@@ -166,9 +176,9 @@
   <!-- ==================== INTERACTIVE FX FORMULA BAR ==================== -->
   <section id="numbers" class="sheet sheet-tinted">
     <div class="wrap">
-      <span class="kicker">Glass-box transparency</span>
-      <h2>Check every number yourself.</h2>
-      <p class="lead" style="margin-bottom:24px;">Click any line in the Curly Creek summary below. The formula bar shows how the number is calculated &mdash; in Excel, you see the live native formula.</p>
+      <span class="kicker">Transparency</span>
+      <h2>Check the numbers</h2>
+      <p class="lead" style="margin-bottom:24px;">This is the summary for Curly Creek. Click any line and the bar at the top tells you where the number comes from. In the workbook you&rsquo;d see the actual Excel formula.</p>
 
       <div class="book">
         <div class="fx" aria-live="polite">
@@ -177,57 +187,58 @@
           <div class="fx-out" id="fx-out">Profit divided by total costs including selling costs: $406,564,521 / ($1,152,991,311 + $61,355,332) = 33.48%</div>
         </div>
         <table class="rep">
-          <caption>Curly Creek &mdash; Base Case <span>Demo masterplanned project &middot; 3,120 lots + 4 superlots &middot; 15 stages &middot; Margin Scheme</span></caption>
+          <caption>Curly Creek, base case <span>Demo project. 3,120 lots and 4 superlots, 15 stages, margin scheme.</span></caption>
           <tbody>
             <tr class="band"><th scope="col">Revenue</th><th scope="col">Total</th><th scope="col" class="lot">Per lot</th></tr>
             <tr data-fx="3,120 lots averaging $551,352, plus 4 superlots averaging $14,345,801"><th scope="row"><button type="button">Gross sales revenue (inc GST)</button></th><td>$1,777,602,280</td><td class="lot">$569,015</td></tr>
-            <tr class="neg" data-fx="3.5% of residential sales ($1,720,219,077) + 2.0% of superlot sales ($57,383,203)"><th scope="row"><button type="button">Less selling costs</button></th><td>($61,355,332)</td><td class="lot">($19,640)</td></tr>
-            <tr class="neg" data-fx="GST payable under the margin scheme. Each of the 3 land parcels carries its own GST treatment."><th scope="row"><button type="button">Less GST paid on revenue</button></th><td>($156,691,116)</td><td class="lot">($50,157)</td></tr>
+            <tr class="neg" data-fx="3.5% of residential sales ($1,720,219,077) plus 2.0% of superlot sales ($57,383,203)"><th scope="row"><button type="button">Less selling costs</button></th><td>($61,355,332)</td><td class="lot">($19,640)</td></tr>
+            <tr class="neg" data-fx="GST payable on sales under the margin scheme. Each of the three land parcels has its own GST treatment."><th scope="row"><button type="button">Less GST paid on revenue</button></th><td>($156,691,116)</td><td class="lot">($50,157)</td></tr>
             <tr class="sum" data-fx="$1,777,602,280 - $61,355,332 - $156,691,116 = $1,559,555,832"><th scope="row"><button type="button">Total revenue after GST</button></th><td>$1,559,555,832</td><td class="lot">$499,218</td></tr>
 
             <tr class="band"><th scope="col">Costs</th><th></th><th class="lot"></th></tr>
-            <tr data-fx="Purchase price across 3 acquisition parcels (18.9% of total costs)."><th scope="row"><button type="button">Land purchase</button></th><td>$218,000,000</td><td class="lot">$69,782</td></tr>
-            <tr data-fx="State transfer duty &amp; acquisition costs (1.4% of total costs)."><th scope="row"><button type="button">Land acquisition costs</button></th><td>$15,776,405</td><td class="lot">$5,050</td></tr>
-            <tr data-fx="Global fees of $7,361,604 + stage-linked consultant schedules."><th scope="row"><button type="button">Professional fees</button></th><td>$45,467,320</td><td class="lot">$14,554</td></tr>
-            <tr data-fx="Global trunk works of $75,173,128 + stage civil &amp; landscaping (50.2% of costs)."><th scope="row"><button type="button">Civil and landscaping</button></th><td>$578,852,255</td><td class="lot">$185,292</td></tr>
-            <tr data-fx="5.0% of civil and landscaping: $578,852,255 &times; 5% = $28,942,613"><th scope="row"><button type="button">Contingency</button></th><td>$28,942,613</td><td class="lot">$9,265</td></tr>
-            <tr data-fx="Global charges of $8,512,752 + stage infrastructure &amp; ICP credits."><th scope="row"><button type="button">Statutory fees</button></th><td>$187,878,938</td><td class="lot">$60,141</td></tr>
-            <tr data-fx="Marketing ($43,800,740) + diminishing land tax &amp; council rates ($9,981,027)."><th scope="row"><button type="button">Marketing and holding</button></th><td>$53,781,767</td><td class="lot">$17,216</td></tr>
-            <tr data-fx="Interest ($23,842,014) + finance fees ($450,000). Simultaneous peak debt: $104,174,665."><th scope="row"><button type="button">Interest and finance fees</button></th><td>$24,292,014</td><td class="lot">$7,776</td></tr>
-            <tr class="sum" data-fx="SUM of the 8 cost categories above (selling commissions netted against revenue)."><th scope="row"><button type="button">Total costs</button></th><td>$1,152,991,311</td><td class="lot">$369,075</td></tr>
+            <tr data-fx="Purchase price across three parcels. This is 18.9% of total costs."><th scope="row"><button type="button">Land purchase</button></th><td>$218,000,000</td><td class="lot">$69,782</td></tr>
+            <tr data-fx="Costs of buying the land, on top of the purchase price. 1.4% of total costs."><th scope="row"><button type="button">Land acquisition costs</button></th><td>$15,776,405</td><td class="lot">$5,050</td></tr>
+            <tr data-fx="Whole-of-project fees of $7,361,604, with the rest charged stage by stage"><th scope="row"><button type="button">Professional fees</button></th><td>$45,467,320</td><td class="lot">$14,554</td></tr>
+            <tr data-fx="Whole-of-project works of $75,173,128, with the rest charged stage by stage. Half of total costs."><th scope="row"><button type="button">Civil and landscaping</button></th><td>$578,852,255</td><td class="lot">$185,292</td></tr>
+            <tr data-fx="Equal to 5% of civil and landscaping: $578,852,255 x 5% = $28,942,613"><th scope="row"><button type="button">Contingency</button></th><td>$28,942,613</td><td class="lot">$9,265</td></tr>
+            <tr data-fx="Whole-of-project charges of $8,512,752, with the rest falling due stage by stage"><th scope="row"><button type="button">Statutory fees</button></th><td>$187,878,938</td><td class="lot">$60,141</td></tr>
+            <tr data-fx="Marketing of $43,800,740 plus land holding costs of $9,981,027"><th scope="row"><button type="button">Marketing and holding</button></th><td>$53,781,767</td><td class="lot">$17,216</td></tr>
+            <tr data-fx="Interest of $23,842,014 plus finance fees of $450,000. Debt peaks at $104,174,665."><th scope="row"><button type="button">Interest and finance fees</button></th><td>$24,292,014</td><td class="lot">$7,776</td></tr>
+            <tr class="sum" data-fx="The sum of the eight cost lines above. Selling costs are taken off revenue instead."><th scope="row"><button type="button">Total costs</button></th><td>$1,152,991,311</td><td class="lot">$369,075</td></tr>
 
-            <tr class="band"><th scope="col">Performance Indicators</th><th></th><th class="lot"></th></tr>
+            <tr class="band"><th scope="col">Result</th><th></th><th class="lot"></th></tr>
             <tr class="sum" data-fx="$1,559,555,832 - $1,152,991,311 = $406,564,521"><th scope="row"><button type="button">Net development profit</button></th><td>$406,564,521</td><td class="lot">$130,142</td></tr>
             <tr class="on" data-fx="Profit divided by total costs including selling costs: $406,564,521 / ($1,152,991,311 + $61,355,332) = 33.48%"><th scope="row"><button type="button">Development margin</button></th><td>33.48%</td><td class="lot"></td></tr>
-            <tr data-fx="Annual nominal return on developer equity computed from monthly equity cashflows."><th scope="row"><button type="button">Equity IRR</button></th><td>20.60%</td><td class="lot"></td></tr>
-            <tr data-fx="Secant RLV solver: land price producing exactly 20.0% margin with duty, GST &amp; interest recalculated."><th scope="row"><button type="button">Residual land value at 20% margin (ex GST)</button></th><td>$339,899,976</td><td class="lot">$108,803</td></tr>
+            <tr data-fx="Annual return on the developer's equity, worked out from the monthly equity cash flows"><th scope="row"><button type="button">Equity IRR</button></th><td>20.60%</td><td class="lot"></td></tr>
+            <tr data-fx="The land price that brings the margin down to exactly 20.0%, with duty, GST and finance all recalculated"><th scope="row"><button type="button">Residual land value at 20% margin (ex GST)</button></th><td>$339,899,976</td><td class="lot">$108,803</td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="rlv-strip">
         <div>
-          <span class="kicker">One-click solver</span>
-          <h3>Residual Land Value</h3>
+          <span class="kicker">RLV solver</span>
+          <h3>Residual land value</h3>
         </div>
-        <p style="margin:0;">Curly Creek is entered at <strong>$218.0M</strong> (33.5% margin). At a <strong>20% target margin</strong>, you could pay up to <strong>$339.9M</strong>. Changing land price shifts transfer duty, GST, and interest &mdash; xFEASO&rsquo;s secant solver reruns the whole model until it lands cleanly on your target.</p>
+        <p style="margin:0;">This tells you the most you can pay for the land. It&rsquo;s in this model at $218.0M and it makes a 33.5% margin. At a 20% target margin, you could pay up to $339.9M. It&rsquo;s one button. Paying more for land changes your duty, GST and interest too, so it reruns the whole model until the margin lands on your target.</p>
       </div>
     </div>
   </section>
 
-  <!-- ==================== TIMING + LIVE CRITICAL PATH LOOP ==================== -->
+  <!-- ==================== TIMING + CRITICAL PATH ==================== -->
   <section id="timing" class="sheet">
     <div class="wrap">
       <div class="timing-grid">
         <div>
-          <span class="kicker">Critical path engine</span>
-          <h2>Timing driven by sales rates.</h2>
-          <p class="lead">Change one sales rate and the entire cashflow moves with it. xFEASO detects what is actually holding up every stage &mdash; sales, QPS equity nexus, construction, DA approval, or rolling precincts &mdash; and links costs, revenue, and debt directly to those milestones.</p>
+          <span class="kicker">Critical path</span>
+          <h2>Timing driven by sales rates</h2>
+          <p class="lead">Curly Creek sells 16 lots a month. Cutting a month off construction brings the last settlement forward by one month. Selling two more lots a month brings it forward by about 22 months.</p>
+          <p style="margin-top:12px;">The Critical Path tab works out what&rsquo;s holding each stage up: sales, presale hurdles, construction or approvals. Costs, revenue and debt can all follow those dates, so when the sales rate changes the cashflow moves with it.</p>
         </div>
 
-        <div class="cp-loop" aria-label="Animated Critical Path Cascade loop">
+        <div class="cp-loop" aria-label="Animated Critical Path example">
           <div class="cp-loop-hdr">
-            <span id="cp-loop-label">Base Case: 15 lots/mth &middot; Global Mode</span>
+            <span id="cp-loop-label">Base Case: 12 lots/mth &middot; Global Mode</span>
             <span>AUTO-LOOP</span>
           </div>
           <div class="cp-stage">
@@ -252,39 +263,33 @@
           </div>
           <div class="cp-cycle-note">
             <span>QPS Equity Nexus: Auto</span>
-            <strong id="cp-loop-end">Final Settle: M118</strong>
+            <strong id="cp-loop-end">Final Settle: M110</strong>
           </div>
         </div>
       </div>
 
+      <figure style="margin-bottom:24px;">
+        <div class="shot-bar"><span>CRITICAL PATH TAB &middot; GLOBAL &amp; STAGE ASSUMPTIONS</span><span>CLICK TO ZOOM &#10530;</span></div>
+        <button class="shot-btn" type="button" aria-label="Enlarge the Critical Path screenshot">
+          <img src="images/preview_cp.webp" alt="The Critical Path tab, with global assumptions at the top left, a programme summary beside them and a table of assumptions for all 15 stages." loading="lazy" />
+        </button>
+        <figcaption>Yellow cells are inputs. Green cells follow the global setting until you type over them for a particular stage.</figcaption>
+      </figure>
+
       <div class="gallery-grid">
         <figure>
-          <div class="shot-bar"><span>CRITICAL PATH &mdash; PROGRAMME &amp; BOTTLENECKS</span><span>ZOOM &#10530;</span></div>
-          <button class="shot-btn" type="button" aria-label="Enlarge Critical Path screenshot">
-            <img src="images/v42_critical_path.png" alt="xFEASO Critical Path worksheet with global and detailed stage assumptions." loading="lazy" />
-          </button>
-          <figcaption>Basic (Global) or Detailed (By Year / By Stage) sales rates with Rolling Precinct support.</figcaption>
-        </figure>
-        <figure>
-          <div class="shot-bar"><span>SENSITIVITY &mdash; 3-COLOUR RISK HEATMAPS</span><span>ZOOM &#10530;</span></div>
+          <div class="shot-bar"><span>SENSITIVITY &middot; TWO-WAY STRESS TABLES</span><span>ZOOM &#10530;</span></div>
           <button class="shot-btn" type="button" aria-label="Enlarge Sensitivity screenshot">
-            <img src="images/v42_sensitivity.png" alt="xFEASO v42 Sensitivity sheet showing 3-colour coral-to-emerald risk heatmaps and Base Case box." loading="lazy" />
+            <img src="images/v42_sensitivity.png" alt="Two-way sensitivity stress tables for Development Margin and Net Profit." loading="lazy" />
           </button>
-          <figcaption>Instant two-way stress testing on Margin (%) and Net Profit ($M) with Base Case lock box.</figcaption>
+          <figcaption>Two-way stress tables for margin (%) and net profit ($M) around your live base case.</figcaption>
         </figure>
         <figure>
-          <div class="shot-bar"><span>PROJECT COSTS &mdash; LIVE ROLL-UP STRIP</span><span>ZOOM &#10530;</span></div>
+          <div class="shot-bar"><span>COSTS &middot; SPREADS &amp; ROLL-UP STRIP</span><span>ZOOM &#10530;</span></div>
           <button class="shot-btn" type="button" aria-label="Enlarge Costs screenshot">
-            <img src="images/v42_costs.png" alt="xFEASO v42 Costs sheet showing emerald section banners and live total cost roll-up strip." loading="lazy" />
+            <img src="images/v42_costs.png" alt="Project Costs sheet with section banners and total cost roll-up strip." loading="lazy" />
           </button>
-          <figcaption>M/Q/A/S/DS spread codes, N/S/R escalation, per-category GST basis, and ICP credit support.</figcaption>
-        </figure>
-        <figure>
-          <div class="shot-bar"><span>CASHFLOW &mdash; CATEGORY, GL &amp; LINE VIEWS</span><span>ZOOM &#10530;</span></div>
-          <button class="shot-btn" type="button" aria-label="Enlarge Cashflow screenshot">
-            <img src="images/v42_cashflow.png" alt="xFEASO v42 Consolidated Monthly Cashflow worksheet." loading="lazy" />
-          </button>
-          <figcaption>Switch between Category, GL, and Line-level monthly cashflows &mdash; or filter by stage.</figcaption>
+          <figcaption>Per-line monthly, quarterly, annual, S-curve or diminishing spreads, plus GST basis toggles by category.</figcaption>
         </figure>
       </div>
     </div>
@@ -294,39 +299,39 @@
   <section id="handles" class="sheet sheet-tinted">
     <div class="wrap handles">
       <div>
-        <span class="kicker">Built for subdivisions</span>
-        <h2>What it handles.</h2>
-        <p class="lead">Everything you normally bolt onto the side of a generic feaso tool &mdash; engineered cleanly inside one workbook.</p>
+        <span class="kicker">Scope</span>
+        <h2>What it handles</h2>
       </div>
       <dl>
-        <div><dt>Staging &amp; Precincts</dt><dd>Up to 50 stages, 50 superlots, and Rolling Precincts across a 1&ndash;20 year monthly horizon.</dd></div>
-        <div><dt>5,000-Lot Schedule</dt><dd>Filterable live lot table by Stage, Sub-Stage, and Status with permanent live sync to Revenue.</dd></div>
-        <div><dt>Multi-Parcel Land</dt><dd>Up to 8 acquisition parcels, each with its own GST treatment (Margin Scheme, Full GST, Going Concern).</dd></div>
-        <div><dt>Duty, Tax &amp; Rates</dt><dd>All AU state &amp; territory transfer duty tables, company land tax, and LGA council rate defaults &mdash; diminishing as lots settle.</dd></div>
-        <div><dt>20 Debt Facilities</dt><dd>Land, construction, and corporate loans sized on LCR/LVR/Fixed limits, QPS equity nexus, and refinancing.</dd></div>
-        <div><dt>JV &amp; Landowner PDA</dt><dd>Toggle between a 2-Party Equity IRR Waterfall and a Landowner PDA with live $0 reconciliation checks.</dd></div>
-        <div><dt>Feasibility &rarr; Live</dt><dd>Switch modes (DF &harr; DM) inside the same file: Lock Budget, Smart CSV Actuals Importer (Xero/MYOB/Jobpac), and Cost Report.</dd></div>
-        <div><dt>12 Live Health Checks</dt><dd>Continuous audit confirming debt repayment, equity reconciliation, GST parity, and full stage allocation.</dd></div>
+        <div><dt>Staging</dt><dd>Up to 50 stages and 50 superlots, including rolling precincts, over 1 to 20 years month by month.</dd></div>
+        <div><dt>Lots</dt><dd>A schedule of up to 5,000 individual lots. Revenue can run straight off it or off stage averages.</dd></div>
+        <div><dt>Land</dt><dd>One purchase or several parcels, each with its own GST treatment: margin scheme, full GST or going concern.</dd></div>
+        <div><dt>Duty and land tax</dt><dd>Rate tables for every state and territory, plus LGA council rate defaults that diminish as lots settle.</dd></div>
+        <div><dt>Debt</dt><dd>Up to 20 facilities across land, construction and corporate debt, sized on cost and value, with presale hurdles and refinancing.</dd></div>
+        <div><dt>JV and PDA</dt><dd>Switch between a two-party equity waterfall and a landowner PDA, with live reconciliation checks.</dd></div>
+        <div><dt>Bonds</dt><dd>Council maintenance bonds, going out and coming back.</dd></div>
+        <div><dt>Delivery</dt><dd>Once the project is live, switch modes in the same workbook. Lock the budget, bring in actuals and track cost to complete.</dd></div>
+        <div><dt>Checking itself</dt><dd>Twelve checks run all the time, including that debt is repaid, equity reconciles and costs are fully allocated across stages.</dd></div>
       </dl>
     </div>
   </section>
 
-  <!-- ==================== AI ANIMATED LOOP ==================== -->
+  <!-- ==================== AI UPDATES ==================== -->
   <section id="ai" class="sheet">
     <div class="wrap ai-grid">
       <div>
-        <span class="kicker">AI-ready data contract</span>
-        <h2>Update with AI. Keep the maths in Excel.</h2>
-        <p class="lead">Retyping a 60-line civil OPC or QS schedule is slow and error-prone. AI is brilliant at parsing PDFs &mdash; as long as it never touches your Excel formulas.</p>
+        <span class="kicker">AI workflow</span>
+        <h2>Updating your model with AI</h2>
+        <p class="lead">Retyping a cost estimate or lot schedule into a feaso is slow and it&rsquo;s easy to get wrong. AI is good at that job, as long as it stays away from your formulas.</p>
         <ol>
-          <li><strong>Export</strong> your deal inputs as a clean, versioned <code>deal.json</code> file (Schema v1.10).</li>
-          <li><strong>Drop</strong> it into Claude, ChatGPT, or Gemini alongside your new engineer cost estimate, lot table, or lender term sheet.</li>
-          <li><strong>Review</strong> the live Pre-Import Diff inside xFEASO and approve every change before a single cell updates.</li>
+          <li>Export the project&rsquo;s inputs from xFEASO as a small text file.</li>
+          <li>Give that file and the new cost estimate, lot details or term sheet to Claude, Gemini or whatever you use, and ask it to update the inputs.</li>
+          <li>Load the file back in. xFEASO shows you what changed before anything goes into the workbook.</li>
         </ol>
-        <p>Your formulas stay untouched, your data stays on your computer, and our round-trip parity suite ensures identical numbers across template upgrades.</p>
+        <p>The AI only ever sees inputs. The maths stays in Excel, and you approve the changes. If you&rsquo;d rather type it in yourself, that works too.</p>
       </div>
 
-      <div class="ai-loop" aria-label="Animated AI-to-Excel workflow demonstration">
+      <div class="ai-loop" aria-label="AI to Excel workflow example">
         <div class="ai-steps-bar">
           <button class="ai-step-tab active" type="button">1. PDF</button>
           <button class="ai-step-tab" type="button">2. JSON</button>
@@ -335,8 +340,8 @@
         </div>
         <div class="ai-stage">
           <div class="ai-panel active">
-            <h3 style="margin-bottom:6px;">Engineer Civil OPC Received</h3>
-            <p class="lead" style="font-size:0.9rem;">Drop <code>Stage4_Civil_OPC_RevC.pdf</code> + your exported <code>deal.json</code> into any AI assistant with the 1-click xFEASO AI Import Prompt.</p>
+            <h3 style="margin-bottom:6px;">Engineer cost estimate received</h3>
+            <p class="lead" style="font-size:0.9rem;">Drop <code>Stage4_Civil_OPC_RevC.pdf</code> and your exported JSON file into any AI assistant with the built-in prompt.</p>
             <div class="ai-code">
               <span class="k">&gt; Prompt:</span> Update Stage 4 earthworks,<br>
               roads &amp; drainage to match Rev C.<br>
@@ -344,7 +349,7 @@
             </div>
           </div>
           <div class="ai-panel">
-            <h3 style="margin-bottom:6px;">Structured Deal JSON (v1.10)</h3>
+            <h3 style="margin-bottom:6px;">Updated input file</h3>
             <div class="ai-code">
               {<br>
               &nbsp;&nbsp;<span class="k">"stage"</span>: <span class="n">4</span>,<br>
@@ -355,18 +360,18 @@
             </div>
           </div>
           <div class="ai-panel">
-            <h3 style="margin-bottom:6px;">Pre-Import Diff Review</h3>
+            <h3 style="margin-bottom:6px;">Review changes first</h3>
             <div class="ai-diff-row"><span>Stage 4 Earthworks</span><span class="mono">$1.42M &rarr; <strong>$1.58M</strong></span></div>
             <div class="ai-diff-row"><span>Stage 4 Roads &amp; Kerb</span><span class="mono">$1.95M &rarr; <strong>$2.04M</strong></span></div>
             <div class="ai-diff-row"><span>Validation Check</span><span style="color:#107C41;font-weight:700;">0 ERRORS</span></div>
           </div>
           <div class="ai-panel">
-            <h3 style="margin-bottom:6px;">Loaded Into Workbook</h3>
+            <h3 style="margin-bottom:6px;">Loaded into Excel</h3>
             <div class="ai-ok-box">
-              &#10003; Imported cleanly in 5.8s<br>
-              <span style="font-weight:400;font-size:0.82rem;">0 formulas overwritten &middot; 12/12 Model Health OK &middot; KPIs recalculated</span>
+              &#10003; Curly Creek loaded back in 5.8s<br>
+              <span style="font-weight:400;font-size:0.82rem;">Formulas untouched &middot; Health checks OK</span>
             </div>
-            <img src="images/preview_sidebar.webp" alt="xFEASO sidebar showing imported deal KPIs" style="margin-top:10px;border:1px solid #D3DAD6;max-height:110px;object-fit:cover;object-position:top;width:100%;" loading="lazy" />
+            <img src="images/preview_sidebar.webp" alt="The xFEASO panel showing key metrics for Curly Creek and the message: Imported Curly_Creek_VIC_Deal_v2.json cleanly in 5.8s." style="margin-top:10px;border:1px solid #D3DAD6;max-height:110px;object-fit:cover;object-position:top;width:100%;" loading="lazy" />
           </div>
         </div>
       </div>
@@ -376,55 +381,55 @@
   <!-- ==================== COMPARISON ==================== -->
   <section id="compare" class="sheet sheet-tinted">
     <div class="wrap">
-      <span class="kicker">Why developers switch</span>
-      <h2>How it compares.</h2>
+      <span class="kicker">Comparison</span>
+      <h2>How it compares</h2>
       <div class="scroll" tabindex="0" role="region" aria-label="Comparison table">
         <table class="cmp">
           <thead>
             <tr>
               <td></td>
               <th scope="col" class="x">xFEASO</th>
-              <th scope="col">Desktop Software</th>
-              <th scope="col">Cloud SaaS Tools</th>
+              <th scope="col">Desktop software</th>
+              <th scope="col">Your own spreadsheet</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Auditing a number</th>
-              <td class="x">Click the cell &mdash; pure Excel formula</td>
-              <td>Closed black box inside the app</td>
-              <td>Locked in browser; PDF export only</td>
+              <th scope="row">Checking a number</th>
+              <td class="x">Click the cell</td>
+              <td>The calculation happens inside the software</td>
+              <td>You can, if you know who built it</td>
             </tr>
             <tr>
-              <th scope="row">Sharing with lenders</th>
-              <td class="x">Send the .xlsx &mdash; opens with no add-in</td>
-              <td>Requires viewer/licence or static export</td>
-              <td>Requires account or read-only link</td>
+              <th scope="row">Sharing it</th>
+              <td class="x">They open it in Excel</td>
+              <td>People need the software, or you send an export</td>
+              <td>Easy to send, harder to explain</td>
             </tr>
             <tr>
-              <th scope="row">Sales-rate Critical Path</th>
-              <td class="x">Built-in (Global / By Year / By Stage / Precincts)</td>
-              <td>Manual links across dates</td>
-              <td>Usually basic linear timing</td>
+              <th scope="row">Funding by stage</th>
+              <td class="x">Built in, up to 20 facilities</td>
+              <td>Often ends up in extra tabs</td>
+              <td>Depends who built it</td>
             </tr>
             <tr>
-              <th scope="row">Data privacy</th>
-              <td class="x">100% local on your drive / SharePoint</td>
-              <td>Local desktop file</td>
-              <td>Stored on vendor cloud servers</td>
+              <th scope="row">Macros and installs</th>
+              <td class="x">No macros, just an Excel add-in for the panel</td>
+              <td>Often needs a desktop install</td>
+              <td>Often relies on macros</td>
             </tr>
             <tr>
-              <th scope="row">Feasibility &rarr; Delivery</th>
-              <td class="x">DF &amp; DM modes in the same workbook</td>
-              <td>Often a separate paid module</td>
-              <td>Often limited live actuals</td>
+              <th scope="row">Going from feaso to delivery</th>
+              <td class="x">Same workbook</td>
+              <td>Often a separate product</td>
+              <td>Usually a rebuild</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="not-box">
         <h3 style="margin-bottom:4px;">When it&rsquo;s the wrong tool</h3>
-        <p style="margin:0;color:var(--soft);">xFEASO is purpose-built for Australian residential land subdivisions. If you&rsquo;re modelling a high-rise apartment tower, office building, or hotel, choose a built-form tool designed for that asset class.</p>
+        <p style="margin:0;color:var(--soft);">xFEASO is for land subdivision. If you&rsquo;re doing an apartment tower, an office or a hotel, use something built for that.</p>
       </div>
     </div>
   </section>
@@ -434,15 +439,15 @@
     <div class="wrap access">
       <div>
         <span class="kicker">Early access</span>
-        <h2>Try xFEASO on a real deal.</h2>
-        <p class="lead">xFEASO is in early access with Australian land developers, development managers, and property advisors. Tell me what you&rsquo;re working on and I&rsquo;ll send the add-in setup and walk you through your first model.</p>
+        <h2>Get early access</h2>
+        <p class="lead">xFEASO is in early access with Australian developers, development managers and advisors. Tell me a bit about what you&rsquo;re working on and I&rsquo;ll get in touch to walk you through it.</p>
         <div class="qa">
           <h3>Do I need to install anything?</h3>
-          <p>Just Excel. The sidebar is a lightweight Office add-in (coming soon to Microsoft AppSource), and the workbook is a normal macro-free <code>.xlsx</code> file.</p>
-          <h3>Does everyone I send the model to need xFEASO?</h3>
-          <p>No. Banks, valuers, and JV partners open the workbook cleanly in Excel and audit every formula directly.</p>
+          <p>You need Excel. The panel is an add-in that opens inside it, and the workbook is a normal <code>.xlsx</code> file.</p>
+          <h3>Does everyone I send it to need xFEASO?</h3>
+          <p>No. Anyone with Excel can open the workbook and follow the formulas.</p>
           <h3>Where do my numbers live?</h3>
-          <p>Strictly inside your own files, on your own drive or SharePoint. Zero telemetry, zero external storage.</p>
+          <p>In your own files, on your own drive or SharePoint.</p>
         </div>
       </div>
 
@@ -462,7 +467,7 @@
           </select>
         </label>
         <label>What are you working on? <small>(optional)</small><textarea name="notes"></textarea></label>
-        <button class="btn btn-green" type="submit">Get Early Access</button>
+        <button class="btn btn-green" type="submit">Get early access</button>
         <p id="status" role="status"></p>
       </form>
     </div>
@@ -472,23 +477,22 @@
 
 <footer>
   <div class="wrap foot">
-    <a href="#cover"><img src="images/xfeaso-header.png" alt="xFEASO" /></a>
+    <a href="#cover"><img src="images/xfeaso-header.png" alt="xFEASO, back to top" /></a>
     <div class="foot-links">
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms of Use</a>
       <a href="/support">Support</a>
-      <a href="downloads/AU_Land_Feaso_Template_v42.xlsx" download>Template v42</a>
     </div>
-    <span>&copy; 2026 xFEASO &middot; Made in Brisbane</span>
+    <span>&copy; 2026 xFEASO. Made in Brisbane.</span>
   </div>
 </footer>
 
 <!-- Pinned Bottom Excel Sheet-Tab Navigation Bar -->
-<nav class="tabs" aria-label="Page sections">
+<nav class="tabs" aria-label="Sections">
   <a class="exec" href="#cover" aria-current="true">Cover</a>
   <a class="cf" href="#why">Why I built it</a>
   <a class="inp" href="#numbers">The numbers</a>
-  <a class="inp" href="#timing">Critical path</a>
+  <a class="inp" href="#timing">Timing</a>
   <a class="fin" href="#handles">What it handles</a>
   <a class="fin" href="#ai">AI updates</a>
   <a class="cf" href="#compare">Compare</a>
@@ -496,10 +500,10 @@
 </nav>
 
 <dialog id="zoom" aria-label="Enlarged screenshot">
-  <button class="btn btn-primary" type="button">Close &times;</button>
+  <button class="btn btn-primary" type="button">Close</button>
   <div class="dlg-inner"><img alt="" /></div>
 </dialog>
 
-<script src="site.js?v=1.0"></script>
+<script src="site.js?v=1.1"></script>
 </body>
 </html>

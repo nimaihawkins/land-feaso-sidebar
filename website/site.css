@@ -1,6 +1,6 @@
 /* ==========================================================================
-   xFEASO.com — Architectural Spreadsheet Design System (v1.0)
-   Palette matched to AU_Land_Feaso_Template_v42.xlsx
+   xFEASO.com: Architectural Spreadsheet Design System (v1.1)
+   Palette matched to template v42
    ========================================================================== */
 :root {
   --ink: #1B2420;
@@ -170,9 +170,9 @@ code {
 @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
 
 .iso-stage {
-  height: 278px; position: relative; perspective: 1100px;
+  height: 248px; position: relative; perspective: 1100px;
   display: flex; align-items: center; justify-content: center;
-  margin: 6px 0 8px;
+  margin: 4px 0 6px;
 }
 .iso-stack {
   width: 280px; height: 180px; position: relative;
@@ -258,8 +258,9 @@ code {
 .engine-ctrl {
   position: relative; z-index: 2;
   background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
-  padding: 11px 12px; display: grid; gap: 8px;
+  padding: 10px 12px; display: grid; gap: 8px;
 }
+.ctrl-group { display: grid; gap: 4px; }
 .ctrl-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   font-family: var(--font-mono); font-size: 0.78rem;
