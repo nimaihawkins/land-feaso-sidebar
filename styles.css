@@ -418,6 +418,40 @@ html, body {
 .jv-tbl th:first-child, .jv-tbl td:first-child { text-align: left; color: var(--muted); }
 .jv-tbl td { text-align: right; padding: 4px 2px; border-bottom: 1px solid #ecece8; font-weight: 600; }
 .jv-tbl tr:last-child td { border-bottom: none; }
+
+/* v0.28 Blank-Workbook Welcome View (AppSource Policy 1100.4) */
+.welcome-view {
+  background: var(--surface); border: 1.5px solid var(--ink); border-radius: 8px;
+  padding: 16px 14px; display: flex; flex-direction: column; gap: 11px;
+}
+.welcome-badge {
+  display: inline-flex; align-self: flex-start; font-family: var(--font-mono);
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  background: var(--excel-soft); color: var(--excel); border: 1px solid #86efac;
+  padding: 2px 7px; border-radius: 999px;
+}
+.welcome-title {
+  font-family: var(--font-brand); font-size: 18px; font-weight: 700;
+  color: var(--ink); line-height: 1.15; letter-spacing: 0.01em; margin: 0;
+}
+.welcome-copy { font-size: 11.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.welcome-actions { display: flex; flex-direction: column; gap: 6px; }
+.welcome-actions a.btn { text-decoration: none; text-align: center; }
+.welcome-steps {
+  margin: 0; padding-left: 16px; font-size: 11px; color: var(--ink); line-height: 1.45;
+  border-top: 1px solid var(--line); padding-top: 10px;
+}
+.welcome-steps li { margin-bottom: 4px; }
+.welcome-ftr {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px;
+}
+.welcome-ftr a { color: var(--excel); font-weight: 600; text-decoration: none; }
+.welcome-ftr a:hover { text-decoration: underline; }
+.snap-base-tag {
+  font-family: var(--font-mono); font-size: 8.5px; font-weight: 700;
+  background: #e2e8f0; color: #334155; padding: 1px 4px; border-radius: 3px; margin-left: 4px;
+}
 .csv-map-grid { display: grid; grid-template-columns: 72px 1fr; gap: 4px 6px; align-items: center; }
 .csv-map-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
 .csv-map-sel { height: 24px; font-size: 10.5px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); width: 100%; }

@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.27";
+const SIDEBAR_VERSION = "0.28";
 
 function parseTemplateVersion(rawTag) {
   const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
@@ -45,6 +45,8 @@ let isV35Cashflow = true;
 let isV36CfLayout = true;
 let isV39 = true;
 let isV40 = true;
+let isV42 = true;
+let isWelcomeMode = false;
 let pendingCsvData = null;
 let csvImportMode = "append";
 let currentCfView = "GL";
@@ -244,6 +246,7 @@ function wireUI() {
     $("import-modal")?.classList.add("hidden");
   });
   $("btn-top-export").addEventListener("click", () => exportDealJSON());
+  $("btn-welcome-retry")?.addEventListener("click", () => refreshDashboard());
   $("gst-pref-list").addEventListener("click", (e) => {
     const btn = e.target.closest(".seg-btn[data-gst-cat]");
     if (btn) applyCategoryGstBasis(btn.dataset.gstCat, btn.dataset.gstVal);
@@ -1603,11 +1606,33 @@ function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, c
   }
 }
 
+function showWelcomeMode(on) {
+  isWelcomeMode = Boolean(on);
+  $("welcome-view")?.classList.toggle("hidden", !isWelcomeMode);
+  $("workbook-main")?.classList.toggle("hidden", isWelcomeMode);
+  $("top-action-bar")?.classList.toggle("hidden", isWelcomeMode);
+  if (isWelcomeMode) {
+    $("active-tab-pill").textContent = "Start";
+    $("project-subtitle").textContent = "No xFEASO template detected";
+  }
+}
+
 async function refreshDashboard(silent = false) {
   if (!inExcel) return;
   try {
     await Excel.run(async (ctx) => {
       const wsActive = ctx.workbook.worksheets.getActiveWorksheet().load("id,name");
+      const probeSet = ctx.workbook.worksheets.getItemOrNullObject("Setup").load("isNullObject");
+      const probeSum = ctx.workbook.worksheets.getItemOrNullObject("Summary").load("isNullObject");
+      const probeC   = ctx.workbook.worksheets.getItemOrNullObject("Costs").load("isNullObject");
+      const probeR   = ctx.workbook.worksheets.getItemOrNullObject("Revenue").load("isNullObject");
+      await ctx.sync();
+      if (probeSet.isNullObject || probeSum.isNullObject || probeC.isNullObject || probeR.isNullObject) {
+        showWelcomeMode(true);
+        return;
+      }
+      showWelcomeMode(false);
+
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const wsSum = ctx.workbook.worksheets.getItem("Summary");
       const wsC = ctx.workbook.worksheets.getItem("Costs");
@@ -1734,6 +1759,7 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const tv = parseTemplateVersion(rProbeV1.values[0][0]);
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV42 = isV27InlineLand && tv >= 42;
       isV40 = isV27InlineLand && tv >= 40;
       isV39 = isV27InlineLand && tv >= 39;
       isV36CfLayout = isV27InlineLand && tv >= 36;
@@ -7180,17 +7206,23 @@ function renderScenarioSnaps() {
     const cls = d > 0 ? "snap-delta-pos" : "snap-delta-neg";
     return `<span class="${cls}">${d > 0 ? "+" : "-"}${(Math.abs(d) * 100).toFixed(1)}pp</span>`;
   };
+  const baseSnap = scenarioSnaps.length >= 2 ? scenarioSnaps[scenarioSnaps.length - 1] : null;
   listEl.innerHTML = "";
   for (let i = 0; i < scenarioSnaps.length; i++) {
     const s = scenarioSnaps[i];
     const dProfit = (lastKpis.profit || 0) - (s.profit || 0);
     const dMargin = (lastKpis.margin || 0) - (s.margin || 0);
     const dIrr = (lastKpis.irr !== null && s.irr !== null) ? (lastKpis.irr - s.irr) : NaN;
+    const isBase = baseSnap && i === scenarioSnaps.length - 1;
+    const bMargin = (baseSnap && !isBase) ? ((s.margin || 0) - (baseSnap.margin || 0)) : NaN;
+    const baseTag = isBase
+      ? `<span class="snap-base-tag">BASE</span>`
+      : (Number.isFinite(bMargin) && Math.abs(bMargin) >= 0.0005 ? ` <span class="snap-base-tag">vs Base ${bMargin > 0 ? "+" : "-"}${(Math.abs(bMargin) * 100).toFixed(1)}pp</span>` : "");
     const row = document.createElement("div");
     row.className = "snap-row";
     row.innerHTML = `
       <div class="snap-row-top">
-        <span>${escapeHtml(s.label)}</span>
+        <span>${escapeHtml(s.label)}${baseTag}</span>
         <span class="meta-text">${escapeHtml(s.ts || "")}</span>
       </div>
       <div class="snap-row-vals">

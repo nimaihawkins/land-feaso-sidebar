@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.27" />
+  <link rel="stylesheet" href="styles.css?v=0.28" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v40</span>
+            <span id="tpl-ver" class="ver-tag">v42</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -38,11 +38,34 @@
     </header>
 
     <!-- PINNED TOP ACTION BAR: SETTINGS | IMPORT | EXPORT -->
-    <div class="top-action-bar">
+    <div id="top-action-bar" class="top-action-bar">
       <button id="btn-settings" class="btn-settings-cta" type="button" title="Open xFEASO Settings &amp; Preferences">SETTINGS</button>
       <button id="btn-top-import" class="btn-action-dark" type="button" title="Import Deal JSON or copy AI Import Prompt">IMPORT</button>
       <button id="btn-top-export" class="btn-action-dark" type="button" title="Export Deal JSON (Save As...)">EXPORT</button>
     </div>
+
+    <!-- WELCOME VIEW (shown when active workbook is NOT an xFEASO template) -->
+    <section id="welcome-view" class="welcome-view hidden" aria-label="Welcome to xFEASO">
+      <span class="welcome-badge">Ready to start</span>
+      <h2 class="welcome-title">Open an xFEASO Workbook</h2>
+      <p class="welcome-copy">This workbook does not contain the xFEASO feasibility sheets (<code>Setup</code>, <code>Summary</code>, <code>Costs</code>, <code>Revenue</code>). Open your existing deal file or download the latest macro-free template below.</p>
+      <div class="welcome-actions">
+        <a id="btn-welcome-dl-tpl" class="btn btn-primary btn-sm" href="https://xfeaso.com/downloads/AU_Land_Feaso_Template_v42.xlsx" target="_blank" rel="noopener">Download Blank Template (v42)</a>
+        <a id="btn-welcome-dl-sample" class="btn btn-secondary btn-sm" href="https://xfeaso.com/downloads/Project_in_Kagaru_Deal.json" target="_blank" rel="noopener">Download Sample Deal JSON</a>
+        <button id="btn-welcome-retry" class="btn btn-ghost btn-sm" type="button">Re-check Open Workbook</button>
+      </div>
+      <ol class="welcome-steps">
+        <li>Download and open <strong>AU_Land_Feaso_Template_v42.xlsx</strong> in Excel.</li>
+        <li>Click <strong>Home &rarr; Feasibility &rarr; xFEASO</strong> to dock the live sidebar.</li>
+        <li>Use <strong>IMPORT</strong> to load a sample or AI-updated <code>deal.json</code>.</li>
+      </ol>
+      <div class="welcome-ftr">
+        <span>100% client-side &middot; Zero data leaves Excel</span>
+        <a href="https://xfeaso.com/support" target="_blank" rel="noopener">Support &rarr;</a>
+      </div>
+    </section>
+
+    <div id="workbook-main" class="view-stack">
 
     <!-- IMPORT CHOOSER DIALOG (works from any tab) -->
     <section id="import-modal" class="card import-modal-card hidden">
@@ -824,6 +847,8 @@
     </section>
     </div>
 
+    </div> <!-- /#workbook-main -->
+
     <!-- COMMAND PALETTE (Ctrl+K) -->
     <div id="cmd-palette" class="cmd-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick command palette">
       <div class="cmd-box">
@@ -834,7 +859,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.27</span>
+      <span>xFEASO v0.28</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -844,6 +869,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.27"></script>
+  <script src="app.js?v=0.28"></script>
 </body>
 </html>

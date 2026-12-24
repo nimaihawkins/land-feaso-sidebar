@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>xFEASO - Competitive Landscape & Commercial Strategy (Dec 2026)</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1F1F1F; --muted:#5B5B57; --canvas:#F0F0ED; --excel:#107C41; --mint:#DDF3E4; --forest:#14532D; --cream:#FEF6D8; --cobalt:#0033CC; --line:#D6D6D0; --red:#B42318; --amber:#B45309; --purple:#6B21A8; --pink:#BE185D; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1, h2, h3, .brand { font-family: Bahnschrift, "DIN Condensed", "Arial Narrow", "Segoe UI", sans-serif; letter-spacing: 0.01em; }
+  h1 { font-size: 26pt; margin: 0 0 6px; }
+  h2 { font-size: 16pt; margin: 0 0 8px; padding-bottom: 5px; border-bottom: 2.5px solid var(--ink); }
+  h3 { font-size: 11.5pt; margin: 14px 0 6px; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  .page { page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .muted { color: var(--muted); }
+  .small { font-size: 8.5pt; }
+  .tiny { font-size: 7.5pt; }
+  .g { color: var(--excel); font-weight: 700; }
+  .box { border: 1.5px solid var(--ink); background: #fff; padding: 10px 12px; margin: 8px 0 10px; }
+  .box.mint { background: var(--mint); border-color: var(--forest); }
+  .box.cream { background: var(--cream); border-color: #A16207; }
+  .box.grey { background: var(--canvas); border-color: var(--line); }
+  .box h3 { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 8.4pt; }
+  th { background: var(--ink); color: #fff; text-align: left; padding: 5px 6px; font-weight: 600; vertical-align: bottom; }
+  td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+  tr:nth-child(even) td { background: #FAFAF8; }
+  td.c, th.c { text-align: center; }
+  .x td.xf, .x th.xf { background: var(--mint) !important; color: var(--forest); font-weight: 700; }
+  .x th.xf { background: var(--excel) !important; color: #fff; }
+  .pill { display: inline-block; font-size: 7.5pt; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .hi { background: #FEE4E2; color: var(--red); }
+  .med { background: #FEF0C7; color: var(--amber); }
+  .lo { background: #DCFCE7; color: var(--forest); }
+  .ptn { background: #E0E7FF; color: #3730A3; }
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; background: var(--canvas); padding: 22mm 18mm; border: 2px solid var(--ink); }
+  .cover .logo { height: 46px; }
+  .cover h1 { font-size: 34pt; line-height: 1.08; margin-top: 18mm; }
+  .cover .sub { font-size: 13pt; color: var(--muted); max-width: 150mm; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 12px; }
+  .kpi { border: 1.5px solid var(--ink); background: #fff; padding: 8px 9px; }
+  .kpi .v { font-family: Bahnschrift, "Segoe UI", sans-serif; font-size: 17pt; font-weight: 700; color: var(--excel); line-height: 1.1; }
+  .kpi .l { font-size: 7.8pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .sym { font-size: 10pt; }
+  .num { font-variant-numeric: tabular-nums; }
+  .footer-note { font-size: 7.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 5px; margin-top: 10px; }
+  .tag { font-family: Consolas, monospace; font-size: 8pt; background: var(--canvas); padding: 0 4px; border: 1px solid var(--line); }
+  .phase { border-left: 5px solid var(--excel); padding: 6px 10px; margin: 0 0 8px; background: #fff; border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .phase h3 { margin: 0 0 4px; }
+  .avoid { break-inside: avoid; page-break-inside: avoid; }
+  .tight { font-size: 9.2pt; line-height: 1.36; }
+  .tight .box { padding: 7px 10px; margin: 6px 0 7px; }
+  .tight .kpis { margin: 6px 0 7px; }
+  .tight .kpi { padding: 5px 8px; }
+  .tight .kpi .v { font-size: 14pt; }
+  .tight ol li, .tight ul li { margin-bottom: 1px; }
+  table.x { font-size: 7.7pt; line-height: 1.3; }
+  table.x td { padding: 1.6px 5px; }
+  table.prof { font-size: 7.5pt; line-height: 1.3; }
+  table.prof td { padding: 2.5px 5px; }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<section class="page">
+  <div class="cover">
+    <div>
+      <img class="logo" src="../../brand/xfeaso-header.png" alt="xFEASO">
+      <h1>Competitive Landscape<br>&amp; Commercial Strategy</h1>
+      <p class="sub">How xFEASO stacks up against Estate Master DF/DM, Feaso Cloud, Feasly, Stash Property, Aprao, Feastudy and the wider Australian feasibility market, plus a practical plan to build on its strengths, close the gaps and turn it into a commercial product.</p>
+    </div>
+    <div>
+      <table style="width:auto; font-size:9.5pt;">
+        <tr><td style="border:none; padding:2px 14px 2px 0;" class="muted">Prepared for</td><td style="border:none; padding:2px 0;"><b>Nimai Hawkins</b>, founder, xFEASO</td></tr>
+        <tr><td style="border:none; padding:2px 14px 2px 0;" class="muted">Product version</td><td style="border:none; padding:2px 0;">Template v40 &nbsp;|&nbsp; Sidebar v0.27 &nbsp;|&nbsp; Deal JSON Schema v1.10</td></tr>
+        <tr><td style="border:none; padding:2px 14px 2px 0;" class="muted">Date</td><td style="border:none; padding:2px 0;">23 December 2026</td></tr>
+        <tr><td style="border:none; padding:2px 14px 2px 0;" class="muted">Status</td><td style="border:none; padding:2px 0;">Internal strategy document. Not for distribution.</td></tr>
+      </table>
+      <p class="tiny muted" style="margin-top:10px;">Competitor pricing and features come from public websites, review sites and third-party comparisons available in December 2026. Vendors change prices and features often, so check every competitor figure again before quoting it externally, to investors or in marketing.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ EXEC SUMMARY ============================ -->
+<section class="page tight">
+  <h2>1. Executive Summary</h2>
+
+  <p>The Australian development feasibility market has split into three groups, and <b>none of them currently offers what xFEASO does</b>:</p>
+  <ol>
+    <li><b>Legacy enterprise tools</b>: ARGUS EstateMaster DF/DM (Altus Group) and Feastudy (Devfeas). Lenders and valuers trust them, but they are opaque, expensive (Estate Master is roughly A$4k to A$6k+ per user per year for a full suite, plus training) and closed. You cannot inspect how they calculate.</li>
+    <li><b>Cloud SaaS challengers</b>: Feaso Cloud, Feasly, Aprao and Land Axis. They have modern interfaces, transparent pricing (A$129 to A$150 per user per month) and growing AI features. They are browser-only, though, so your model lives on their servers, you cannot audit it cell by cell, and you are locked in.</li>
+    <li><b>Site-intelligence platforms with calculators</b>: Stash Property, Archistar and Landchecker. They are excellent for finding sites and screening constraints, but their feasibility is a quick calculator, not a staged cashflow.</li>
+  </ol>
+
+  <div class="box mint avoid">
+    <h3>The gap xFEASO fills</h3>
+    <p style="margin:0;"><b>Estate Master-level depth for land subdivisions, delivered as a transparent, macro-free Excel workbook, at a SaaS-level price.</b> Banks, valuers and JV partners can open and audit the workbook <i>without</i> the add-in. The add-in supplies the automation, the AI-ready data handling and the Critical Path engine. No competitor offers this combination.</p>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">~A$5k</div><div class="l">EM DF+DM per user/yr (est.)</div></div>
+    <div class="kpi"><div class="v">A$129-149</div><div class="l">Cloud SaaS per user/mo</div></div>
+    <div class="kpi"><div class="v">2.5-4.5k</div><div class="l">UDIA member organisations</div></div>
+    <div class="kpi"><div class="v">30-45k</div><div class="l">Capital-city greenfield lot sales/yr</div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="box avoid">
+      <h3 class="g">Top 5 strengths</h3>
+      <ol class="small" style="margin:0;">
+        <li><b>A Critical Path that drives the whole cashflow from sales rate</b>: by year or by stage, QPS-linked civil starts, Rolling Precincts and bottleneck diagnostics. Estate Master users currently rely on manual links to do this.</li>
+        <li><b>Transparent, macro-free Excel</b>: auditable by lenders and valuers with no install, which meets their trust needs directly.</li>
+        <li><b>Deep land-subdivision coverage</b>: 5,000-lot table, 50 stages, 20 loan facilities (LCR/LVR/QPS), JV waterfall and PDA, rebates, ICP credits, and land tax and council rates that reduce as lots settle.</li>
+        <li><b>Feasibility and live delivery (DF + DM) in one file</b>: Actuals CSV importer, Cost Report, and Project Mode toggle.</li>
+        <li><b>A portable Deal JSON format with parity testing across versions</b>: the same deal gives the same numbers in every template version, an unusually strong trust story.</li>
+      </ol>
+    </div>
+    <div class="box avoid">
+      <h3 style="color:var(--red);">Top 5 weaknesses</h3>
+      <ol class="small" style="margin:0;">
+        <li><b>No brand or lender recognition yet</b>: "Is this Estate Master?" is the question every credit team will ask.</li>
+        <li><b>Covers only one asset class</b> (land subdivision). Competitors also cover townhouses, apartments, build-to-rent and commercial.</li>
+        <li><b>No commercial infrastructure</b>: no licensing, billing, trial or onboarding flow, no AppSource listing yet, no support desk.</li>
+        <li><b>Limited multi-scenario, portfolio and collaboration features</b>: no side-by-side scenario manager, consolidation across projects or shared workspace.</li>
+        <li><b>Depends on one person</b>, and testing has been mainly on Windows desktop. Mac and Excel for the web have not been validated with 635k formulas.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="box cream avoid">
+    <h3>Three things to do before anything else</h3>
+    <ol class="small" style="margin:0;">
+      <li><b>Protect the name now.</b> "FEASO" is already used by Feaso Cloud (feaso.com.au / feaso.co). Before spending more on the brand, search IP Australia's trade mark register for "FEASO" / "XFEASO" in classes 9 and 42, then file for <b>xFEASO</b> (word and logo). Have an IP lawyer give a one-page clearance opinion (roughly A$500 to A$1,500).</li>
+      <li><b>Set up a Pty Ltd before you take revenue</b> and assign the xFEASO intellectual property to it. The family partnership ABN is fine for getting Partner Center verified, but it exposes both partners personally to software liability and cannot take investment.</li>
+      <li><b>Ship a paid beta through AppSource with simple licensing</b>: a free add-in, licensing handled by Stripe and Cloudflare Workers, deal data never leaving the machine. Then get 10 developers using it on real deals within 90 days.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================ MARKET MAP ============================ -->
+<section class="page">
+  <h2>2. Market Map &amp; Positioning</h2>
+  <p>The chart below plots each product by <b>modelling depth</b> (staging, funding, programme logic, and how much lenders trust it) against <b>indicative annual cost per user</b>. The empty lower-right area, high depth at low cost, is where xFEASO should position itself.</p>
+
+  <div class="box grey avoid" style="padding:6px;">
+  <svg viewBox="0 0 640 360" width="100%" style="height:74mm;" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="11">
+    <rect x="70" y="30" width="520" height="270" fill="#fff" stroke="#1F1F1F" stroke-width="1.2"/>
+    <!-- white space zone -->
+    <rect x="430" y="215" width="160" height="85" fill="#DDF3E4" stroke="#14532D" stroke-dasharray="4 3"/>
+    <text x="510" y="292" text-anchor="middle" font-size="9.5" fill="#14532D" font-weight="700">WHITE SPACE: deep + affordable</text>
+    <!-- gridlines -->
+    <line x1="70" y1="225.7" x2="590" y2="225.7" stroke="#E5E5E0"/>
+    <line x1="70" y1="151.4" x2="590" y2="151.4" stroke="#E5E5E0"/>
+    <line x1="70" y1="77.1" x2="590" y2="77.1" stroke="#E5E5E0"/>
+    <text x="62" y="304" text-anchor="end" fill="#5B5B57">$0</text>
+    <text x="62" y="229" text-anchor="end" fill="#5B5B57">$2k</text>
+    <text x="62" y="155" text-anchor="end" fill="#5B5B57">$4k</text>
+    <text x="62" y="81" text-anchor="end" fill="#5B5B57">$6k</text>
+    <text x="20" y="165" transform="rotate(-90 20 165)" text-anchor="middle" fill="#1F1F1F" font-weight="700">Indicative cost per user / year (AUD)</text>
+    <text x="330" y="325" text-anchor="middle" fill="#1F1F1F" font-weight="700">Modelling depth &amp; lender-grade rigour</text>
+    <text x="80" y="342" fill="#5B5B57" font-size="10">Quick calculator</text>
+    <text x="585" y="342" text-anchor="end" fill="#5B5B57" font-size="10">Institutional cashflow model</text>
+    <!-- points -->
+    <circle cx="530" cy="114" r="9" fill="#1F1F1F"/><text x="516" y="98" text-anchor="end" font-weight="700">Estate Master DF+DM</text>
+    <circle cx="430" cy="77" r="8" fill="#5B5B57"/><text x="418" y="73" text-anchor="end" font-weight="700">Aprao</text>
+    <circle cx="395" cy="239" r="8" fill="#0033CC"/><text x="398" y="222" text-anchor="middle" font-weight="700">Feasly</text>
+    <circle cx="345" cy="242" r="8" fill="#BE185D"/><text x="330" y="226" text-anchor="end" font-weight="700">Feaso Cloud</text>
+    <circle cx="370" cy="267" r="8" fill="#B45309"/><text x="370" y="288" text-anchor="middle" font-weight="700">Feastudy</text>
+    <circle cx="195" cy="233" r="8" fill="#6B21A8"/><text x="195" y="216" text-anchor="middle" font-weight="700">Stash Property</text>
+    <circle cx="270" cy="292" r="7" fill="#A3A3A3"/><text x="258" y="285" text-anchor="end" font-weight="700">Excel templates</text>
+    <circle cx="482" cy="250" r="13" fill="#107C41" stroke="#14532D" stroke-width="3"/>
+    <text x="482" y="254" text-anchor="middle" fill="#fff" font-weight="800" font-size="10">xF</text>
+    <text x="502" y="246" font-weight="800" fill="#107C41" font-size="12">xFEASO</text>
+    <text x="502" y="259" fill="#14532D" font-size="9">target A$1.2-1.8k</text>
+  </svg>
+  </div>
+  <p class="tiny muted">Depth placements are qualitative judgements from public feature lists. Costs are list prices for a single user (Feaso Cloud Pro A$129/mo; Feasly A$1,639/yr; Stash ~A$1,791/yr annual or A$199/mo; Aprao ~A$6,000/yr first user; Feastudy Online Pro A$880/yr; Estate Master is quote-based, est. A$4k-6k+ for DF+DM).</p>
+
+  <h3>Positioning statement (draft)</h3>
+  <div class="box mint avoid">
+    <p style="margin:0;"><b>For Australian land developers and development managers</b> who need lender-grade staged cashflows without the cost of Estate Master or the lock-in of a cloud platform, <b>xFEASO is a transparent Excel feasibility and delivery model</b> where one sales rate drives the whole programme, banks can audit every formula, and your deal data never leaves your machine. <b>Unlike Estate Master</b>, it is transparent and affordable. <b>Unlike cloud tools</b>, it is native Excel: portable, works offline and needs no subscription to open.</p>
+  </div>
+
+  <h3>Who to target first (ideal customer profile)</h3>
+  <table>
+    <tr><th>Segment</th><th>Why they buy</th><th>Priority</th></tr>
+    <tr><td><b>Boutique to mid-tier land developers</b> (1 to 10 staff, 50 to 3,000-lot pipelines, SEQ / VIC / WA growth corridors)</td><td>Find Estate Master too expensive and too complicated, and are outgrowing their own spreadsheets. Staged subdivisions are their whole business.</td><td><span class="pill hi">P1</span></td></tr>
+    <tr><td><b>Development managers and consultants</b> (DM firms, project managers, town planners offering feasibility work)</td><td>Need fast, defensible models for many clients. Portable JSON and an AI import help them handle more deals.</td><td><span class="pill hi">P1</span></td></tr>
+    <tr><td><b>Landowners in JVs / PDAs</b> and their advisers</td><td>The JV waterfall and PDA modes let both sides see the same numbers. Opening the workbook free is a big draw.</td><td><span class="pill med">P2</span></td></tr>
+    <tr><td><b>Non-bank lenders, private credit, brokers</b></td><td>A free "Lender Viewer" lets them audit borrower models. This makes them a referral channel rather than buyers.</td><td><span class="pill med">P2 (channel)</span></td></tr>
+    <tr><td><b>Large / listed developers</b> (Stockland, Mirvac, Peet, etc.)</td><td>Committed to Estate Master and their own in-house standards. Long sales cycles.</td><td><span class="pill lo">P3 (later)</span></td></tr>
+  </table>
+</section>
+
+<!-- ============================ COMPETITOR PROFILES ============================ -->
+<section class="page">
+  <h2>3. Competitor Profiles</h2>
+  <table class="prof">
+    <tr><th style="width:15%;">Product</th><th style="width:15%;">Delivery &amp; pricing (AUD)</th><th style="width:30%;">Strengths</th><th style="width:28%;">Weaknesses / openings for xFEASO</th><th class="c" style="width:12%;">Threat</th></tr>
+    <tr>
+      <td><b>ARGUS EstateMaster DF</b><br><span class="muted small">Altus Group (global, listed)</span></td>
+      <td>Windows desktop on an Excel-based engine. Quote-based, ~A$2k per module per user per year (est.); public training ~A$950.</td>
+      <td>The Australian industry standard that lenders, valuers and listed developers expect to see. Multi-sector: subdivision, apartments, BTR, commercial. Stage-by-stage financing (v7.5). Residual land value, sensitivity and risk matrices.</td>
+      <td>Opaque pricing and a steep learning curve. Closed, so calculations can't be inspected. Driving the programme from a sales rate needs manual links (your main frustration). Limited debt-facility flexibility on large staged projects. Dated interface.</td>
+      <td class="c"><span class="pill hi">HIGH<br>(incumbent)</span></td>
+    </tr>
+    <tr>
+      <td><b>ARGUS EstateMaster DM</b><br><span class="muted small">Altus Group</span></td>
+      <td>Add-on module, quote-based (full DF + DM suite est. A$4k-6k+ per user per year).</td>
+      <td>Budget vs actual and variance tracking, accounting/ERP imports, reforecasting, monthly horizon up to 50 years, live KPI dashboards.</td>
+      <td>Costs extra and is a separate workflow from DF. xFEASO's Project Mode (Feasibility / Live) plus the Actuals importer already does a lighter version inside the same file.</td>
+      <td class="c"><span class="pill med">MED</span></td>
+    </tr>
+    <tr>
+      <td><b>Feaso Cloud</b><br><span class="muted small">feaso.com.au / feaso.co / feasocloud.com.au</span></td>
+      <td>Web plus mobile app. <b>Free</b> (1 project); <b>Pro A$129/mo</b>; Team A$258/mo (2 seats), A$350 (3), +A$99 per seat. GST incl.</td>
+      <td>Strong free tier (first project free). AI Importer (5 to 10 imports a month). <b>Imports legacy Estate Master DF files.</b> Staging, JV partners, sharing links for lenders. Multi-asset (BTR, PBSA, hotels). Address-first quick feasibility.</td>
+      <td>Black box in a browser, with your data on their servers. Shares the "Feaso" name, which is both a <b>trade mark and confusion risk</b> for xFEASO. Probably shallower on subdivision programme logic (sales-rate-driven Critical Path, QPS nexus, precincts).</td>
+      <td class="c"><span class="pill hi">HIGH<br>(price anchor + name)</span></td>
+    </tr>
+    <tr>
+      <td><b>Feasly</b><br><span class="muted small">feasly.com.au (AU/NZ)</span></td>
+      <td>Web-only. <b>A$149 per user per month</b> or A$1,639/yr; extra seats A$49/mo; 14-day trial.</td>
+      <td>Polished interface. Australian tax built in (GST margin scheme, duty). Funding stacks with mezzanine, equity and peak debt. Side-by-side scenarios. Branded PDF reports. ChatGPT integration. Strong SEO and content marketing.</td>
+      <td>Web-only and can't be audited cell by cell, so lenders receive a PDF rather than a model. Generic subdivision staging, with no lot-level or rolling-precinct engine. Locks you in: you can't take the model with you.</td>
+      <td class="c"><span class="pill hi">HIGH</span></td>
+    </tr>
+    <tr>
+      <td><b>Stash Property</b><br><span class="muted small">ex-Pricefinder team</span></td>
+      <td>Web plus iOS. ~A$199/mo, or ~A$1,791/yr (annual, ex GST).</td>
+      <td>Map-based site finder, zoning and overlays (flood, bushfire, heritage), quick feasibility on a property card, acquisition pipeline / CRM, direct-mail service, MCP and AI skills.</td>
+      <td>Its feasibility is a quick calculator, not a staged cashflow: no funding, programme or GST timing. <b>Better as a partner than a competitor</b>: Stash finds the site, xFEASO models it.</td>
+      <td class="c"><span class="pill ptn">LOW<br>(partner)</span></td>
+    </tr>
+    <tr>
+      <td><b>Aprao</b><br><span class="muted small">UK origin, active in AU</span></td>
+      <td>Web. ~A$6,000/yr first user, +A$2,500 per additional user (or ~A$600 / A$250 per month).</td>
+      <td>Clean appraisal interface, staged and multi-phase modelling, AU GST / margin scheme, multiple lenders, MCP AI connections, Excel export of schedules.</td>
+      <td>Expensive for boutique developers. UK-first product. Excel export is static output, not a live model.</td>
+      <td class="c"><span class="pill med">MED</span></td>
+    </tr>
+    <tr>
+      <td><b>Feastudy</b><br><span class="muted small">Devfeas (since 1988)</span></td>
+      <td>Desktop PC/Mac Lite A$550, Pro A$880 (perpetual, ~A$250/yr maintenance); Online Pro A$880/yr.</td>
+      <td>Long-established, cheap, accepted by many valuers, works on Mac.</td>
+      <td>Old-fashioned user experience, no AI, and weak at staging and programme logic. Its users are a natural group to win over.</td>
+      <td class="c"><span class="pill med">MED</span></td>
+    </tr>
+    <tr>
+      <td><b>Land Axis (Feasibility X / Lite)</b></td>
+      <td>Web, VIC/NSW focus. Pricing on enquiry.</td>
+      <td>Combines planning data with a 7-stage feasibility workflow and lender-ready PDF/Excel output.</td>
+      <td>Limited to certain states. A young product.</td>
+      <td class="c"><span class="pill lo">LOW-MED</span></td>
+    </tr>
+    <tr>
+      <td><b>Archistar / Landchecker</b></td>
+      <td>Web subscriptions.</td>
+      <td>AI-generated designs and 3D massing (Archistar); title, zoning and overlay mapping (Landchecker).</td>
+      <td>Their feasibility is high-level only. Possible integration partners.</td>
+      <td class="c"><span class="pill ptn">PARTNER</span></td>
+    </tr>
+    <tr>
+      <td><b>Excel templates &amp; in-house models</b><br><span class="muted small">Yieldcore (~A$200), DDDI/Buildana (free), bespoke</span></td>
+      <td>One-off purchase or free.</td>
+      <td>Free or cheap, familiar, flexible. They are the <b>real incumbent</b> for most small and mid-size developers.</td>
+      <td>Fragile, error-prone and usually without proper staging, funding or programme logic. No automation and no migration path between versions. xFEASO is the natural upgrade.</td>
+      <td class="c"><span class="pill hi">HIGH<br>(by volume)</span></td>
+    </tr>
+  </table>
+  <p class="tiny muted">Also worth watching: Feasibility.pro (global, ~US$99/mo, AI Excel add-in), Popurise (residential screening), and the new AI-first "chat with your feaso" tools. AI import is now standard across the market. Feaso Cloud, Feasly, Aprao and Stash all market AI features.</p>
+</section>
+
+<!-- ============================ FEATURE MATRIX ============================ -->
+<section class="page">
+  <h2>4. Feature Comparison Matrix</h2>
+  <p class="small muted">&#9679; strong / native &nbsp;&nbsp; &#9680; partial / basic &nbsp;&nbsp; &#9675; absent &nbsp;&nbsp; ? not confirmed from public material. Competitor ratings are based on their public marketing and third-party reviews, not hands-on testing.</p>
+  <table class="x">
+    <tr><th style="width:27%;">Capability</th><th class="c xf">xFEASO v40</th><th class="c">EM DF</th><th class="c">EM DM</th><th class="c">Feasly</th><th class="c">Feaso Cloud</th><th class="c">Aprao</th><th class="c">Feastudy</th><th class="c">Stash</th></tr>
+    <tr><td colspan="9" style="background:#E8E8E3; font-weight:700;">Trust &amp; transparency</td></tr>
+    <tr><td>Auditable formulas (transparent "glass box")</td><td class="c xf">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Opens with no add-in or subscription (lender/valuer)</td><td class="c xf">&#9679;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9680; PDF</td><td class="c">&#9680; link</td><td class="c">&#9680; PDF</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Deal data stays local (no vendor cloud)</td><td class="c xf">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Recognised by lenders and valuers</td><td class="c xf">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9675;</td></tr>
+    <tr><td colspan="9" style="background:#E8E8E3; font-weight:700;">Programme &amp; land subdivision depth</td></tr>
+    <tr><td>Sales rate drives the whole programme (Critical Path)</td><td class="c xf">&#9679;</td><td class="c">&#9680; manual</td><td class="c">&#9680;</td><td class="c">?</td><td class="c">?</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Sales rate by year / by stage, bottleneck diagnosis</td><td class="c xf">&#9679;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">?</td><td class="c">?</td><td class="c">?</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>QPS-linked civil start (equity nexus)</td><td class="c xf">&#9679;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Rolling precincts / annual settlement batches</td><td class="c xf">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Lot-level table (up to 5,000 lots) linked to revenue</td><td class="c xf">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Holding costs reduce as lots settle; M/Q/A cost frequency</td><td class="c xf">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">?</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Escalation N/S/R, simple + complex matrix</td><td class="c xf">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td></tr>
+    <tr><td colspan="9" style="background:#E8E8E3; font-weight:700;">Funding, tax &amp; returns</td></tr>
+    <tr><td>Multiple loan facilities (LCR/LVR/fixed, stage-secured)</td><td class="c xf">&#9679; 20</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Mezzanine / preferred equity layers</td><td class="c xf">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9675;</td></tr>
+    <tr><td>JV equity waterfall + landowner PDA</td><td class="c xf">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>GST margin scheme, auto transfer duty / land tax / rates</td><td class="c xf">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td></tr>
+    <tr><td>Residual land value solver</td><td class="c xf">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td></tr>
+    <tr><td colspan="9" style="background:#E8E8E3; font-weight:700;">Workflow, reporting &amp; scale</td></tr>
+    <tr><td>Budget vs actual / live delivery (DM)</td><td class="c xf">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Side-by-side scenario manager</td><td class="c xf">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td><td class="c">&#9680;</td></tr>
+    <tr><td>Portfolio / corporate consolidation</td><td class="c xf">&#9675;</td><td class="c">&#9680; (CC)</td><td class="c">&#9679;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Branded PDF board / lender pack</td><td class="c xf">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td></tr>
+    <tr><td>Built-form / apartments / BTR / commercial</td><td class="c xf">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9680;</td></tr>
+    <tr><td>Real-time multi-user collaboration</td><td class="c xf">&#9680;</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9675;</td><td class="c">&#9679;</td></tr>
+    <tr><td>AI import (consultant reports, other models)</td><td class="c xf">&#9680; JSON</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9680;</td><td class="c">&#9679;</td><td class="c">&#9679; MCP</td><td class="c">&#9675;</td><td class="c">&#9679; MCP</td></tr>
+    <tr><td>Imports Estate Master files</td><td class="c xf">&#9680; via AI</td><td class="c">-</td><td class="c">-</td><td class="c">?</td><td class="c">&#9679;</td><td class="c">?</td><td class="c">&#9675;</td><td class="c">&#9675;</td></tr>
+    <tr><td>Works on Mac / Excel for the web</td><td class="c xf">? untested</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td></tr>
+    <tr><td>Transparent self-serve pricing and free trial</td><td class="c xf">&#9675; TBD</td><td class="c">&#9675;</td><td class="c">&#9675;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td><td class="c">&#9679;</td></tr>
+  </table>
+  <p class="small"><b>Summary:</b> xFEASO <b>wins clearly</b> on transparency, data control and subdivision programme logic. It is <b>roughly level</b> on tax, funding and residual land value. It <b>falls behind</b> on recognition, scenarios and portfolios, reporting, asset-class coverage, collaboration and commercial readiness. Almost all of the gaps are product or packaging work, not changes to the calculation engine.</p>
+</section>
+
+<!-- ============================ SWOT ============================ -->
+<section class="page">
+  <h2>5. xFEASO SWOT</h2>
+  <div class="grid2">
+    <div class="box mint avoid">
+      <h3>Strengths</h3>
+      <ul class="small" style="margin:0;">
+        <li>The only <b>sales-rate-driven Critical Path</b> on the market, with sales by year or stage, QPS / equity nexus, Rolling Precincts and live bottleneck diagnosis ("Construction-Led" vs "Sales-Led").</li>
+        <li><b>Transparent, macro-free .xlsx</b> that banks, valuers and JV partners can audit with no install and no subscription.</li>
+        <li><b>Subdivision depth</b>: 50 stages, 5,000 lots, 20 facilities, JV waterfall / PDA, rebates, ICP credits, GST margin scheme, auto duty / land tax / rates that reduce as lots settle, M/Q/A/S frequency, N/S/R escalation.</li>
+        <li><b>DF + DM in one file</b>: Feasibility / Live mode, Actuals CSV importer, Cost Report, line-level cashflow by stage and category.</li>
+        <li><b>Portable Deal JSON</b> with schema versioning and a <b>round-trip parity check</b>, so numbers don't change between template versions.</li>
+        <li>Built by an active land developer who uses it on real deals (North Shore, Kagaru), so it is credible to peers.</li>
+        <li>Very low running costs: static hosting, no servers, zero marginal cost per user. High potential margins.</li>
+      </ul>
+    </div>
+    <div class="box avoid" style="border-color:var(--red);">
+      <h3 style="color:var(--red);">Weaknesses</h3>
+      <ul class="small" style="margin:0;">
+        <li>No brand, lender acceptance, case studies or third-party model audit yet.</li>
+        <li>Land subdivision only. Mixed projects (subdivision plus a townhouse superlot) can't be fully modelled.</li>
+        <li>No licensing, billing, trial, onboarding, support desk or documentation site.</li>
+        <li>No side-by-side scenario manager, portfolio consolidation or branded PDF pack.</li>
+        <li>Large workbook (~635k formulas, ~1.3M cells). Performance on Mac, Excel for the web and older PCs is unknown.</li>
+        <li>The workbook can be copied freely. Revenue depends on the add-in staying valuable.</li>
+        <li>One-person development with a release-and-test cycle that depends on the founder.</li>
+        <li>Partnership ABN entity, and the name sits close to an existing "Feaso" brand.</li>
+      </ul>
+    </div>
+    <div class="box avoid" style="border-color:var(--cobalt);">
+      <h3 style="color:var(--cobalt);">Opportunities</h3>
+      <ul class="small" style="margin:0;">
+        <li><b>Win Estate Master users</b>: Estate Master export, then AI, then xFEASO JSON, offered as a "switch in an afternoon" service.</li>
+        <li><b>Lenders as a channel</b>: a free Lender Viewer and a "lender-ready model" badge mean every borrower model sent to a credit team markets xFEASO.</li>
+        <li><b>Partnerships with Stash, Landchecker and Archistar</b>: site to yield to xFEASO JSON.</li>
+        <li><b>Consultant data feeds</b>: civil OPC, QS and planning reports to JSON (already designed for), and possibly a marketplace of standard-fee libraries by LGA.</li>
+        <li>Australia's housing targets and growth-corridor activity (SEQ, Melbourne West/North, Perth) mean ongoing subdivision volume.</li>
+        <li>An AppSource listing gives global reach later (NZ, UK greenfield).</li>
+        <li>Training and accreditation ("xFEASO Certified Modeller") as both revenue and community.</li>
+      </ul>
+    </div>
+    <div class="box avoid" style="border-color:var(--amber);">
+      <h3 style="color:var(--amber);">Threats</h3>
+      <ul class="small" style="margin:0;">
+        <li>Feaso Cloud's <b>free tier plus Estate Master import plus AI importer</b> already targets the same people switching away from Estate Master.</li>
+        <li>Altus could reprice Estate Master or add a sales-rate-driven programme.</li>
+        <li>Microsoft platform risk: AppSource policy changes, WebView2 / Office.js changes, and Excel calculation-engine changes.</li>
+        <li>Trade mark dispute or confusion with "Feaso".</li>
+        <li>Professional liability if a funded deal fails and someone blames the model.</li>
+        <li>AI tools may make feasibility modelling commonplace (for example, "Copilot, build me a feaso").</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ BUILD ON STRENGTHS ============================ -->
+<section class="page">
+  <h2>6. Building on Strengths</h2>
+
+  <div class="phase avoid">
+    <h3>S1. Make the Critical Path the headline feature</h3>
+    <ul class="small" style="margin:0;">
+      <li>Brand it as <b>"One sales rate. Whole programme."</b> and make it the hero of the website, the AppSource listing and every demo.</li>
+      <li>Add a <b>visual Programme Gantt in the sidebar</b> showing the critical driver per stage (Sales-Led / Construction-Led / QPS-Gated / DA-Gated / Rolling Precinct), plus a "what's binding?" explanation in plain English.</li>
+      <li>Add <b>market-cycle presets</b> (e.g. "Soft 12m then recovery") that fill in Sales Rate By Year with one click.</li>
+      <li>Record a 90-second side-by-side video: Estate Master with manual links vs xFEASO changing one cell.</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>S2. Turn transparency into lender trust</h3>
+    <ul class="small" style="margin:0;">
+      <li><b>Lender Viewer (free)</b>: a read-only add-in mode with a "Model Integrity" panel covering the 12 health checks, hardcoded vs linked cell counts, overrides, the JSON audit trail and differences against the previous version.</li>
+      <li><b>Independent model review</b>: commission a review against the FAST modelling standard from a specialist financial-model auditor (typically A$10k to A$25k). Publish a summary letter so lenders have a reason to accept the model.</li>
+      <li>Add a <b>"Lender Pack" export</b>: a print-ready PDF (Summary, Cashflow, Funding, Sensitivity, Programme) with assumptions listed and a model hash/version stamp.</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>S3. Use the Deal JSON format as the advantage AI can't easily copy</h3>
+    <ul class="small" style="margin:0;">
+      <li>Competitors' AI imports fill in their own cloud forms. xFEASO's <b>open, versioned schema</b> lets any AI (ChatGPT, Claude, Gemini, Copilot) produce a deal. Publish the schema at <span class="tag">xfeaso.com/schema</span> and call it an open standard.</li>
+      <li>Ship a <b>one-click AI import inside the sidebar</b> (drop a PDF/XLSX, send to an AI service, get JSON, preview the differences, import), with a "bring your own AI key" option to keep data private.</li>
+      <li>Build an <b>Estate Master import converter</b> (EM DF export to JSON) and promote it as "Switch in an afternoon, with identical numbers or we'll fix it".</li>
+      <li>Publish the <b>parity guarantee</b>: "Your numbers never change when you upgrade" (backed by <span class="tag">qa_roundtrip.ps1</span>).</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>S4. Bring DM features to boutique developers</h3>
+    <ul class="small" style="margin:0;">
+      <li>Market Feasibility to Live in the same file as <b>"DF + DM for less than one Estate Master module"</b>.</li>
+      <li>Add a <b>Xero / MYOB actuals connector</b> (OAuth from the sidebar, mapped to GL codes) and a monthly reforecast report with a variance explanation.</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>S5. Make use of the founder's credibility</h3>
+    <ul class="small" style="margin:0;">
+      <li>Publish anonymised <b>case studies</b> (a 12-stage, 2,595-lot precinct: how the Critical Path changed the peak-debt month and IRR).</li>
+      <li>Post founder-led content on LinkedIn: "Feaso lessons from 10 years of subdivisions". Speak at UDIA state chapter events.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================ CLOSE WEAKNESSES ============================ -->
+<section class="page">
+  <h2>7. Closing the Weakness Gaps</h2>
+  <p class="small">Ranked by <b>impact on commercial success</b> relative to effort. "Effort" assumes the current AI-assisted development workflow.</p>
+  <table>
+    <tr><th style="width:4%;">#</th><th style="width:22%;">Gap</th><th style="width:46%;">Recommended fix</th><th class="c" style="width:9%;">Impact</th><th class="c" style="width:9%;">Effort</th><th class="c" style="width:10%;">When</th></tr>
+    <tr><td>1</td><td><b>No commercial infrastructure</b></td><td>AppSource listing (free add-in) plus <b>Stripe Checkout</b> plus a <b>Cloudflare Worker + KV</b> licence check keyed to the Entra / Microsoft account email. 14-day trial. Free Viewer tier. Deal data never sent; only licence status is checked. Update privacy policy and EULA.</td><td class="c"><span class="pill hi">V.HIGH</span></td><td class="c"><span class="pill med">MED</span></td><td class="c">0-30d</td></tr>
+    <tr><td>2</td><td><b>Blank-workbook experience</b> (AppSource reviewers will test on a blank workbook)</td><td>Welcome screen when the open workbook isn't xFEASO: "Download template" and "Create from Deal JSON" buttons, plus a 60-second guided tour.</td><td class="c"><span class="pill hi">V.HIGH</span></td><td class="c"><span class="pill lo">LOW</span></td><td class="c">0-30d</td></tr>
+    <tr><td>3</td><td><b>Trust and recognition</b></td><td>Lender Viewer, Lender Pack PDF, independent FAST model review, 3 case studies, 2 to 3 lender or broker logos as "accepted by".</td><td class="c"><span class="pill hi">V.HIGH</span></td><td class="c"><span class="pill med">MED</span></td><td class="c">30-120d</td></tr>
+    <tr><td>4</td><td><b>Mac / Excel for the web / performance</b></td><td>Test on Mac Excel and Excel for the web. Add a "Lite" calculation horizon option (10y) and helper ranges that calculate only when needed. Publish minimum requirements.</td><td class="c"><span class="pill hi">HIGH</span></td><td class="c"><span class="pill med">MED</span></td><td class="c">0-60d</td></tr>
+    <tr><td>5</td><td><b>Scenario manager</b></td><td>Sidebar "Scenarios": save named Deal JSON snapshots inside the workbook (hidden sheet / custom XML), with side-by-side KPI comparison and one-click switching. Uses the existing JSON import/export.</td><td class="c"><span class="pill hi">HIGH</span></td><td class="c"><span class="pill lo">LOW-MED</span></td><td class="c">30-60d</td></tr>
+    <tr><td>6</td><td><b>Branded PDF board / lender pack</b></td><td>Print-optimised Report sheets plus a sidebar "Export Lender Pack (PDF)" that sets print areas and prints through Excel. Optional logo placeholder.</td><td class="c"><span class="pill hi">HIGH</span></td><td class="c"><span class="pill lo">LOW-MED</span></td><td class="c">30-60d</td></tr>
+    <tr><td>7</td><td><b>Mezzanine / preferred equity</b></td><td>Add a Mezz facility type (subordinated, PIK interest, priority repayment ordering) and a preferred-equity coupon in the JV waterfall.</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill med">MED</span></td><td class="c">60-120d</td></tr>
+    <tr><td>8</td><td><b>Single asset class</b></td><td>Don't try to become Estate Master. Add a <b>"Built-Form Superlot" module</b> (townhouses or medium density on selected stages: build cost, presales, construction loan) to cover mixed masterplans, the most common adjacent need. Leave apartments, BTR and commercial for later.</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill hi">HIGH</span></td><td class="c">6-12m</td></tr>
+    <tr><td>9</td><td><b>Portfolio consolidation</b></td><td>"xFEASO Portfolio" workbook that reads multiple Deal JSON / workbook files into consolidated cashflow, peak debt and equity. A paid Team-tier feature.</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill med">MED</span></td><td class="c">6-12m</td></tr>
+    <tr><td>10</td><td><b>Collaboration</b></td><td>Officially support OneDrive / SharePoint co-authoring (check event handling and protection), plus JSON-diff "review changes" between versions.</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill med">MED</span></td><td class="c">3-6m</td></tr>
+    <tr><td>11</td><td><b>Bus factor and support</b></td><td>Documentation site (from the User Guide sheet), in-add-in help, a Loom video library, a support@ inbox with SLA. Keep the 3-stage QA gate and agent reviewers as the release process. Escrow the source code for enterprise customers later.</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill lo">LOW</span></td><td class="c">0-90d</td></tr>
+    <tr><td>12</td><td><b>Copying / leakage of the template</b></td><td>Accept that the workbook is free and charge for automation, upgrades, AI, scenarios, reports and support. Stamp the licence holder and version into the export metadata. Upgrade migrations only through the licensed add-in.</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill lo">LOW</span></td><td class="c">0-30d</td></tr>
+  </table>
+</section>
+
+<!-- ============================ COMMERCIAL STRATEGY ============================ -->
+<section class="page">
+  <h2>8. Commercial Model &amp; Go-to-Market</h2>
+
+  <h3>8.1 Pricing recommendation</h3>
+  <p class="small">Price <b>slightly below Feasly</b> and <b>a fraction of Estate Master</b>, and give away the transparent workbook so it spreads. AppSource requires the add-in itself to be free to install. Charge through your own Stripe checkout first, and add a Microsoft "transactable SaaS" offer later for enterprise buyers.</p>
+  <table>
+    <tr><th style="width:16%;">Tier</th><th style="width:16%;">Price (AUD, ex GST)</th><th style="width:48%;">What's included</th><th style="width:20%;">Purpose</th></tr>
+    <tr><td><b>Viewer</b></td><td>Free</td><td>Open any xFEASO workbook, KPI dashboard, Model Health, Lender Viewer integrity panel, JSON export.</td><td>Spread through lenders, JV partners and valuers.</td></tr>
+    <tr><td><b>Trial</b></td><td>14 days free</td><td>Full Pro features on 1 project.</td><td>Conversion.</td></tr>
+    <tr><td><b>Pro</b></td><td><b>A$119/mo</b> or <b>A$1,190/yr</b></td><td>All automation (Critical Path controls, stage/cost line managers, RLV solver, linking), JSON import with AI prompt, scenarios, Lender Pack PDF, template upgrades with parity guarantee, email support.</td><td>Main revenue (boutique developers, DMs).</td></tr>
+    <tr><td><b>Team</b></td><td>A$1,190 first + <b>A$690</b> per extra seat/yr</td><td>Pro plus Portfolio consolidation, shared cost and standard-fee libraries, Xero/MYOB actuals, priority support.</td><td>Mid-tier developers.</td></tr>
+    <tr><td><b>Enterprise / Lender</b></td><td>From A$5k/yr</td><td>SSO, central licence management, custom template branding, onboarding and training, model review letter, escrow.</td><td>Lenders, larger developers.</td></tr>
+    <tr><td><b>Services</b></td><td>A$1.5k-5k per deal</td><td>Estate Master migration, model build from consultant reports, training / certification.</td><td>Early cash flow, product feedback.</td></tr>
+  </table>
+
+  <h3>8.2 Indicative revenue scenarios (illustrative only)</h3>
+  <table>
+    <tr><th>Scenario</th><th class="c">Paying seats</th><th class="c">Blended A$/seat/yr</th><th class="c">Software ARR</th><th class="c">+ Services</th><th>What it implies</th></tr>
+    <tr><td>Side-income (Year 1)</td><td class="c num">60</td><td class="c num">1,100</td><td class="c num"><b>A$66k</b></td><td class="c num">A$30k</td><td>A few dozen boutique developers and DMs, mainly through your network.</td></tr>
+    <tr><td>Serious niche (Year 2-3)</td><td class="c num">400</td><td class="c num">1,050</td><td class="c num"><b>A$420k</b></td><td class="c num">A$80k</td><td>~10-15% of active boutique and mid-tier subdivision developers. Needs lender acceptance and 1 part-time support/sales hire.</td></tr>
+    <tr><td>Category leader (Year 4-5)</td><td class="c num">1,200</td><td class="c num">1,150</td><td class="c num"><b>A$1.38M</b></td><td class="c num">A$200k</td><td>AU/NZ subdivision standard, built-form module and Team / Enterprise tiers. Small team of 3 to 5.</td></tr>
+  </table>
+  <p class="tiny muted">Assumes ~85-90% gross margin (static hosting, Stripe fees ~1.7-3.5%, minimal infrastructure). Market reference: UDIA represents ~2,500-4,500 member organisations nationally, and capital-city greenfield lot sales run at ~30-45k per year.</p>
+
+  <h3>8.3 Go-to-market channels (in order)</h3>
+  <ol class="small">
+    <li><b>Founder network and design partners</b>: recruit 10 developers / DMs for a free 6-month beta in exchange for weekly feedback, a testimonial and permission to use them as a reference.</li>
+    <li><b>Estate Master switchers</b>: a "Switch in an afternoon" offer with a free migration of the first deal and a numbers-match guarantee.</li>
+    <li><b>Lenders and brokers</b>: a free Lender Viewer, "Submit your feaso in xFEASO" with partner brokers and non-bank / private-credit lenders, and a "lender-ready" badge.</li>
+    <li><b>Content and SEO</b>: articles such as "Sales-rate driven feasibility", "QPS and the equity nexus", "Modelling precincts", "Estate Master vs Excel", plus a free Critical Path calculator on xfeaso.com as lead capture.</li>
+    <li><b>UDIA / PCA events</b>: sponsor or speak at state chapter "Young Professionals" and land development forums.</li>
+    <li><b>Partnerships</b>: Stash Property / Landchecker (site to xFEASO JSON), civil engineers and QS firms (OPC to JSON), accountants (margin scheme / GST).</li>
+    <li><b>AppSource</b>: global discovery and credibility ("Microsoft-certified add-in").</li>
+  </ol>
+</section>
+
+<!-- ============================ ROADMAP ============================ -->
+<section class="page">
+  <h2>9. 12-Month Commercialisation Roadmap</h2>
+
+  <div class="phase avoid">
+    <h3>Phase A: Launch-ready (0-30 days)</h3>
+    <ul class="small" style="margin:0;">
+      <li>Partner Center verification (in progress), <span class="tag">app.xfeaso.com</span>, store manifest, blank-workbook welcome screen, AppSource listing assets and submission.</li>
+      <li>Trade mark search and filing (xFEASO, classes 9 and 42). Pty Ltd set up with IP assignment. Professional indemnity and cyber insurance quotes. EULA with a "not financial advice" limitation-of-liability clause.</li>
+      <li>Stripe and Cloudflare Worker licensing, Viewer / Trial / Pro tiers, pricing page.</li>
+      <li>Mac Excel and Excel for the web smoke tests, published minimum specifications.</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>Phase B: Trust &amp; traction (30-90 days)</h3>
+    <ul class="small" style="margin:0;">
+      <li>10 design partners on real deals. Weekly release cadence through the 3-stage QA gate.</li>
+      <li>Scenario manager, Lender Pack PDF, Lender Viewer integrity panel.</li>
+      <li>Estate Master DF to JSON converter (AI-assisted, with parity report).</li>
+      <li>3 case studies, a 90-second hero video, docs site, first 6 SEO articles.</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>Phase C: Paid growth (3-6 months)</h3>
+    <ul class="small" style="margin:0;">
+      <li>Convert the beta to paid (founding-member pricing locked for life). Target 40 to 60 paying seats.</li>
+      <li>Independent FAST model review and published letter. Approach 3 non-bank lenders / brokers.</li>
+      <li>Mezzanine / preferred equity. Officially supported co-authoring. In-sidebar one-click AI import.</li>
+    </ul>
+  </div>
+
+  <div class="phase avoid">
+    <h3>Phase D: Expand (6-12 months)</h3>
+    <ul class="small" style="margin:0;">
+      <li>Built-Form Superlot module, Portfolio consolidation, Xero / MYOB actuals connector.</li>
+      <li>Team and Enterprise tiers, Microsoft transactable SaaS offer, NZ localisation.</li>
+      <li>Partnership integrations (Stash / Landchecker site to JSON).</li>
+      <li>Decide whether to raise capital or bootstrap, depending on growth in recurring revenue.</li>
+    </ul>
+  </div>
+
+  <h3>Key metrics to track</h3>
+  <div class="grid3 small">
+    <div class="box grey" style="margin:0;"><b>Acquisition</b><br>AppSource installs, trial starts, website-to-trial conversion, share of trials started from a lender referral.</div>
+    <div class="box grey" style="margin:0;"><b>Activation</b><br>Time to first deal imported, first Critical Path link, first Lender Pack exported.</div>
+    <div class="box grey" style="margin:0;"><b>Revenue / retention</b><br>Trial-to-paid %, monthly churn, recurring revenue, seats per account, net revenue retention.</div>
+  </div>
+</section>
+
+<!-- ============================ RISKS + SOURCES ============================ -->
+<section class="page">
+  <h2>10. Key Risks &amp; Mitigations</h2>
+  <table>
+    <tr><th style="width:26%;">Risk</th><th class="c" style="width:10%;">Likelihood</th><th class="c" style="width:10%;">Severity</th><th>Mitigation</th></tr>
+    <tr><td>Trade mark conflict with "Feaso" / Feaso Cloud</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill hi">HIGH</span></td><td>IP Australia search and lawyer clearance <b>before</b> launch spending. Stress the "x" (Excel) in the logo. Have a backup name ready.</td></tr>
+    <tr><td>Professional liability from model errors</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill hi">HIGH</span></td><td>Pty Ltd, PI insurance, EULA limitation of liability, published QA gate and independent model review, version stamp on every output.</td></tr>
+    <tr><td>Feaso Cloud / Feasly undercut on price or add Excel export</td><td class="c"><span class="pill hi">HIGH</span></td><td class="c"><span class="pill med">MED</span></td><td>Compete on depth and transparency, not price. Static Excel exports are not live, auditable models.</td></tr>
+    <tr><td>Altus improves Estate Master (sales-rate programme)</td><td class="c"><span class="pill lo">LOW-MED</span></td><td class="c"><span class="pill med">MED</span></td><td>Move faster. Altus release cycles are slow. Keep the price gap of 3 to 5 times.</td></tr>
+    <tr><td>Microsoft platform change / AppSource rejection</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill med">MED</span></td><td>Keep the sideload and centralised-deployment routes alive. Follow Office.js guidance. Keep Viewer mode functional.</td></tr>
+    <tr><td>Founder bandwidth / single point of failure</td><td class="c"><span class="pill hi">HIGH</span></td><td class="c"><span class="pill med">MED</span></td><td>Automated QA agents, docs, a part-time support hire once revenue passes ~A$150k, source escrow for enterprise.</td></tr>
+    <tr><td>Performance complaints on large deals</td><td class="c"><span class="pill med">MED</span></td><td class="c"><span class="pill med">MED</span></td><td>Lite horizon option, publish benchmarks, guidance for manual calculation mode, avoid full recalculations.</td></tr>
+  </table>
+
+  <h2 style="margin-top:14px;">11. Sources</h2>
+  <ul class="tiny">
+    <li>Altus Group: ARGUS EstateMaster DF / DM product pages, v7.4 / v7.5 release notes, training pages (altusgroup.com).</li>
+    <li>Capterra AU / GetApp AU: ARGUS EstateMaster listings and reviews.</li>
+    <li>Feaso Cloud pricing and feature pages (feasocloud.com.au, feaso.com.au, feaso.co).</li>
+    <li>Feasly pricing, features, Estate Master comparison and team seat pages (feasly.com.au, feasly.com).</li>
+    <li>Stash Property pricing, feasibility calculator and site finder pages (stashproperty.com.au); Apple App Store listing.</li>
+    <li>Aprao Australian pricing and feature pages (aprao.com).</li>
+    <li>Devfeas Feastudy editions and pricing (devfeas.com.au).</li>
+    <li>Land Axis Feasibility X / Lite (landaxis.com.au); Popurise (popurise.com); Feasibility.pro / feasibility.live.</li>
+    <li>DDDI, Buildana, Yieldcore: Australian feasibility template and software comparisons.</li>
+    <li>UDIA national and state sites: membership and State of the Land lot-sales data (udia.com.au).</li>
+    <li>Microsoft Learn: Office Add-ins monetisation, AppSource policies, Partner Center verification, SaaS fulfilment APIs.</li>
+  </ul>
+  <div class="footer-note">xFEASO internal strategy document, 23 Dec 2026. Competitor information is from public sources and may be out of date. Check it again before external use. Revenue scenarios are illustrative and are not forecasts.</div>
+</section>
+
+</body>
+</html>

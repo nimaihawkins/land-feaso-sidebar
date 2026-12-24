@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy &mdash; xFEASO</title>
+  <meta name="description" content="xFEASO Privacy Policy: 100% client-side execution inside Microsoft Excel with zero data collection." />
+  <link rel="icon" type="image/png" href="images/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="site.css?v=1.0" />
+</head>
+<body class="subpage">
+  <header class="top wrap">
+    <a href="/" class="brand-link" aria-label="xFEASO home"><img src="images/xfeaso-header.png" alt="xFEASO" /></a>
+    <nav class="top-links" aria-label="Site links">
+      <a href="/">Home</a>
+      <a href="/support">Support</a>
+      <a href="/terms">Terms</a>
+    </nav>
+  </header>
+
+  <main class="wrap doc-wrap">
+    <article class="doc-card">
+      <span class="doc-kicker">LEGAL &middot; PRIVACY</span>
+      <h1>Privacy Policy</h1>
+      <p class="doc-meta">Effective Date: 24 December 2026 &middot; Application: xFEASO Excel Add-in &amp; Website (xfeaso.com)</p>
+
+      <h2>1. Zero Data Collection (100% Client-Side Execution)</h2>
+      <p><strong>xFEASO</strong> runs entirely inside your local Microsoft Excel environment using static web assets served over HTTPS. We do <strong>not</strong> collect, transmit, store, sell, or share your workbook data, financial assumptions, lot schedules, JSON deal files, or personal information on any external server.</p>
+
+      <h2>2. Excel Workbook Permissions</h2>
+      <p>The xFEASO add-in requests Microsoft Office <code>ReadWriteDocument</code> permission strictly to operate on the currently open workbook on your device:</p>
+      <ul>
+        <li>Detect whether the open workbook is an xFEASO template (showing a clean Welcome screen otherwise).</li>
+        <li>Read headline KPIs, Critical Path diagnostics, and Model Health checks.</li>
+        <li>Import and export portable local Deal JSON files (<code>Schema v1.10</code>).</li>
+        <li>Manage stage rows, cost rows, lot filtering/syncing, Residual Land Value solving, and Horizon / Project Mode toggles.</li>
+      </ul>
+
+      <h2>3. Local Downloads &amp; Browser Storage</h2>
+      <ul>
+        <li><strong>Deal JSON Export:</strong> Exporting a deal writes a local <code>.json</code> file directly to your chosen folder. No copy leaves your device.</li>
+        <li><strong>Scenario Snapshots:</strong> Optional saved snapshots are stored strictly in your local browser/WebView2 <code>localStorage</code> inside Excel.</li>
+        <li><strong>Zero Trackers or Analytics:</strong> The xFEASO Excel add-in contains zero advertising SDKs, zero third-party analytics, and zero telemetry scripts.</li>
+      </ul>
+
+      <h2>4. Website Early Access Form</h2>
+      <p>If you voluntarily submit the Early Access enquiry form on <code>xfeaso.com</code>, your name, email, and project details are processed via Formspree solely to respond to your enquiry and provide product onboarding. We never sell or rent your contact details.</p>
+
+      <h2>5. Contact</h2>
+      <p>Questions about privacy? Email <a href="mailto:support@xfeaso.com">support@xfeaso.com</a>.</p>
+
+      <div class="doc-nav">
+        <a href="/">&larr; Back to xFEASO Home</a>
+        <a href="/terms">Terms of Use</a>
+        <a href="/support">Support</a>
+      </div>
+    </article>
+  </main>
+</body>
+</html>
