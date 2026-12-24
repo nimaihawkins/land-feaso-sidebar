@@ -15,8 +15,11 @@ if (-not (Test-Path $TemplateManifest)) {
 
 Write-Host ""
 Write-Host "=== xFEASO Sidebar (v0.28) - Zero-Admin Sideload Setup ===" -ForegroundColor Cyan
-Write-Host "Paste your GitHub Pages URL (example: https://yourname.github.io/land-feaso-sidebar)"
-$SiteUrl = (Read-Host "GitHub Pages URL").Trim().TrimEnd("/")
+Write-Host "Enter your add-in URL (press Enter to use https://app.xfeaso.com)"
+$SiteUrl = (Read-Host "Add-in URL [Press Enter for https://app.xfeaso.com]").Trim().TrimEnd("/")
+if ([string]::IsNullOrWhiteSpace($SiteUrl)) {
+    $SiteUrl = "https://app.xfeaso.com"
+}
 
 if ($SiteUrl -notmatch "^https://") {
     Write-Host "ERROR: URL must start with https:// (GitHub Pages always uses HTTPS)." -ForegroundColor Red

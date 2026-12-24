@@ -10,12 +10,13 @@
   <DefaultLocale>en-AU</DefaultLocale>
   <DisplayName DefaultValue="xFEASO" />
   <Description DefaultValue="Context-sensitive Australian land subdivision feasibility sidebar with live KPIs, RLV solver, Critical Path links, smart Lot syncing, and AI-ready JSON deal import/export." />
-  <IconUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-32.png?v=0.28" />
-  <HighResolutionIconUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-64.png?v=0.28" />
-  <SupportUrl DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/support.html" />
+  <IconUrl DefaultValue="https://app.xfeaso.com/icon-32.png?v=0.28" />
+  <HighResolutionIconUrl DefaultValue="https://app.xfeaso.com/icon-64.png?v=0.28" />
+  <SupportUrl DefaultValue="https://xfeaso.com/support" />
 
   <AppDomains>
-    <AppDomain>https://nimaihawkins.github.io/land-feaso-sidebar</AppDomain>
+    <AppDomain>https://app.xfeaso.com</AppDomain>
+    <AppDomain>https://xfeaso.com</AppDomain>
   </AppDomains>
 
   <Hosts>
@@ -23,7 +24,7 @@
   </Hosts>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/index.html?v=0.28" />
+    <SourceLocation DefaultValue="https://app.xfeaso.com/index.html?v=0.28" />
   </DefaultSettings>
 
   <Permissions>ReadWriteDocument</Permissions>
@@ -72,13 +73,13 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16x16" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-16.png?v=0.28" />
-        <bt:Image id="Icon.32x32" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-32.png?v=0.28" />
-        <bt:Image id="Icon.80x80" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/icon-80.png?v=0.28" />
+        <bt:Image id="Icon.16x16" DefaultValue="https://app.xfeaso.com/icon-16.png?v=0.28" />
+        <bt:Image id="Icon.32x32" DefaultValue="https://app.xfeaso.com/icon-32.png?v=0.28" />
+        <bt:Image id="Icon.80x80" DefaultValue="https://app.xfeaso.com/icon-80.png?v=0.28" />
       </bt:Images>
       <bt:Urls>
-        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/support.html" />
-        <bt:Url id="Taskpane.Url" DefaultValue="https://nimaihawkins.github.io/land-feaso-sidebar/index.html?v=0.28" />
+        <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://xfeaso.com/support" />
+        <bt:Url id="Taskpane.Url" DefaultValue="https://app.xfeaso.com/index.html?v=0.28" />
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="GetStarted.Title" DefaultValue="xFEASO Ready" />
