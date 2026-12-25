@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.29" />
+  <link rel="stylesheet" href="styles.css?v=0.30" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v43</span>
+            <span id="tpl-ver" class="ver-tag">v44</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -79,7 +79,7 @@
         <div class="dz-sub">Drop a <code>.json</code> deal file here or click to browse</div>
       </div>
       <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-        Copy AI Import Prompt (Schema v1.11)
+        Copy AI Import Prompt (Schema v1.12)
       </button>
     </section>
 
@@ -154,10 +154,10 @@
           <button id="btn-apply-hy" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
         </div>
         <div class="field">
-          <span class="field-lbl">Project Mode</span>
+          <span class="field-lbl">Delivery Tracking (Actuals &amp; Cost Report)</span>
           <div class="seg">
-            <button id="btn-mode-feas" class="seg-btn mode-feas-btn" type="button">Feasibility</button>
-            <button id="btn-mode-live" class="seg-btn mode-live-btn" type="button">Live</button>
+            <button id="btn-mode-feas" class="seg-btn" type="button">Hidden</button>
+            <button id="btn-mode-live" class="seg-btn" type="button">Visible</button>
           </div>
         </div>
 
@@ -240,19 +240,6 @@
         </div>
       </button>
       <div id="health-list" class="health-list hidden"></div>
-    </section>
-
-    <!-- PINNED TOP: 1B. PROJECT MODE BAR (DF Purple / DM Pink) -->
-    <section id="mode-bar-card" class="card mode-bar-card mode-feas">
-      <button id="btn-mode-bar" class="health-bar mode-bar" type="button" title="Click to switch Project Mode in Settings">
-        <div class="health-left">
-          <span id="mode-dot" class="dot"></span>
-          <span class="section-label">PROJECT MODE</span>
-        </div>
-        <div class="health-right">
-          <span id="mode-badge" class="badge">FEASIBILITY</span>
-        </div>
-      </button>
     </section>
 
     <!-- PINNED TOP: 2. KEY METRICS (ONLY 5 INDICATORS: NRV, Costs, Net Profit, Dev Margin, Equity IRR) -->
@@ -507,6 +494,17 @@
               <button id="btn-lp-plus" class="btn btn-ghost btn-xs" type="button">+</button>
             </div>
             <button id="btn-apply-lp" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
+          </div>
+        </div>
+        <div id="cust-sec-wrap" class="view-stack hidden">
+          <div class="card-hdr" style="margin-top:6px;">
+            <span class="section-label">CUSTOM COST SECTIONS</span>
+            <span id="cust-sec-cnt" class="meta-text">0/3</span>
+          </div>
+          <div id="cust-sec-list" class="view-stack"></div>
+          <div id="cust-sec-add-row" class="inline-stages" style="grid-template-columns: 1fr auto;">
+            <input id="in-cust-name" type="text" class="input" placeholder="e.g. Display Village" maxlength="40" aria-label="New custom section name" />
+            <button id="btn-add-cust-sec" class="btn btn-secondary btn-sm btn-fit" type="button">+ Add Section</button>
           </div>
         </div>
       </section>
@@ -935,7 +933,7 @@
     </div>
 
     <footer class="ftr">
-      <span>xFEASO v0.28</span>
+      <span id="footer-ver">xFEASO v0.30</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -945,6 +943,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.29"></script>
+  <script src="app.js?v=0.30"></script>
 </body>
 </html>
