@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.28" />
+  <link rel="stylesheet" href="styles.css?v=0.29" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v42</span>
+            <span id="tpl-ver" class="ver-tag">v43</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -79,7 +79,7 @@
         <div class="dz-sub">Drop a <code>.json</code> deal file here or click to browse</div>
       </div>
       <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-        Copy AI Import Prompt (Schema v1.10)
+        Copy AI Import Prompt (Schema v1.11)
       </button>
     </section>
 
@@ -292,6 +292,25 @@
           <div id="kpi-irr-delta" class="kpi-delta mono hidden"></div>
         </div>
       </div>
+      <button id="btn-more-metrics" class="link-btn kpi-more-toggle" type="button">+ More metrics (Project IRR, NPV, Breakeven)</button>
+      <div id="kpi-more-panel" class="kpi-grid hidden">
+        <div class="kpi kpi-sub">
+          <div class="kpi-lbl">Project IRR</div>
+          <div id="kpi-proj-irr" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi kpi-sub">
+          <div class="kpi-lbl">Project NPV</div>
+          <div id="kpi-proj-npv" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi kpi-sub">
+          <div class="kpi-lbl">Breakeven</div>
+          <div id="kpi-breakeven" class="kpi-val mono">—</div>
+        </div>
+        <div class="kpi kpi-sub">
+          <div class="kpi-lbl">Peak Gearing</div>
+          <div id="kpi-gearing" class="kpi-val mono">—</div>
+        </div>
+      </div>
     </section>
 
     <!-- GLOBAL STATUS BAR (placed below Key Metrics so header & KPIs never jump) -->
@@ -331,9 +350,61 @@
           <span id="setup-mode-summary" class="meta-text mono">120m &middot; Feasibility &middot; Simple</span>
         </div>
 
-        <button id="btn-solve-rlv-setup" class="btn btn-secondary btn-sm" type="button">
-          Solve Residual Land Value (RLV)
+        <div class="row-actions">
+          <button id="btn-solve-rlv-setup" class="btn btn-secondary btn-sm" type="button">
+            Solve RLV (Margin)
+          </button>
+          <button id="btn-solve-rlv-irr-setup" class="btn btn-secondary btn-sm" type="button">
+            Solve RLV (IRR)
+          </button>
+        </div>
+        <div class="field">
+          <span class="field-lbl">RLV Target IRR Basis</span>
+          <div class="seg seg-wide">
+            <button id="rlv-irr-proj" class="seg-btn active" type="button">Project IRR</button>
+            <button id="rlv-irr-eq" class="seg-btn" type="button">Equity IRR</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="goal-seek-card">
+        <button id="btn-toggle-gs" class="health-bar" type="button" aria-expanded="false">
+          <div class="health-left"><span class="section-label">GOAL SEEK SOLVER</span></div>
+          <div class="health-right"><span id="gs-chev" class="chev">&#9662;</span></div>
         </button>
+        <div id="goal-seek-panel" class="view-stack hidden">
+          <label class="field">
+            <span class="field-lbl">Change Input</span>
+            <select id="sel-gs-var" class="input">
+              <option value="land">Land Price (ex GST)</option>
+              <option value="rev">Avg Lot Price (scale all stages)</option>
+              <option value="civil">Civil Costs (scale all lines)</option>
+            </select>
+          </label>
+          <div class="toggle-grid">
+            <label class="field">
+              <span class="field-lbl">Target Metric</span>
+              <select id="sel-gs-metric" class="input">
+                <option value="margin">Dev Margin (%)</option>
+                <option value="proj_irr">Project IRR (%)</option>
+                <option value="eq_irr">Equity IRR (%)</option>
+                <option value="profit">Net Profit ($M)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-lbl">Target Value</span>
+              <input id="in-gs-target" type="number" step="0.5" value="20" class="input mono" />
+            </label>
+          </div>
+          <button id="btn-gs-solve" class="btn btn-primary btn-sm" type="button">Run Goal Seek (Preview)</button>
+          <div id="gs-result-box" class="confirm-box hidden">
+            <div id="gs-result-txt" class="confirm-text mono"></div>
+            <div class="confirm-actions">
+              <button id="btn-gs-apply" class="btn btn-primary btn-sm" type="button">Apply</button>
+              <button id="btn-gs-discard" class="btn btn-ghost btn-sm" type="button">Discard</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="card" id="stage-mgr-card">
@@ -816,9 +887,14 @@
           <span class="section-label">MODEL ACTIONS</span>
           <span id="ctx-default-sheet" class="meta-text">Overview</span>
         </div>
-        <button id="btn-solve-rlv-def" class="btn btn-primary btn-sm" type="button">
-          Solve Residual Land Value (RLV)
-        </button>
+        <div class="row-actions">
+          <button id="btn-solve-rlv-def" class="btn btn-primary btn-sm" type="button">
+            Solve RLV (Margin)
+          </button>
+          <button id="btn-solve-rlv-irr-def" class="btn btn-secondary btn-sm" type="button">
+            Solve RLV (IRR)
+          </button>
+        </div>
         <div class="row-actions">
           <button id="btn-open-prefs-def" class="btn btn-secondary btn-sm" type="button">Preferences &#9881;</button>
           <button id="btn-goto-setup" class="btn btn-ghost btn-sm" type="button">Setup &amp; JSON &rarr;</button>
@@ -869,6 +945,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.28"></script>
+  <script src="app.js?v=0.29"></script>
 </body>
 </html>

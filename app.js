@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.28";
+const SIDEBAR_VERSION = "0.29";
 
 function parseTemplateVersion(rawTag) {
   const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
@@ -46,6 +46,16 @@ let isV36CfLayout = true;
 let isV39 = true;
 let isV40 = true;
 let isV42 = true;
+let isV43 = true;
+let currentDiscRate = 0.2;
+let currentTargetIrr = 0.2;
+let currentRlvIrrBasis = "Project IRR";
+let currentContMethod = "% of project costs (excl. land)";
+let currentContCustomCats = { prof: true, civ: true, stat: true, mkt: false, hold: false };
+let currentContCivRate = 0;
+let currentResiCommAt = "Settlement";
+let currentResiCommPrePct = 0.5;
+let pendingGoalSeek = null;
 let isWelcomeMode = false;
 let pendingCsvData = null;
 let csvImportMode = "append";
@@ -255,8 +265,27 @@ function wireUI() {
   $("btn-gst-all-inc").addEventListener("click", () => applyAllGstBasis("Inc GST"));
 
   $("btn-refresh").addEventListener("click", () => refreshDashboard());
-  $("btn-solve-rlv-setup").addEventListener("click", () => solveRLV());
-  $("btn-solve-rlv-def").addEventListener("click", () => solveRLV());
+  $("btn-solve-rlv-setup").addEventListener("click", () => solveRLV("margin"));
+  $("btn-solve-rlv-irr-setup")?.addEventListener("click", () => solveRLV("irr"));
+  $("btn-solve-rlv-def").addEventListener("click", () => solveRLV("margin"));
+  $("rlv-irr-proj")?.addEventListener("click", () => applyRlvIrrBasis("Project IRR"));
+  $("rlv-irr-eq")?.addEventListener("click", () => applyRlvIrrBasis("Equity IRR"));
+  $("btn-more-metrics")?.addEventListener("click", () => {
+    const p = $("kpi-more-panel");
+    if (!p) return;
+    const open = p.classList.toggle("hidden") === false;
+    $("btn-more-metrics").textContent = open ? "− Hide extra metrics" : "+ More metrics (Project IRR, NPV, Breakeven)";
+  });
+  $("btn-toggle-gs")?.addEventListener("click", () => {
+    const p = $("goal-seek-panel");
+    if (!p) return;
+    const open = p.classList.toggle("hidden") === false;
+    $("btn-toggle-gs").setAttribute("aria-expanded", String(open));
+    $("gs-chev")?.classList.toggle("open", open);
+  });
+  $("btn-gs-solve")?.addEventListener("click", () => runGoalSeekPreview());
+  $("btn-gs-apply")?.addEventListener("click", () => applyGoalSeekPending());
+  $("btn-gs-discard")?.addEventListener("click", () => discardGoalSeekPending());
 
   $("health-toggle").addEventListener("click", () => {
     const list = $("health-list");
@@ -1017,6 +1046,14 @@ function buildSettingsSnapshot(initialTab = null) {
     projectMode: selectedMode,
     escMode: selectedEscMode,
     targetMargin: currentTargetMargin,
+    discRate: currentDiscRate,
+    targetIrr: currentTargetIrr,
+    rlvIrrBasis: currentRlvIrrBasis,
+    contMethod: currentContMethod,
+    contCustomCats: currentContCustomCats,
+    contCivRate: currentContCivRate,
+    resiCommAt: currentResiCommAt,
+    resiCommPrePct: currentResiCommPrePct,
     landMode: selectedLandMode,
     nParcels: currentNParcels,
     dutyAgg: currentDutyAgg,
@@ -1052,6 +1089,14 @@ async function handleDialogAction(msg) {
     case "escMode": await applyEscalationMode(msg.val); break;
     case "copyEscMatrix": await copySimpleToEscalationMatrix(); break;
     case "targetMargin": await applyTargetMargin(msg.val); break;
+    case "discRate": await applySetupScalar("C46", msg.val, "Discount Rate", (v) => { currentDiscRate = v; }); break;
+    case "targetIrr": await applySetupScalar("C47", msg.val, "Target IRR", (v) => { currentTargetIrr = v; }); break;
+    case "rlvIrrBasis": await applyRlvIrrBasis(msg.val); break;
+    case "contMeth": await applyV43ContMethod(msg.val); break;
+    case "contCustomCats": await applyV43ContCustomCats(msg.val); break;
+    case "contCivRate": await applyV43CostScalar("AF251", msg.val, "Civil Contingency %", (v) => { currentContCivRate = v; }); break;
+    case "resiCommAt": await applyV43CommTiming(msg.val); break;
+    case "resiCommPrePct": await applyV43CostScalar("AA1180", msg.val, "Pre-sale Comm. Split", (v) => { currentResiCommPrePct = v; }); break;
     case "landMode": await applyLandMode(msg.val); break;
     case "landParcels":
       $("in-lp-cnt").value = String(msg.val);
@@ -1517,6 +1562,7 @@ async function refreshKpisOnly() {
       const rNrv = wsSum.getRange("H24").load("values");
       const rCosts = wsSum.getRange("H38").load("values");
       const rKpiMain = wsSum.getRange("H41:H44").load("values");
+      const rMore = isV43 ? wsSum.getRange("H58:H62").load("values") : null;
       const rProjEnd = wsCalc.getRange("I1156").load("values");
       await ctx.sync();
 
@@ -1528,7 +1574,8 @@ async function refreshKpisOnly() {
         rKpiMain.values[1][0],
         rKpiMain.values[3][0],
         rChecksLbl.values,
-        rChecksVal.values
+        rChecksVal.values,
+        rMore ? rMore.values.map((r) => r[0]) : null
       );
       const pe = Number(rProjEnd.values[0][0]) || 0;
       if (autoExpandHorizon && pe > selectedHorizon && selectedHorizon < 240) {
@@ -1542,7 +1589,7 @@ async function refreshKpisOnly() {
   } catch (_) {}
 }
 
-function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, checksVal) {
+function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, checksVal, moreKpis = null) {
   const lotsNum = Number(lots) || 0;
   lastKpis = {
     lots: lotsNum,
@@ -1559,6 +1606,12 @@ function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, c
   $("kpi-profit").textContent = fmtCurrency(profit);
   $("kpi-margin").textContent = fmtPercent(margin);
   $("kpi-irr").textContent = fmtPercent(irr);
+  if (Array.isArray(moreKpis) && moreKpis.length >= 5) {
+    if ($("kpi-proj-irr")) $("kpi-proj-irr").textContent = typeof moreKpis[0] === "number" ? fmtPercent(moreKpis[0]) : String(moreKpis[0] || "—");
+    if ($("kpi-proj-npv")) $("kpi-proj-npv").textContent = fmtCurrency(moreKpis[1]);
+    if ($("kpi-breakeven")) $("kpi-breakeven").textContent = String(moreKpis[3] || "—");
+    if ($("kpi-gearing")) $("kpi-gearing").textContent = typeof moreKpis[4] === "number" ? `${(moreKpis[4] * 100).toFixed(1)}%` : "—";
+  }
   renderKpiDeltas();
   if (!$("snap-body").classList.contains("hidden")) renderScenarioSnaps();
 
@@ -1687,6 +1740,11 @@ async function refreshDashboard(silent = false) {
       const rNrv = wsSum.getRange("H24").load("values");
       const rCosts = wsSum.getRange("H38").load("values");
       const rKpiMain = wsSum.getRange("H41:H44").load("values");
+      const rSumMore = wsSum.getRange("H58:H62").load("values");
+      const rSetupV43 = wsSet.getRange("C46:C48").load("values");
+      const rContV43 = wsC.getRange("AA251:AF251").load("values");
+      const rCommAtV43 = wsC.getRange("E1180").load("values");
+      const rCommPreV43 = wsC.getRange("AA1180").load("values");
 
       const selCellsLegacy = {
         land: wsC.getRange("C8").load("values"),
@@ -1759,7 +1817,25 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const tv = parseTemplateVersion(rProbeV1.values[0][0]);
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV43 = isV27InlineLand && tv >= 43;
       isV42 = isV27InlineLand && tv >= 42;
+      if (isV43) {
+        const dR = Number(rSetupV43.values[0][0]); if (Number.isFinite(dR)) currentDiscRate = dR;
+        const tI = Number(rSetupV43.values[1][0]); if (Number.isFinite(tI)) currentTargetIrr = tI;
+        currentRlvIrrBasis = String(rSetupV43.values[2][0] || "Project IRR").trim() === "Equity IRR" ? "Equity IRR" : "Project IRR";
+        const c43 = rContV43.values[0] || [];
+        currentContCustomCats = {
+          prof: String(c43[0] || "Y").toUpperCase() === "Y",
+          civ:  String(c43[1] || "Y").toUpperCase() === "Y",
+          stat: String(c43[2] || "Y").toUpperCase() === "Y",
+          mkt:  String(c43[3] || "N").toUpperCase() === "Y",
+          hold: String(c43[4] || "N").toUpperCase() === "Y",
+        };
+        const ccR = Number(c43[5]); currentContCivRate = Number.isFinite(ccR) ? ccR : 0;
+        currentResiCommAt = String(rCommAtV43.values[0][0] || "Settlement").trim() || "Settlement";
+        const cpP = Number(rCommPreV43.values[0][0]); currentResiCommPrePct = Number.isFinite(cpP) ? cpP : 0.5;
+        renderRlvIrrBasisUI();
+      }
       isV40 = isV27InlineLand && tv >= 40;
       isV39 = isV27InlineLand && tv >= 39;
       isV36CfLayout = isV27InlineLand && tv >= 36;
@@ -1858,6 +1934,7 @@ async function refreshDashboard(silent = false) {
       setHorizonToggle(horizon);
       setModeToggle(mode);
       const selCM = $("sel-cont-meth");
+      currentContMethod = contMeth;
       if ([...selCM.options].some((o) => o.value === contMeth)) selCM.value = contMeth;
 
       $("project-subtitle").textContent = projName || "Blank Template";
@@ -1909,7 +1986,8 @@ async function refreshDashboard(silent = false) {
         rKpiMain.values[1][0],
         rKpiMain.values[3][0],
         rChecksLbl.values,
-        rChecksVal.values
+        rChecksVal.values,
+        isV43 ? rSumMore.values.map((r) => r[0]) : null
       );
       pushSettingsSnapshot();
     });
@@ -2841,6 +2919,150 @@ async function applyContingencyMethod(contMeth) {
 }
 
 // ---------- TARGET MARGIN, STANDARD FEES LINKER & DUAL SUMMARY LOGOS ----------
+
+function renderRlvIrrBasisUI() {
+  const isEq = currentRlvIrrBasis === "Equity IRR";
+  $("rlv-irr-proj")?.classList.toggle("active", !isEq);
+  $("rlv-irr-eq")?.classList.toggle("active", isEq);
+}
+
+async function applySetupScalar(addr, val, label, onSaved) {
+  const num = Number(val);
+  if (!inExcel || !isV43 || busy || !Number.isFinite(num)) return;
+  busy = true;
+  const t0 = performance.now();
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      safeSuspend(ctx.workbook.application);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      wsSet.getRange(addr).values = [[num]];
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      await ctx.sync();
+    });
+    if (onSaved) onSaved(num);
+    setStatus(`${label} set to ${(num * 100).toFixed(1)}% (${((performance.now() - t0) / 1000).toFixed(1)}s)`, "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`${label} update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyRlvIrrBasis(basis) {
+  const target = basis === "Equity IRR" ? "Equity IRR" : "Project IRR";
+  currentRlvIrrBasis = target;
+  renderRlvIrrBasisUI();
+  if (!inExcel || !isV43 || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      safeSuspend(ctx.workbook.application);
+      try { wsSet.protection.unprotect(); } catch (_) {}
+      wsSet.getRange("C48").values = [[target]];
+      try { wsSet.protection.protect(protectOptsFor("Setup")); } catch (_) {}
+      await ctx.sync();
+    });
+    setStatus(`RLV IRR basis set to ${target}`, "ok");
+  } catch (err) {
+    setStatus(`RLV IRR basis update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyV43CostScalar(addr, val, label, onSaved) {
+  const num = Number(val);
+  if (!inExcel || !isV43 || busy || !Number.isFinite(num)) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      safeSuspend(ctx.workbook.application);
+      try { wsC.protection.unprotect(); } catch (_) {}
+      wsC.getRange(addr).values = [[num]];
+      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+      await ctx.sync();
+    });
+    if (onSaved) onSaved(num);
+    setStatus(`${label} set to ${(num * 100).toFixed(1)}%`, "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`${label} update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyV43ContMethod(meth) {
+  if (!inExcel || !isV43 || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      safeSuspend(ctx.workbook.application);
+      try { wsC.protection.unprotect(); } catch (_) {}
+      wsC.getRange("C251").values = [[String(meth)]];
+      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+      await ctx.sync();
+    });
+    currentContMethod = String(meth);
+    setStatus(`Contingency basis: ${meth}`, "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Contingency basis update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyV43ContCustomCats(cats) {
+  if (!inExcel || !isV43 || busy || !cats) return;
+  const row = [cats.prof ? "Y" : "N", cats.civ ? "Y" : "N", cats.stat ? "Y" : "N", cats.mkt ? "Y" : "N", cats.hold ? "Y" : "N"];
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      safeSuspend(ctx.workbook.application);
+      try { wsC.protection.unprotect(); } catch (_) {}
+      wsC.getRange("AA251:AE251").values = [row];
+      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+      await ctx.sync();
+    });
+    currentContCustomCats = { ...cats };
+    setStatus("Updated custom contingency categories.", "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Custom contingency update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyV43CommTiming(mode) {
+  const m = ["Settlement", "Pre-sale", "Split"].includes(mode) ? mode : "Settlement";
+  if (!inExcel || !isV43 || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      safeSuspend(ctx.workbook.application);
+      try { wsC.protection.unprotect(); } catch (_) {}
+      wsC.getRange("E1180").values = [[m]];
+      try { wsC.protection.protect(protectOptsFor("Costs")); } catch (_) {}
+      await ctx.sync();
+    });
+    currentResiCommAt = m;
+    setStatus(`Resi commission timing: ${m}`, "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Commission timing update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
 
 async function applyTargetMargin(val) {
   const target = Number(val);
@@ -5057,13 +5279,15 @@ async function populateRevenueFromLots() {
 
 // ---------- 7. JS SECANT RLV SOLVER ----------
 
-async function solveRLV() {
+async function solveRLV(mode = "margin") {
   if (!inExcel || busy) return;
+  const isIrrMode = mode === "irr" && isV43;
   busy = true;
   $("btn-solve-rlv-setup").disabled = true;
+  if ($("btn-solve-rlv-irr-setup")) $("btn-solve-rlv-irr-setup").disabled = true;
   $("btn-solve-rlv-def").disabled = true;
   const t0 = performance.now();
-  setStatus("Solving Residual Land Value...");
+  setStatus(isIrrMode ? `Solving Residual Land Value (Target ${currentRlvIrrBasis})...` : "Solving Residual Land Value (Target Margin)...");
 
   try {
     let resultMsg = "";
@@ -5073,6 +5297,7 @@ async function solveRLV() {
       const wsF = ctx.workbook.worksheets.getItem("Funding");
       const wsSet = ctx.workbook.worksheets.getItem("Setup");
       const wsRLV = ctx.workbook.worksheets.getItem("RLV");
+      const wsSum = ctx.workbook.worksheets.getItem("Summary");
       const secs = getCostSections(isV27InlineLand, selectedLandMode);
       const wsLP = (isV26MultiLand && !isV27InlineLand) ? ctx.workbook.worksheets.getItem("Land Parcels") : null;
 
@@ -5083,6 +5308,10 @@ async function solveRLV() {
       const rTgt = wsSet.getRange("C16"), rSlope = wsRLV.getRange("E6");
       const rGap = wsF.getRange("E20"), rMargin = wsF.getRange("E19");
       const rRev = wsF.getRange("E9"), rDevCost = wsF.getRange("E14");
+      const rTgtIrr = isIrrMode ? wsSet.getRange("C47").load("values") : null;
+      const rBasis = isIrrMode ? wsSet.getRange("C48").load("values") : null;
+      const rProjIrr = isIrrMode ? wsF.getRange("H4") : null;
+      const rEqIrr = isIrrMode ? wsSum.getRange("H44") : null;
 
       rPx.load(["formulas", "values"]);
       rPxEx.load("values"); rLandMode.load("values"); rTgt.load("values"); rSlope.load("values"); rGap.load("values");
@@ -5098,25 +5327,21 @@ async function solveRLV() {
       const origLpVals = rV27Prices ? rV27Prices.map((r) => Number(r.values[0][0]) || 0) : rLpPrices ? rLpPrices.values.map((r) => Number(r[0]) || 0) : null;
       const maxP = isV27InlineLand ? 8 : 10;
       const nParcels = rLpCnt ? Math.max(1, Math.min(maxP, Number(rLpCnt.values[0][0]) || 2)) : 1;
-      const tgt = Number(rTgt.values[0][0]) || 0.2;
+      const tgt = isIrrMode ? (Number(rTgtIrr.values[0][0]) || 0.2) : (Number(rTgt.values[0][0]) || 0.2);
+      const irrBasis = isIrrMode && String(rBasis.values[0][0] || "Project IRR") === "Equity IRR" ? "Equity IRR" : "Project IRR";
       let p0 = Number(rPxEx.values[0][0]) || 0;
       const ratio = (p0 > 0 && origNum > 0) ? (origNum / p0) : 1;
       const lpTotalEntered = origLpVals ? origLpVals.slice(0, nParcels).reduce((a, b) => a + b, 0) : 0;
 
       app.calculate(Excel.CalculationType.recalculate);
-      rGap.load("values"); rSlope.load("values");
+      if (isIrrMode) {
+        (irrBasis === "Equity IRR" ? rEqIrr : rProjIrr).load("values");
+      } else {
+        rGap.load("values"); rSlope.load("values");
+      }
       await ctx.sync();
 
-      let g0 = Number(rGap.values[0][0]) || 0;
-      let slope = Number(rSlope.values[0][0]) || -1.2;
-      if (slope >= -0.01) slope = -1.2;
-
-      let runs = 1;
-      let p1 = Math.max(0, p0 - g0 / slope);
-      let g1 = g0;
-      const baseP0 = p0;
-
-      const evalPrice = async (priceEx) => {
+      const setLandEx = (priceEx) => {
         if (isComplexLand && origLpVals) {
           if (isV27InlineLand) {
             const scale = (baseP0 > 0 && lpTotalEntered > 0) ? (priceEx / baseP0) : 0;
@@ -5138,34 +5363,85 @@ async function solveRLV() {
         } else {
           rPx.values = [[priceEx * ratio]];
         }
+      };
+
+      const baseP0 = p0;
+      let runs = 1;
+
+      const evalPrice = async (priceEx) => {
+        setLandEx(priceEx);
         app.calculate(Excel.CalculationType.recalculate);
+        if (isIrrMode) {
+          (irrBasis === "Equity IRR" ? rEqIrr : rProjIrr).load("values");
+          await ctx.sync();
+          runs++;
+          const val = Number((irrBasis === "Equity IRR" ? rEqIrr : rProjIrr).values[0][0]);
+          const irr = Number.isFinite(val) ? val : -1;
+          return { gap: irr - tgt, metric: irr };
+        }
         rGap.load("values"); rMargin.load("values");
         await ctx.sync();
         runs++;
-        return { gap: Number(rGap.values[0][0]) || 0, margin: Number(rMargin.values[0][0]) || 0 };
+        return { gap: Number(rGap.values[0][0]) || 0, metric: Number(rMargin.values[0][0]) || 0 };
       };
 
       try {
-        let ev = await evalPrice(p1);
-        g1 = ev.gap; let m = ev.margin;
-        while (Math.abs(g1) >= 500 && runs < 12) {
-          if (Math.abs(g1 - g0) < 1) break;
-          const p2 = Math.max(0, p1 - g1 * (p1 - p0) / (g1 - g0));
-          if (p1 === 0 && p2 === 0) break;
-          p0 = p1; g0 = g1; p1 = p2;
-          ev = await evalPrice(p1);
-          g1 = ev.gap; m = ev.margin;
-        }
-        let stText = "";
-        if (p1 <= 0 && m < tgt - 0.0005) stText = "Target margin not achievable even at nil land cost";
-        else if (Math.abs(m - tgt) < 0.001) stText = "Converged (within 0.1% of target)";
-        else stText = `Approximate - margin ${(m * 100).toFixed(1)}% vs target ${(tgt * 100).toFixed(1)}%`;
+        if (isIrrMode) {
+          const rIrrRef = irrBasis === "Equity IRR" ? rEqIrr : rProjIrr;
+          const m0raw = Number(rIrrRef.values[0][0]);
+          let m0 = Number.isFinite(m0raw) ? m0raw : -1;
+          let g0 = m0 - tgt;
+          const pSeed = Math.max(10000, p0 > 0 ? p0 * (g0 > 0 ? 1.15 : 0.85) : 1000000);
+          let p1 = pSeed;
+          let ev = await evalPrice(p1);
+          let g1 = ev.gap, m = ev.metric;
+          while (Math.abs(g1) >= 0.0005 && runs < 14) {
+            if (Math.abs(g1 - g0) < 1e-6) break;
+            const p2 = Math.max(0, Math.min(p1 * 4 + 1e7, p1 - g1 * (p1 - p0) / (g1 - g0)));
+            if (p1 === 0 && p2 === 0) break;
+            p0 = p1; g0 = g1; p1 = p2;
+            ev = await evalPrice(p1);
+            g1 = ev.gap; m = ev.metric;
+          }
+          if (p1 <= 0 && m < tgt - 0.001) {
+            ev = await evalPrice(0);
+            m = ev.metric;
+          }
+          let stText = "";
+          if (p1 <= 0 && m < tgt - 0.001) stText = `Target ${irrBasis} not achievable even at nil land cost`;
+          else if (Math.abs(m - tgt) < 0.0015) stText = `Converged (within 0.15% of target ${irrBasis})`;
+          else stText = `Approximate - ${irrBasis} ${(m * 100).toFixed(1)}% vs target ${(tgt * 100).toFixed(1)}%`;
 
-        wsRLV.getRange("E13").values = [[m]];
-        wsRLV.getRange("E14").values = [[p1]];
-        wsRLV.getRange("E18").values = [[stText]];
-        wsRLV.getRange("E22").values = [[runs]];
-        resultMsg = `RLV solved: ${fmtCurrency(p1)} ex GST (${runs} runs · ${((performance.now() - t0) / 1000).toFixed(1)}s)`;
+          wsRLV.getRange("E27").values = [[m]];
+          wsRLV.getRange("E28").values = [[p1]];
+          wsRLV.getRange("E31").values = [[stText]];
+          resultMsg = `RLV (${irrBasis}): ${fmtCurrency(p1)} ex GST (${runs} runs · ${((performance.now() - t0) / 1000).toFixed(1)}s)`;
+        } else {
+          let g0 = Number(rGap.values[0][0]) || 0;
+          let slope = Number(rSlope.values[0][0]) || -1.2;
+          if (slope >= -0.01) slope = -1.2;
+          let p1 = Math.max(0, p0 - g0 / slope);
+          let ev = await evalPrice(p1);
+          let g1 = ev.gap, m = ev.metric;
+          while (Math.abs(g1) >= 500 && runs < 12) {
+            if (Math.abs(g1 - g0) < 1) break;
+            const p2 = Math.max(0, p1 - g1 * (p1 - p0) / (g1 - g0));
+            if (p1 === 0 && p2 === 0) break;
+            p0 = p1; g0 = g1; p1 = p2;
+            ev = await evalPrice(p1);
+            g1 = ev.gap; m = ev.metric;
+          }
+          let stText = "";
+          if (p1 <= 0 && m < tgt - 0.0005) stText = "Target margin not achievable even at nil land cost";
+          else if (Math.abs(m - tgt) < 0.001) stText = "Converged (within 0.1% of target)";
+          else stText = `Approximate - margin ${(m * 100).toFixed(1)}% vs target ${(tgt * 100).toFixed(1)}%`;
+
+          wsRLV.getRange("E13").values = [[m]];
+          wsRLV.getRange("E14").values = [[p1]];
+          wsRLV.getRange("E18").values = [[stText]];
+          wsRLV.getRange("E22").values = [[runs]];
+          resultMsg = `RLV solved: ${fmtCurrency(p1)} ex GST (${runs} runs · ${((performance.now() - t0) / 1000).toFixed(1)}s)`;
+        }
       } finally {
         if (isComplexLand && origLpFormulas) {
           if (isV27InlineLand) {
@@ -5179,10 +5455,17 @@ async function solveRLV() {
         app.calculate(Excel.CalculationType.recalculate);
         rRev.load("values"); rDevCost.load("values");
         await ctx.sync();
-        wsRLV.getRange("E19").values = [[Number(rRev.values[0][0]) || 0]];
-        wsRLV.getRange("E20").values = [[Number(rDevCost.values[0][0]) || 0]];
-        wsRLV.getRange("E21").values = [[tgt]];
-        wsRLV.getRange("E17").values = [[nowExcelSerial()]];
+        if (isIrrMode) {
+          wsRLV.getRange("E32").values = [[Number(rRev.values[0][0]) || 0]];
+          wsRLV.getRange("E33").values = [[Number(rDevCost.values[0][0]) || 0]];
+          wsRLV.getRange("E34").values = [[tgt]];
+          wsRLV.getRange("E30").values = [[nowExcelSerial()]];
+        } else {
+          wsRLV.getRange("E19").values = [[Number(rRev.values[0][0]) || 0]];
+          wsRLV.getRange("E20").values = [[Number(rDevCost.values[0][0]) || 0]];
+          wsRLV.getRange("E21").values = [[tgt]];
+          wsRLV.getRange("E17").values = [[nowExcelSerial()]];
+        }
         await ctx.sync();
         await reprotectSheets(ctx, reprot);
       }
@@ -5195,8 +5478,149 @@ async function solveRLV() {
   } finally {
     busy = false;
     $("btn-solve-rlv-setup").disabled = false;
+    if ($("btn-solve-rlv-irr-setup")) $("btn-solve-rlv-irr-setup").disabled = false;
     $("btn-solve-rlv-def").disabled = false;
   }
+}
+
+// ---------- 7B. GENERIC GOAL SEEK SOLVER (Preview -> Apply / Discard) ----------
+
+async function runGoalSeekPreview() {
+  if (!inExcel || busy) return;
+  const variable = $("sel-gs-var")?.value || "land";
+  const metric = $("sel-gs-metric")?.value || "margin";
+  const rawTgt = parseFloat($("in-gs-target")?.value);
+  if (!Number.isFinite(rawTgt)) { setStatus("Enter a valid numeric Goal Seek target.", "err"); return; }
+  const target = metric === "profit" ? rawTgt * 1e6 : rawTgt / 100;
+
+  busy = true;
+  $("btn-gs-solve").disabled = true;
+  pendingGoalSeek = null;
+  $("gs-result-box")?.classList.add("hidden");
+  setStatus("Running Goal Seek preview...");
+  try {
+    await Excel.run(async (ctx) => {
+      const app = ctx.workbook.application;
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const wsF = ctx.workbook.worksheets.getItem("Funding");
+      const wsSum = ctx.workbook.worksheets.getItem("Summary");
+      const reprot = await unprotectSheets(ctx, variable === "rev" ? ["Revenue"] : ["Costs"]);
+
+      const rMetric = metric === "margin" ? wsF.getRange("E19")
+        : metric === "proj_irr" ? wsF.getRange("H4")
+        : metric === "eq_irr" ? wsSum.getRange("H44")
+        : wsSum.getRange("H41");
+
+      let origVals = null;
+      let targetRng = null;
+      if (variable === "land") {
+        targetRng = wsC.getRange("C4");
+      } else if (variable === "rev") {
+        targetRng = wsR.getRange("G7:G56");
+      } else {
+        targetRng = wsC.getRange("G567:G866");
+      }
+      targetRng.load(["formulas", "values"]);
+      await ctx.sync();
+      origVals = targetRng.formulas.map((r) => [...r]);
+      const baseNums = targetRng.values.map((r) => Number(r[0]));
+
+      const applyFactor = async (x) => {
+        if (variable === "land") {
+          targetRng.values = [[x]];
+        } else {
+          const out = origVals.map((r, i) => {
+            const v = baseNums[i];
+            if (typeof r[0] === "string" && r[0].startsWith("=")) return [r[0]];
+            return [Number.isFinite(v) && v !== 0 ? v * x : r[0]];
+          });
+          targetRng.formulas = out;
+        }
+        app.calculate(Excel.CalculationType.recalculate);
+        rMetric.load("values");
+        await ctx.sync();
+        const m = Number(rMetric.values[0][0]);
+        return Number.isFinite(m) ? m : NaN;
+      };
+
+      let x0 = variable === "land" ? (Number(baseNums[0]) || 1e6) : 1.0;
+      let x1 = variable === "land" ? Math.max(0, x0 * 1.1 + 50000) : 1.05;
+      let m0 = await applyFactor(x0);
+      let m1 = await applyFactor(x1);
+      for (let it = 0; it < 12; it++) {
+        if (!Number.isFinite(m1) || Math.abs(m1 - target) < (metric === "profit" ? 10000 : 0.0005)) break;
+        if (!Number.isFinite(m0) || Math.abs(m1 - m0) < 1e-7) break;
+        let x2 = x1 - (m1 - target) * (x1 - x0) / (m1 - m0);
+        if (variable === "land") x2 = Math.max(0, x2);
+        else x2 = Math.max(0.2, Math.min(3.0, x2));
+        x0 = x1; m0 = m1; x1 = x2;
+        m1 = await applyFactor(x1);
+      }
+
+      // Restore original values until user clicks Apply
+      targetRng.formulas = origVals;
+      app.calculate(Excel.CalculationType.recalculate);
+      await ctx.sync();
+      await reprotectSheets(ctx, reprot);
+
+      const desc = variable === "land"
+        ? `Land Price: ${fmtCurrency(baseNums[0] || 0)} -> ${fmtCurrency(x1)}`
+        : variable === "rev"
+        ? `Avg Lot Price scale: ${(x1 * 100).toFixed(1)}% (${x1 >= 1 ? "+" : ""}${((x1 - 1) * 100).toFixed(1)}%)`
+        : `Civil Cost scale: ${(x1 * 100).toFixed(1)}% (${x1 >= 1 ? "+" : ""}${((x1 - 1) * 100).toFixed(1)}%)`;
+      const ach = metric === "profit" ? fmtCurrency(m1) : `${(m1 * 100).toFixed(2)}%`;
+      pendingGoalSeek = { variable, x1, baseNums, origVals };
+      $("gs-result-txt").textContent = `${desc}\nAchieves: ${ach} (target ${rawTgt}${metric === "profit" ? "M" : "%"})`;
+      $("gs-result-box").classList.remove("hidden");
+      setStatus("Goal Seek preview ready. Click Apply or Discard.", "ok");
+    });
+  } catch (err) {
+    setStatus(`Goal Seek failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+    $("btn-gs-solve").disabled = false;
+  }
+}
+
+async function applyGoalSeekPending() {
+  if (!pendingGoalSeek || !inExcel || busy) return;
+  const { variable, x1, baseNums, origVals } = pendingGoalSeek;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const sheetName = variable === "rev" ? "Revenue" : "Costs";
+      const ws = ctx.workbook.worksheets.getItem(sheetName);
+      const addr = variable === "land" ? "C4" : variable === "rev" ? "G7:G56" : "G567:G866";
+      const reprot = await unprotectSheets(ctx, [sheetName]);
+      safeSuspend(ctx.workbook.application);
+      if (variable === "land") {
+        ws.getRange(addr).values = [[x1]];
+      } else {
+        ws.getRange(addr).formulas = origVals.map((r, i) => {
+          const v = baseNums[i];
+          if (typeof r[0] === "string" && r[0].startsWith("=")) return [r[0]];
+          return [Number.isFinite(v) && v !== 0 ? v * x1 : r[0]];
+        });
+      }
+      await ctx.sync();
+      await reprotectSheets(ctx, reprot);
+    });
+    pendingGoalSeek = null;
+    $("gs-result-box")?.classList.add("hidden");
+    setStatus("Goal Seek solution applied.", "ok");
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Apply failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+function discardGoalSeekPending() {
+  pendingGoalSeek = null;
+  $("gs-result-box")?.classList.add("hidden");
+  setStatus("Goal Seek preview discarded.");
 }
 
 // ---------- 8. CRITICAL PATH TIMING LINKS ----------
@@ -5376,6 +5800,7 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+  const v43 = v27 && tv >= 43;
   const v40 = v27 && tv >= 40;
   const v39 = v27 && tv >= 39;
   const v36 = v27 && tv >= 36;
@@ -5412,6 +5837,8 @@ async function readWorkbookDeal(ctx) {
   const sActM = wsCR.getRange("D5").load("formulas");
   const cContSettings = wsC.getRange(`${lay.contMethCell}:F${lay.contMethCell.slice(1)}`).load("formulas");
   const cCommSettings = wsC.getRange(lay.commRange).load("formulas");
+  const cContV43 = v43 ? wsC.getRange("AA251:AF251").load("values") : null;
+  const cCommPreV43 = v43 ? wsC.getRange("AA1180:AA1181").load("values") : null;
 
   const cPrice = wsC.getRange(lay.priceCell).load("formulas");
   const cSelCells = [
@@ -5834,7 +6261,7 @@ async function readWorkbookDeal(ctx) {
   const suLay = getSetupLayout(v32, contOnCosts, protoA);
   return {
     meta: {
-      schema_version: v40 ? "1.10" : v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v43 ? "1.11" : v40 ? "1.10" : v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -5874,6 +6301,15 @@ async function readWorkbookDeal(ctx) {
       wa_mrit: getCD(suLay.waMrit),
       cr_val_override: getCD(suLay.crOvr),
       cr_rate: getCD(suLay.crRate),
+      ...(v43 ? {
+        discount_rate: getCD(46),
+        target_irr: getCD(47),
+        rlv_irr_basis: getCD(48) || "Project IRR",
+        project_number: getCD(49),
+        prepared_for: getCD(50),
+        developer: getCD(51),
+        land_owner: getCD(52),
+      } : {}),
       stages: stagesSetup,
     },
     costs: {
@@ -5898,7 +6334,21 @@ async function readWorkbookDeal(ctx) {
         manual_override: clean(cContMan.formulas[0][0]),
         start_m: clean(cCont.formulas[0][0]), span: clean(cCont.formulas[0][1]),
         scurve: clean(cCont.formulas[0][2]), esc: clean(cCont.formulas[0][3]), notes: clean(cCont.formulas[0][contNotesIdx]),
+        ...(v43 && cContV43 ? {
+          custom_cats: {
+            prof: String(cContV43.values[0][0] || "Y").toUpperCase() === "Y",
+            civ:  String(cContV43.values[0][1] || "Y").toUpperCase() === "Y",
+            stat: String(cContV43.values[0][2] || "Y").toUpperCase() === "Y",
+            mkt:  String(cContV43.values[0][3] || "N").toUpperCase() === "Y",
+            hold: String(cContV43.values[0][4] || "N").toUpperCase() === "Y",
+          },
+          civil_rate: Number(cContV43.values[0][5]) || 0,
+        } : {}),
       },
+      ...(v43 && cCommPreV43 ? {
+        resi_comm_pre_pct: Number(cCommPreV43.values[0][0]) ?? 0.5,
+        super_comm_pre_pct: Number(cCommPreV43.values[1][0]) ?? 0.5,
+      } : {}),
       prof_rows: readMultiCostRows(cProf.formulas, lay.profStart, sel.prof_g, sel.prof_r, "Y"),
       civil_rows: readMultiCostRows(cCiv.formulas, lay.civilStart, sel.civil_g, sel.civil_r, "Y"),
       stat_rows: readMultiCostRows(cStat.formulas, lay.statStart, sel.stat_g, sel.stat_r, "N"),
@@ -6225,6 +6675,7 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const tv = parseTemplateVersion(pV1.values[0][0]);
+      const v43 = v27 && tv >= 43;
       const v40 = v27 && tv >= 40;
       const v39 = v27 && tv >= 39;
       const v36 = v27 && tv >= 36;
@@ -6233,6 +6684,7 @@ async function importDealJSON(deal) {
       const v33 = v27 && tv >= 33;
       const v32 = v27 && tv >= 32;
       const v31 = v27 && tv >= 31;
+      isV43 = v43;
       isV40 = v40;
       isV39 = v39;
       isV36CfLayout = v36;
@@ -6304,6 +6756,15 @@ async function importDealJSON(deal) {
         ["C14", st.site_area_ha], ["C15", st.nda_ha], ["C16", st.target_margin ?? 0.2],
         ["C17", horizon], ["H20", nStages],
       ]) setOne(wsSet, addr, val);
+      if (v43) {
+        if (st.discount_rate !== undefined) setOne(wsSet, "C46", st.discount_rate);
+        if (st.target_irr !== undefined) setOne(wsSet, "C47", st.target_irr);
+        if (st.rlv_irr_basis) setOne(wsSet, "C48", st.rlv_irr_basis);
+        if (st.project_number !== undefined) setOne(wsSet, "C49", st.project_number);
+        if (st.prepared_for !== undefined) setOne(wsSet, "C50", st.prepared_for);
+        if (st.developer !== undefined) setOne(wsSet, "C51", st.developer);
+        if (st.land_owner !== undefined) setOne(wsSet, "C52", st.land_owner);
+      }
 
       if (protoA) {
         setOne(wsSet, "C18", st.project_mode || "FEASIBILITY");
@@ -6779,6 +7240,20 @@ async function importDealJSON(deal) {
       setOne(wsC, lay.contManCell, shiftBareCostsFormula(cg.manual_override));
       setOne(wsC, `I${contRow}`, shiftBareCostsFormula(cg.start_m)); setOne(wsC, `J${contRow}`, shiftBareCostsFormula(cg.span));
       setOne(wsC, `K${contRow}`, cg.scurve || "N"); setOne(wsC, `L${contRow}`, cg.esc || "N"); setOne(wsC, `${cc.acqNotesCol}${contRow}`, cg.notes);
+      if (v43) {
+        if (cg.custom_cats) {
+          wsC.getRange("AA251:AE251").values = [[
+            cg.custom_cats.prof !== false ? "Y" : "N",
+            cg.custom_cats.civ !== false ? "Y" : "N",
+            cg.custom_cats.stat !== false ? "Y" : "N",
+            cg.custom_cats.mkt ? "Y" : "N",
+            cg.custom_cats.hold ? "Y" : "N",
+          ]];
+        }
+        if (cg.civil_rate !== undefined) setOne(wsC, "AF251", cg.civil_rate);
+        if (cs.resi_comm_pre_pct !== undefined) setOne(wsC, "AA1180", cs.resi_comm_pre_pct);
+        if (cs.super_comm_pre_pct !== undefined) setOne(wsC, "AA1181", cs.super_comm_pre_pct);
+      }
 
       writeCostBlock(lay.profStart, 300, cs.prof_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.prof_g) || 0);
       writeCostBlock(lay.civilStart, 300, cs.civil_rows, cc.notesCol, cc.fundCol, "Y", Number(sel.civil_g) || 0);
