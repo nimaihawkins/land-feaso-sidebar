@@ -18,23 +18,23 @@ function esc(s) {
 }
 
 function fmtMoney(v, dashZero = true) {
-  if (v === null || v === undefined || v === "") return dashZero ? "&mdash;" : "";
+  if (v === null || v === undefined || v === "") return dashZero ? "—" : "";
   const n = Number(v);
   if (!Number.isFinite(n)) return esc(String(v));
-  if (dashZero && Math.abs(n) < 0.5) return "&mdash;";
+  if (dashZero && Math.abs(n) < 0.5) return "—";
   const abs = Math.round(Math.abs(n)).toLocaleString("en-AU");
   return n < 0 ? `($${abs})` : `$${abs}`;
 }
 
 function fmtM(v) {
   const n = Number(v);
-  if (!Number.isFinite(n) || Math.abs(n) < 1) return "$0.0M";
+  if (!Number.isFinite(n) || Math.abs(n) < 1) return "$0.00M";
   const abs = (Math.abs(n) / 1e6).toFixed(2);
   return n < 0 ? `-$${abs}M` : `$${abs}M`;
 }
 
 function fmtPct(v, dp = 1) {
-  if (v === null || v === undefined || v === "") return "&mdash;";
+  if (v === null || v === undefined || v === "") return "—";
   const n = Number(v);
   if (!Number.isFinite(n)) return esc(String(v));
   return `${(n * 100).toFixed(dp)}%`;
@@ -42,7 +42,7 @@ function fmtPct(v, dp = 1) {
 
 function fmtNum(v, dp = 0) {
   const n = Number(v);
-  if (!Number.isFinite(n)) return "&mdash;";
+  if (!Number.isFinite(n)) return "—";
   return n.toLocaleString("en-AU", { minimumFractionDigits: dp, maximumFractionDigits: dp });
 }
 
@@ -53,7 +53,7 @@ function buildPeakBarSvg(items) {
   const rowH = 26;
   const labelW = 148;
   const barArea = 190;
-  const valW = 58;
+  const valW = 62;
   const W = labelW + barArea + valW;
   const H = valid.length * rowH + 8;
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;font-family:'Segoe UI',sans-serif;">`;
@@ -78,9 +78,9 @@ function renderReport(snap) {
 
   const m = snap.meta || {};
   const k = snap.kpis || {};
-  const ver = m.template || "v45";
+  const ver = m.template || "v46";
   const proj = m.projectName || "Untitled Project";
-  const subtitle = [m.projectNo, m.ref, m.location].filter(Boolean).join("  |  ") || "Residential Land Subdivision";
+  const subtitle = m.location || "Residential Land Subdivision";
   const printed = new Date().toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" });
 
   $("tb-proj").textContent = `— ${proj}`;
@@ -96,7 +96,7 @@ function renderReport(snap) {
   // Meta strip
   const metaItems = [
     ["Time Span", m.timespan || "—"],
-    ["Site / NDA", `${m.siteHa ? fmtNum(m.siteHa, 2) + " ha" : "—"}${m.ndaHa ? " (" + fmtNum(m.ndaHa, 2) + " ha NDA)" : ""}`],
+    ["Site / NDA", m.siteText || (m.siteHa ? `${fmtNum(m.siteHa, 2)} Ha` : "—")],
     ["Project Size", `${m.lots ? fmtNum(m.lots, 0) + " lots" : "—"}  ·  ${m.stages ? m.stages + " stages" : "—"}`],
     ["GST Treatment", m.gstTreatment || "—"]
   ];
@@ -104,30 +104,31 @@ function renderReport(snap) {
     `<div class="meta-item"><span class="lbl">${esc(l)}</span><span class="val">${esc(v)}</span></div>`
   ).join("");
 
-  // KPI band
+  // KPI band (never pass raw HTML entity string through esc())
+  const perLotTxt = (val) => (k.lots > 0 && Number.isFinite(Number(val))) ? `${fmtMoney(val / k.lots)}/lot` : "—";
   const kpiCards = [
-    ["Gross Revenue", fmtM(k.grossRev), k.lots ? `${fmtMoney(k.grossRev / k.lots)}/lot` : "", false],
-    ["Total Costs", fmtM(k.totalCosts), k.lots ? `${fmtMoney(k.totalCosts / k.lots)}/lot` : "", false],
-    ["Net Profit", fmtM(k.netProfit), k.lots ? `${fmtMoney(k.netProfit / k.lots)}/lot` : "", true],
+    ["Gross Revenue", fmtM(k.grossRev), perLotTxt(k.grossRev), false],
+    ["Total Costs", fmtM(k.totalCosts), perLotTxt(k.totalCosts), false],
+    ["Net Profit", fmtM(k.netProfit), perLotTxt(k.netProfit), true],
     ["Dev Margin", fmtPct(k.devMargin, 1), "Profit / Costs", true],
-    ["Equity IRR", fmtPct(k.eqIrr, 1), "Nominal p.a.", true],
-    ["Project IRR", fmtPct(k.projIrr, 1), "Unlevered p.a.", false]
+    ["Project IRR", fmtPct(k.projIrr, 1), "Unlevered p.a.", false],
+    ["Equity IRR", fmtPct(k.eqIrr, 1), "Nominal p.a.", true]
   ];
   $("exec-kpi-band").innerHTML = kpiCards.map(([l, v, sub, acc]) =>
-    `<div class="kpi-box${acc ? " accent" : ""}"><div class="k-lbl">${esc(l)}</div><div class="k-val">${v}</div><div class="k-sub">${esc(sub)}</div></div>`
+    `<div class="kpi-box${acc ? " accent" : ""}"><div class="k-lbl">${esc(l)}</div><div class="k-val">${esc(v)}</div><div class="k-sub">${esc(sub)}</div></div>`
   ).join("");
 
   // Executive P&L Table
   const costRows = (snap.costLines || []).filter((r) => r.alwaysShow || Math.abs(Number(r.total) || 0) >= 0.5);
   const plHtml = [
     `<thead><tr><th>Line Item</th><th class="num">Total ($)</th><th class="num">$/Lot</th><th class="num">% Costs</th></tr></thead><tbody>`,
-    `<tr><td>Gross Sales Revenue (inc GST)</td><td class="num">${fmtMoney(k.grossRev)}</td><td class="num">${k.lots ? fmtMoney(k.grossRev / k.lots) : "&mdash;"}</td><td class="num">${k.totalCosts ? fmtPct(k.grossRev / k.totalCosts, 1) : "&mdash;"}</td></tr>`,
-    `<tr><td>Less Selling Costs</td><td class="num">${fmtMoney(k.sellingCosts)}</td><td class="num">${k.lots ? fmtMoney(k.sellingCosts / k.lots) : "&mdash;"}</td><td class="num">${k.totalCosts ? fmtPct(k.sellingCosts / k.totalCosts, 1) : "&mdash;"}</td></tr>`,
-    `<tr><td>Less GST Paid on Revenue</td><td class="num">${fmtMoney(k.gstPaid)}</td><td class="num">${k.lots ? fmtMoney(k.gstPaid / k.lots) : "&mdash;"}</td><td class="num">${k.totalCosts ? fmtPct(k.gstPaid / k.totalCosts, 1) : "&mdash;"}</td></tr>`,
-    `<tr class="sub-row"><td>Total Revenue (after GST paid)</td><td class="num">${fmtMoney(k.totalRevAfterGst)}</td><td class="num">${k.lots ? fmtMoney(k.totalRevAfterGst / k.lots) : "&mdash;"}</td><td class="num">${k.totalCosts ? fmtPct(k.totalRevAfterGst / k.totalCosts, 1) : "&mdash;"}</td></tr>`,
-    ...costRows.map((r) => `<tr><td>${r.custom ? "<em>" + esc(r.label) + "</em>" : esc(r.label)}</td><td class="num">${fmtMoney(r.total)}</td><td class="num">${k.lots ? fmtMoney(r.total / k.lots) : "&mdash;"}</td><td class="num">${k.totalCosts ? fmtPct(r.total / k.totalCosts, 1) : "&mdash;"}</td></tr>`),
-    `<tr class="sub-row"><td>Total Costs (exc. selling costs)</td><td class="num">${fmtMoney(k.totalCosts)}</td><td class="num">${k.lots ? fmtMoney(k.totalCosts / k.lots) : "&mdash;"}</td><td class="num">100.0%</td></tr>`,
-    `<tr class="hi-row"><td>Net Development Profit</td><td class="num">${fmtMoney(k.netProfit)}</td><td class="num">${k.lots ? fmtMoney(k.netProfit / k.lots) : "&mdash;"}</td><td class="num">${fmtPct(k.devMargin, 1)} margin</td></tr>`,
+    `<tr><td>Gross Sales Revenue (inc GST)</td><td class="num">${fmtMoney(k.grossRev)}</td><td class="num">${k.lots ? fmtMoney(k.grossRev / k.lots) : "—"}</td><td class="num">${k.totalCosts ? fmtPct(k.grossRev / k.totalCosts, 1) : "—"}</td></tr>`,
+    `<tr><td>Less Selling Costs</td><td class="num">${fmtMoney(k.sellingCosts)}</td><td class="num">${k.lots ? fmtMoney(k.sellingCosts / k.lots) : "—"}</td><td class="num">${k.totalCosts ? fmtPct(k.sellingCosts / k.totalCosts, 1) : "—"}</td></tr>`,
+    `<tr><td>Less GST Paid on Revenue</td><td class="num">${fmtMoney(k.gstPaid)}</td><td class="num">${k.lots ? fmtMoney(k.gstPaid / k.lots) : "—"}</td><td class="num">${k.totalCosts ? fmtPct(k.gstPaid / k.totalCosts, 1) : "—"}</td></tr>`,
+    `<tr class="sub-row"><td>Total Revenue (after GST paid)</td><td class="num">${fmtMoney(k.totalRevAfterGst)}</td><td class="num">${k.lots ? fmtMoney(k.totalRevAfterGst / k.lots) : "—"}</td><td class="num">${k.totalCosts ? fmtPct(k.totalRevAfterGst / k.totalCosts, 1) : "—"}</td></tr>`,
+    ...costRows.map((r) => `<tr><td>${r.custom ? "<em>" + esc(r.label) + "</em>" : esc(r.label)}</td><td class="num">${fmtMoney(r.total)}</td><td class="num">${k.lots ? fmtMoney(r.total / k.lots) : "—"}</td><td class="num">${k.totalCosts ? fmtPct(r.total / k.totalCosts, 1) : "—"}</td></tr>`),
+    `<tr class="sub-row"><td>Total Costs (exc. selling costs)</td><td class="num">${fmtMoney(k.totalCosts)}</td><td class="num">${k.lots ? fmtMoney(k.totalCosts / k.lots) : "—"}</td><td class="num">100.0%</td></tr>`,
+    `<tr class="hi-row"><td>Net Development Profit</td><td class="num">${fmtMoney(k.netProfit)}</td><td class="num">${k.lots ? fmtMoney(k.netProfit / k.lots) : "—"}</td><td class="num">${fmtPct(k.devMargin, 1)} margin</td></tr>`,
     `</tbody>`
   ].join("");
   $("tbl-exec-pl").innerHTML = plHtml;
@@ -137,8 +138,8 @@ function renderReport(snap) {
 
   // Institutional Metrics Table
   const inst = snap.inst || [];
-  $("tbl-exec-inst").innerHTML = `<thead><tr><th>Metric</th><th class="num">Value</th><th>Notes</th></tr></thead><tbody>` +
-    inst.map((it) => `<tr><td>${esc(it.label)}</td><td class="num"><strong>${esc(it.value)}</strong></td><td style="color:#6b7280;font-size:8.5px;">${esc(it.note || "")}</td></tr>`).join("") +
+  $("tbl-exec-inst").innerHTML = `<thead><tr><th>Metric</th><th class="num">Value</th></tr></thead><tbody>` +
+    inst.map((it) => `<tr><td>${esc(it.label)}</td><td class="num"><strong>${esc(it.value)}</strong></td></tr>`).join("") +
     `</tbody>`;
 
   // Page 2: Stage Summary
@@ -149,8 +150,8 @@ function renderReport(snap) {
     : "";
   const stgRows = snap.stageRows || [];
   if (stgRows.length) {
-    $("stage-table-wrap").innerHTML = `<table><thead><tr><th>Stage</th><th class="num">Lots</th><th class="num">Gross Rev</th><th class="num">Net Rev</th><th class="num">Direct Costs</th><th class="num">Finance</th><th class="num">Contribution</th><th class="num">Margin</th></tr></thead><tbody>` +
-      stgRows.map((r) => `<tr class="${r.isTotal ? "sub-row" : ""}"><td>${esc(r.name)}</td><td class="num">${fmtNum(r.lots, 0)}</td><td class="num">${fmtMoney(r.grossRev)}</td><td class="num">${fmtMoney(r.netRev)}</td><td class="num">${fmtMoney(r.costs)}</td><td class="num">${fmtMoney(r.finance)}</td><td class="num">${fmtMoney(r.profit)}</td><td class="num">${fmtPct(r.margin, 1)}</td></tr>`).join("") +
+    $("stage-table-wrap").innerHTML = `<table><thead><tr><th>Stage</th><th class="num">Lots</th><th class="num">Avg Price</th><th>Window</th><th class="num">Net Rev</th><th class="num">Direct Costs</th><th class="num">Finance</th><th class="num">Contribution</th><th class="num">Margin</th></tr></thead><tbody>` +
+      stgRows.map((r) => `<tr class="${r.isTotal ? "sub-row" : ""}"><td>${esc(r.name)}</td><td class="num">${fmtNum(r.lots, 0)}</td><td class="num">${r.avgPrice ? fmtMoney(r.avgPrice) : "—"}</td><td>${esc(r.window || "—")}</td><td class="num">${fmtMoney(r.netRev)}</td><td class="num">${fmtMoney(r.costs)}</td><td class="num">${fmtMoney(r.finance)}</td><td class="num">${fmtMoney(r.profit)}</td><td class="num">${r.costs > 0 ? fmtPct(r.profit / r.costs, 1) : "—"}</td></tr>`).join("") +
       `</tbody></table>`;
   } else {
     $("stage-table-wrap").innerHTML = `<div class="empty-note">No active stage rows found.</div>`;
@@ -174,10 +175,10 @@ function renderReport(snap) {
   const lnRows = snap.loans || [];
   $("ln-meta-right").textContent = `${lnRows.length} active facilit${lnRows.length === 1 ? "y" : "ies"}`;
   if (lnRows.length) {
-    $("loans-table-wrap").innerHTML = `<table><thead><tr><th>Facility</th><th>Type</th><th class="num">Rate</th><th class="num">Facility Limit</th><th class="num">Peak Drawn</th><th class="num">Interest &amp; Fees</th><th class="num">Start–End</th></tr></thead><tbody>` +
+    $("loans-table-wrap").innerHTML = `<table><thead><tr><th>Facility</th><th>Type</th><th>Rate Type</th><th class="num">All-in Rate</th><th class="num">Facility Limit</th><th class="num">Peak Drawn</th><th class="num">Interest &amp; Fees</th><th class="num">Term</th></tr></thead><tbody>` +
       lnRows.map((ln) => {
         const hex = LOAN_HEX[(Number(ln.slot) - 1) % LOAN_HEX.length] || "#1E3A8A";
-        return `<tr><td><span class="swatch" style="background:${hex}"></span><strong>${esc(ln.name)}</strong></td><td>${esc(ln.type || "—")}</td><td class="num">${fmtPct(ln.rate, 2)}</td><td class="num">${fmtMoney(ln.limit)}</td><td class="num">${fmtMoney(ln.peak)}</td><td class="num">${fmtMoney(ln.interestFees)}</td><td class="num">${esc(ln.term || "—")}</td></tr>`;
+        return `<tr><td><span class="swatch" style="background:${hex}"></span><strong>${esc(ln.name)}</strong></td><td>${esc(ln.type || "—")}</td><td>${esc(ln.rateType || "—")}</td><td class="num">${fmtPct(ln.rate, 2)}</td><td class="num">${fmtMoney(ln.limit)}</td><td class="num">${fmtMoney(ln.peak)}</td><td class="num">${fmtMoney(ln.interestFees)}</td><td class="num">${esc(ln.term || "—")}</td></tr>`;
       }).join("") +
       `</tbody></table>`;
   } else {

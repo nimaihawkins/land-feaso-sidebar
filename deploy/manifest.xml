@@ -5,13 +5,13 @@
            xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
            xsi:type="TaskPaneApp">
   <Id>8f4e2a10-7c3b-4d9e-9a12-202612040001</Id>
-  <Version>0.31.0.0</Version>
+  <Version>0.32.0.0</Version>
   <ProviderName>xFEASO</ProviderName>
   <DefaultLocale>en-AU</DefaultLocale>
   <DisplayName DefaultValue="xFEASO" />
   <Description DefaultValue="Context-sensitive Australian land subdivision feasibility sidebar with live KPIs, RLV solver, Critical Path links, smart Lot syncing, and AI-ready JSON deal import/export." />
-  <IconUrl DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-32.png?v=0.31" />
-  <HighResolutionIconUrl DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-64.png?v=0.31" />
+  <IconUrl DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-32.png?v=0.32" />
+  <HighResolutionIconUrl DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-64.png?v=0.32" />
   <SupportUrl DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/support.html" />
 
   <AppDomains>
@@ -23,7 +23,7 @@
   </Hosts>
 
   <DefaultSettings>
-    <SourceLocation DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.31" />
+    <SourceLocation DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32" />
   </DefaultSettings>
 
   <Permissions>ReadWriteDocument</Permissions>
@@ -65,6 +65,128 @@
                 </Control>
               </Group>
             </OfficeTab>
+
+            <CustomTab id="xFEASO.RibbonTab">
+              <Group id="xFEASO.GrpWorkspace">
+                <Label resid="GrpWork.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16x16" />
+                  <bt:Image size="32" resid="Icon.32x32" />
+                  <bt:Image size="80" resid="Icon.80x80" />
+                </Icon>
+                <Control xsi:type="Button" id="xFEASO.BtnSidebar">
+                  <Label resid="OpenBtn.Label" />
+                  <Supertip><Title resid="OpenBtn.Label" /><Description resid="OpenBtn.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url" />
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="xFEASO.BtnSettings">
+                  <Label resid="BtnSet.Label" />
+                  <Supertip><Title resid="BtnSet.Label" /><Description resid="BtnSet.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Cmd.Settings.Url" />
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="xFEASO.BtnReport">
+                  <Label resid="BtnRep.Label" />
+                  <Supertip><Title resid="BtnRep.Label" /><Description resid="BtnRep.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Cmd.Report.Url" />
+                  </Action>
+                </Control>
+              </Group>
+
+              <Group id="xFEASO.GrpData">
+                <Label resid="GrpData.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16x16" />
+                  <bt:Image size="32" resid="Icon.32x32" />
+                  <bt:Image size="80" resid="Icon.80x80" />
+                </Icon>
+                <Control xsi:type="Button" id="xFEASO.BtnImport">
+                  <Label resid="BtnImp.Label" />
+                  <Supertip><Title resid="BtnImp.Label" /><Description resid="BtnImp.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Cmd.Import.Url" />
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="xFEASO.BtnExport">
+                  <Label resid="BtnExp.Label" />
+                  <Supertip><Title resid="BtnExp.Label" /><Description resid="BtnExp.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Cmd.Export.Url" />
+                  </Action>
+                </Control>
+              </Group>
+
+              <Group id="xFEASO.GrpAnalysis">
+                <Label resid="GrpAn.Label" />
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16x16" />
+                  <bt:Image size="32" resid="Icon.32x32" />
+                  <bt:Image size="80" resid="Icon.80x80" />
+                </Icon>
+                <Control xsi:type="Button" id="xFEASO.BtnRLV">
+                  <Label resid="BtnRlv.Label" />
+                  <Supertip><Title resid="BtnRlv.Label" /><Description resid="BtnRlv.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Cmd.Rlv.Url" />
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="xFEASO.BtnScenarios">
+                  <Label resid="BtnScen.Label" />
+                  <Supertip><Title resid="BtnScen.Label" /><Description resid="BtnScen.Tooltip" /></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16x16" />
+                    <bt:Image size="32" resid="Icon.32x32" />
+                    <bt:Image size="80" resid="Icon.80x80" />
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>NHFeasoTaskpane</TaskpaneId>
+                    <SourceLocation resid="Cmd.Scenarios.Url" />
+                  </Action>
+                </Control>
+              </Group>
+
+              <Label resid="Tab.Label" />
+            </CustomTab>
           </ExtensionPoint>
         </DesktopFormFactor>
       </Host>
@@ -72,22 +194,44 @@
 
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16x16" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-16.png?v=0.31" />
-        <bt:Image id="Icon.32x32" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-32.png?v=0.31" />
-        <bt:Image id="Icon.80x80" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-80.png?v=0.31" />
+        <bt:Image id="Icon.16x16" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-16.png?v=0.32" />
+        <bt:Image id="Icon.32x32" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-32.png?v=0.32" />
+        <bt:Image id="Icon.80x80" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/icon-80.png?v=0.32" />
       </bt:Images>
       <bt:Urls>
         <bt:Url id="GetStarted.LearnMoreUrl" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/support.html" />
-        <bt:Url id="Taskpane.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.31" />
+        <bt:Url id="Taskpane.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32" />
+        <bt:Url id="Cmd.Settings.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32&amp;cmd=settings" />
+        <bt:Url id="Cmd.Report.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32&amp;cmd=report" />
+        <bt:Url id="Cmd.Import.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32&amp;cmd=import" />
+        <bt:Url id="Cmd.Export.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32&amp;cmd=export" />
+        <bt:Url id="Cmd.Rlv.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32&amp;cmd=rlv" />
+        <bt:Url id="Cmd.Scenarios.Url" DefaultValue="https://YOUR-USERNAME.github.io/YOUR-REPO/index.html?v=0.32&amp;cmd=scenarios" />
       </bt:Urls>
       <bt:ShortStrings>
         <bt:String id="GetStarted.Title" DefaultValue="xFEASO Ready" />
+        <bt:String id="Tab.Label" DefaultValue="xFEASO" />
         <bt:String id="Group.Label" DefaultValue="Feasibility" />
-        <bt:String id="OpenBtn.Label" DefaultValue="xFEASO" />
+        <bt:String id="GrpWork.Label" DefaultValue="Workspace" />
+        <bt:String id="GrpData.Label" DefaultValue="Deal Data" />
+        <bt:String id="GrpAn.Label" DefaultValue="Analysis" />
+        <bt:String id="OpenBtn.Label" DefaultValue="Sidebar" />
+        <bt:String id="BtnSet.Label" DefaultValue="Settings" />
+        <bt:String id="BtnRep.Label" DefaultValue="Board Pack" />
+        <bt:String id="BtnImp.Label" DefaultValue="Import JSON" />
+        <bt:String id="BtnExp.Label" DefaultValue="Export JSON" />
+        <bt:String id="BtnRlv.Label" DefaultValue="Solve RLV" />
+        <bt:String id="BtnScen.Label" DefaultValue="Snapshots" />
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="GetStarted.Description" DefaultValue="Open xFEASO from the Home tab for live KPIs, Horizon/Live mode switches, smart Lot syncing, and AI-ready JSON deal export/import." />
+        <bt:String id="GetStarted.Description" DefaultValue="Open the xFEASO tab or Home tab for live KPIs, Settings, RLV solver, Snapshots, Board Pack PDF, and AI-ready JSON import/export." />
         <bt:String id="OpenBtn.Tooltip" DefaultValue="Open the docked xFEASO sidebar." />
+        <bt:String id="BtnSet.Tooltip" DefaultValue="Open xFEASO Preferences (Model, Loans, Land, GST, Scenarios, I/O)." />
+        <bt:String id="BtnRep.Tooltip" DefaultValue="Generate the multi-page Board Report Pack PDF." />
+        <bt:String id="BtnImp.Tooltip" DefaultValue="Import Deal JSON with live Pre-Import Diff review." />
+        <bt:String id="BtnExp.Tooltip" DefaultValue="Export the active workbook to portable Deal JSON." />
+        <bt:String id="BtnRlv.Tooltip" DefaultValue="Run the Residual Land Value (RLV) Margin solver." />
+        <bt:String id="BtnScen.Tooltip" DefaultValue="Open Scenarios and Snapshots manager in Settings." />
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

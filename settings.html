@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Preferences</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.31" />
+  <link rel="stylesheet" href="styles.css?v=0.32" />
   <style>
     body { margin: 0; background: var(--bg); color: var(--ink); }
     .dlg-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
@@ -24,13 +24,13 @@
     }
     .dlg-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
     .dlg-nav {
-      width: 186px; flex-shrink: 0; background: var(--surface);
+      width: 196px; flex-shrink: 0; background: var(--surface);
       border-right: 1px solid var(--line); padding: 10px 8px;
       display: flex; flex-direction: column; gap: 4px;
     }
     .dlg-nav-btn {
       text-align: left; border: 1px solid transparent; border-left: 3px solid transparent; background: transparent;
-      color: var(--ink); font: inherit; font-size: 12px; font-weight: 600;
+      color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 600;
       padding: 8px 10px; border-radius: 6px; cursor: pointer; transition: background 0.12s, border-color 0.12s;
     }
     .dlg-nav-btn:hover { background: var(--excel-soft); color: var(--excel); }
@@ -40,11 +40,19 @@
     .dlg-tab { display: flex; flex-direction: column; gap: 10px; }
     .dlg-tab.hidden { display: none; }
     .parcel-tbl { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
-    .parcel-tbl th, .parcel-tbl td {
-      padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left;
-    }
+    .parcel-tbl th, .parcel-tbl td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; }
     .parcel-tbl th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
     .parcel-tbl td.num, .parcel-tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .snap-card {
+      border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+      background: var(--bg); display: flex; flex-direction: column; gap: 4px;
+    }
+    .snap-card.base { border-color: var(--excel); background: var(--excel-soft); }
+    .snap-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .snap-card-name { font-weight: 700; font-size: 12px; color: var(--ink); }
+    .snap-card-notes { font-size: 11px; color: var(--muted); font-style: italic; }
+    .snap-card-kpis { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 10.5px; }
+    .snap-card-acts { display: flex; gap: 6px; margin-top: 2px; }
     .dlg-ftr {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 8px 14px; background: var(--surface); border-top: 1px solid var(--line);
@@ -68,8 +76,8 @@
           </svg>
         </div>
         <div>
-          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v45</span></div>
-          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.31</div>
+          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v46</span></div>
+          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.32</div>
         </div>
       </div>
       <button id="btn-dlg-close" class="btn btn-ghost btn-sm btn-fit" type="button">Done</button>
@@ -77,34 +85,34 @@
 
     <div class="dlg-body">
       <nav class="dlg-nav" aria-label="Preferences Sections">
-        <button id="tab-btn-model" class="dlg-nav-btn active" data-tab="model" type="button">1. Model &amp; Modes</button>
-        <button id="tab-btn-land" class="dlg-nav-btn" data-tab="land" type="button">2. Land Acquisition</button>
-        <button id="tab-btn-gst" class="dlg-nav-btn" data-tab="gst" type="button">3. GST &amp; Tax Basis</button>
-        <button id="tab-btn-links" class="dlg-nav-btn" data-tab="links" type="button">4. Templates &amp; Links</button>
-        <button id="tab-btn-io" class="dlg-nav-btn" data-tab="io" type="button">5. Import / Export</button>
-        <button id="tab-btn-sync" class="dlg-nav-btn" data-tab="sync" type="button">6. Data &amp; Sync</button>
+        <button id="tab-btn-model" class="dlg-nav-btn active" data-tab="model" type="button">1. Model &amp; Modules</button>
+        <button id="tab-btn-loans" class="dlg-nav-btn" data-tab="loans" type="button">2. Loans &amp; Funding</button>
+        <button id="tab-btn-gst" class="dlg-nav-btn" data-tab="gst" type="button">3. Land &amp; GST</button>
+        <button id="tab-btn-scenarios" class="dlg-nav-btn" data-tab="scenarios" type="button">4. Scenarios &amp; Snapshots</button>
+        <button id="tab-btn-links" class="dlg-nav-btn" data-tab="links" type="button">5. Templates &amp; Links</button>
+        <button id="tab-btn-io" class="dlg-nav-btn" data-tab="io" type="button">6. Import / Export &amp; Tools</button>
       </nav>
 
       <main class="dlg-main">
-        <!-- TAB 1: MODEL & MODES -->
+        <!-- TAB 1: MODEL & MODULES -->
         <div id="tab-model" class="dlg-tab">
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">HORIZON &amp; PROJECT MODE</span>
+              <span class="section-label">HORIZON &amp; OPTIONAL MODULES</span>
               <span class="meta-text">Global</span>
             </div>
-            <div class="toggle-grid">
-              <div class="field">
-                <span class="field-lbl">Horizon (Years, 1&ndash;20)</span>
-                <div class="inline-stages" style="max-width: 220px; grid-template-columns: auto auto;">
-                  <div class="stepper-btns">
-                    <button id="dlg-hy-minus" class="btn btn-ghost btn-xs" type="button" aria-label="Decrease horizon years">&minus;</button>
-                    <input id="dlg-hy-cnt" type="number" min="1" max="20" step="1" value="10" class="stepper-input mono" aria-label="Horizon Years" />
-                    <button id="dlg-hy-plus" class="btn btn-ghost btn-xs" type="button" aria-label="Increase horizon years">+</button>
-                  </div>
-                  <button id="dlg-apply-hy" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
-                </div>
+            <div class="inline-stages" style="max-width: 290px;">
+              <span class="stepper-lbl">Horizon (Years, 1&ndash;20)</span>
+              <div class="stepper-btns">
+                <button id="dlg-hy-minus" class="btn btn-ghost btn-xs" type="button" aria-label="Decrease horizon years">&minus;</button>
+                <input id="dlg-hy-cnt" type="number" min="1" max="20" step="1" value="10" class="stepper-input mono" aria-label="Horizon Years" />
+                <button id="dlg-hy-plus" class="btn btn-ghost btn-xs" type="button" aria-label="Increase horizon years">+</button>
               </div>
+              <button id="dlg-apply-hy" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
+            </div>
+            <label class="chk-item"><input id="dlg-auto-horiz" type="checkbox" checked /> Auto-expand horizon when cashflows exceed current horizon (up to 20 yrs)</label>
+
+            <div class="toggle-grid">
               <div class="field">
                 <span class="field-lbl">Delivery Tracking (Actuals &amp; Cost Report)</span>
                 <div class="seg seg-wide">
@@ -112,14 +120,20 @@
                   <button id="dlg-mode-live" class="seg-btn" type="button">Visible</button>
                 </div>
               </div>
+              <div class="field">
+                <span class="field-lbl">JV Waterfall Tab</span>
+                <div class="seg seg-wide">
+                  <button id="dlg-jv-hide" class="seg-btn active" type="button">Hidden</button>
+                  <button id="dlg-jv-show" class="seg-btn" type="button">Visible</button>
+                </div>
+              </div>
             </div>
-            <label class="chk-item" style="margin-top:2px;"><input id="dlg-auto-horiz" type="checkbox" checked /> Auto-expand horizon when cashflows exceed current horizon (up to 20 yrs)</label>
           </section>
 
           <section class="card">
             <div class="card-hdr">
               <span class="section-label">ESCALATION ENGINE</span>
-              <span class="meta-text">Setup</span>
+              <span class="meta-text">Setup (Yr 1&ndash;10 Matrix)</span>
             </div>
             <div class="field">
               <span class="field-lbl">Escalation Mode</span>
@@ -128,6 +142,7 @@
                 <button id="dlg-esc-complex" class="seg-btn" type="button">Complex (Matrix)</button>
               </div>
             </div>
+            <p class="hint-text">The 10-year escalation matrix stays permanently visible on Setup (greyed out in Simple mode, active in Complex mode).</p>
             <button id="dlg-copy-esc-mat" class="btn btn-ghost btn-sm btn-action hidden" type="button">
               Fill 6&times;10 Matrix from Simple Rates
             </button>
@@ -161,11 +176,131 @@
               </div>
             </div>
           </section>
+        </div>
+
+        <!-- TAB 2: LOANS & FUNDING -->
+        <div id="tab-loans" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">FACILITY &amp; FUNDING CONTROLS</span>
+              <span class="meta-text">Loans</span>
+            </div>
+            <div class="inline-stages">
+              <span class="stepper-lbl">Active Debt Facilities (0&ndash;20)</span>
+              <div class="stepper-btns">
+                <button id="dlg-ln-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+                <input id="dlg-ln-cnt" type="number" min="0" max="20" step="1" class="stepper-input mono" aria-label="Active Debt Facilities" />
+                <button id="dlg-ln-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+              </div>
+              <button id="dlg-apply-ln" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
+            </div>
+
+            <div class="field">
+              <span class="field-lbl">Debt Preferred to Equity</span>
+              <div class="seg seg-wide">
+                <button id="dlg-refi-y" class="seg-btn active" type="button">Yes (Debt First)</button>
+                <button id="dlg-refi-n" class="seg-btn" type="button">No (Equity First)</button>
+              </div>
+            </div>
+
+            <div class="inline-stages">
+              <span class="stepper-lbl">Default Base Cash Rate / BBSY (%)</span>
+              <input id="dlg-base-rate" type="number" min="0" max="30" step="0.05" class="stepper-input mono" style="width:72px;" aria-label="Default Base Rate %" />
+              <button id="dlg-apply-base-rate" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">CONSTRUCTION LOAN COST SCOPE</span>
+              <span class="meta-text">Global (v46+)</span>
+            </div>
+            <p class="hint-text">Select which development cost categories are included in the <strong>Dev Costs in Scope</strong> cost base for Construction Loans and Whole-Project Loans.</p>
+            <div id="dlg-loan-scope-legacy" class="hint-text hidden">Per-category Loan Cost Scope requires template <strong>v46+</strong>.</div>
+            <div id="dlg-loan-scope-body" class="view-stack">
+              <div class="chk-grid" style="grid-template-columns: 1fr 1fr;">
+                <label class="chk-item"><input id="dlg-ls-prof" type="checkbox" checked /> Professional Fees</label>
+                <label class="chk-item"><input id="dlg-ls-civ" type="checkbox" checked /> Civil &amp; Landscaping</label>
+                <label class="chk-item"><input id="dlg-ls-cont" type="checkbox" checked /> Contingency</label>
+                <label class="chk-item"><input id="dlg-ls-stat" type="checkbox" checked /> Statutory Fees</label>
+                <label class="chk-item"><input id="dlg-ls-mkt" type="checkbox" checked /> Marketing &amp; Selling</label>
+                <label class="chk-item"><input id="dlg-ls-hold" type="checkbox" checked /> Land Holding Costs</label>
+                <label class="chk-item"><input id="dlg-ls-bond" type="checkbox" checked /> Bonds</label>
+                <label class="chk-item"><input id="dlg-ls-cust" type="checkbox" checked /> Custom Sections 1&ndash;3</label>
+              </div>
+              <button id="dlg-apply-loan-scope" class="btn btn-primary btn-sm btn-action" type="button">Apply Loan Cost Scope</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">MANUAL FINANCE COSTS OVERRIDE</span>
+              <span class="meta-text">Advanced</span>
+            </div>
+            <p class="hint-text">When <strong>On</strong>, unhides <code>Loans!172:416</code> and replaces all 20 modelled facilities with your pasted monthly Interest &amp; Fees schedule.</p>
+            <div class="field">
+              <span class="field-lbl">Override Mode (Loans!D174)</span>
+              <div class="seg seg-wide">
+                <button id="dlg-finovr-off" class="seg-btn active" type="button">Off (Modelled Loans)</button>
+                <button id="dlg-finovr-on" class="seg-btn" type="button">On (Manual Schedule)</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB 3: LAND & GST -->
+        <div id="tab-gst" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">MULTI-PARCEL LAND ACQUISITION</span>
+              <span class="meta-text">Costs &amp; Revenue</span>
+            </div>
+            <div class="field">
+              <span class="field-lbl">Land Acquisition Mode</span>
+              <div class="seg seg-wide">
+                <button id="dlg-land-simple" class="seg-btn active" type="button">Simple</button>
+                <button id="dlg-land-complex" class="seg-btn" type="button">Complex (Parcels)</button>
+              </div>
+            </div>
+            <div id="dlg-land-complex-opts" class="view-stack hidden">
+              <div class="stepper">
+                <span class="stepper-lbl">Active Parcels (1&ndash;8)</span>
+                <div class="stepper-btns">
+                  <button id="dlg-lp-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+                  <input id="dlg-lp-cnt" type="number" min="1" max="8" step="1" class="stepper-input mono" aria-label="Active Parcels" />
+                  <button id="dlg-lp-plus" class="btn btn-ghost btn-xs" type="button">+</button>
+                </div>
+              </div>
+              <button id="dlg-apply-lp" class="btn btn-primary btn-sm btn-action" type="button">Apply Parcel Count</button>
+              <div class="field">
+                <span class="field-lbl">Transfer Duty Mode</span>
+                <div class="seg seg-wide">
+                  <button id="dlg-duty-indiv" class="seg-btn active" type="button">Per Parcel</button>
+                  <button id="dlg-duty-agg" class="seg-btn" type="button">Aggregated</button>
+                </div>
+              </div>
+              <div id="dlg-parcel-wrap" class="hint-text"></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">COST ENTRY GST BASIS</span>
+              <span class="meta-text">Estate Master Style</span>
+            </div>
+            <div id="dlg-gst-list" class="gst-pref-list"></div>
+            <div class="row-actions">
+              <button id="dlg-gst-all-ex" class="btn btn-ghost btn-sm" type="button">All Ex GST</button>
+              <button id="dlg-gst-all-inc" class="btn btn-ghost btn-sm" type="button">All Inc GST</button>
+            </div>
+            <div class="kv-row" style="margin-top:4px;"><span class="meta-text">Acquisition GST Treatment</span><span id="dlg-gst-treat" class="mono">&mdash;</span></div>
+            <div class="kv-row"><span class="meta-text">GST Rate</span><span id="dlg-gst-rate" class="mono">10.0%</span></div>
+          </section>
 
           <section class="card">
             <div class="card-hdr">
               <span class="section-label">CONTINGENCY &amp; COMMISSIONS</span>
-              <span class="meta-text">Costs (v43+)</span>
+              <span class="meta-text">Costs</span>
             </div>
             <label class="field">
               <span class="field-lbl">Project Contingency Basis</span>
@@ -206,91 +341,44 @@
           </section>
         </div>
 
-        <!-- TAB 2: LAND ACQUISITION -->
-        <div id="tab-land" class="dlg-tab hidden">
+        <!-- TAB 4: SCENARIOS & SNAPSHOTS -->
+        <div id="tab-scenarios" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">MULTI-PARCEL LAND MODE</span>
-              <span class="meta-text">Costs &amp; Revenue</span>
+              <span class="section-label">SAVE NEW SCENARIO SNAPSHOT</span>
+              <span id="dlg-snap-count" class="meta-text">0 saved</span>
             </div>
-            <div class="field">
-              <span class="field-lbl">Land Acquisition Mode</span>
-              <div class="seg seg-wide">
-                <button id="dlg-land-simple" class="seg-btn active" type="button">Simple</button>
-                <button id="dlg-land-complex" class="seg-btn" type="button">Complex (Parcels)</button>
-              </div>
-            </div>
-            <p class="hint-text">Switching <strong>Simple &rarr; Complex</strong> automatically copies your Simple Purchase Price, Tranches, Settlement &amp; Duty into <strong>Parcel 1</strong> when Complex prices are blank.</p>
-
-            <div id="dlg-land-complex-opts" class="view-stack hidden">
-              <div class="stepper">
-                <span class="stepper-lbl">Active Parcels (1&ndash;8)</span>
-                <div class="stepper-btns">
-                  <button id="dlg-lp-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
-                  <input id="dlg-lp-cnt" type="number" min="1" max="8" step="1" class="stepper-input mono" aria-label="Active Parcels" />
-                  <button id="dlg-lp-plus" class="btn btn-ghost btn-xs" type="button">+</button>
-                </div>
-              </div>
-              <button id="dlg-apply-lp" class="btn btn-primary btn-sm btn-action" type="button">Apply Parcel Count</button>
-
-              <div class="field">
-                <span class="field-lbl">Transfer Duty Mode</span>
-                <div class="seg seg-wide">
-                  <button id="dlg-duty-indiv" class="seg-btn active" type="button">Per Parcel</button>
-                  <button id="dlg-duty-agg" class="seg-btn" type="button">Aggregated</button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="card">
-            <div class="card-hdr">
-              <span class="section-label">PARCEL OVERVIEW</span>
-              <span class="meta-text">Costs!C35+</span>
-            </div>
-            <div id="dlg-parcel-wrap" class="hint-text">Switch to Complex mode to view multi-parcel breakdown.</div>
-          </section>
-        </div>
-
-        <!-- TAB 3: GST & TAX BASIS -->
-        <div id="tab-gst" class="dlg-tab hidden">
-          <section class="card">
-            <div class="card-hdr">
-              <span class="section-label">COST ENTRY GST BASIS</span>
-              <span class="meta-text">Estate Master Style</span>
-            </div>
-            <p class="hint-text">Choose whether unit rates in each category are entered <strong>Ex GST</strong> or <strong>Inc GST</strong>. Individual lines use Col <strong>M</strong> (<code>GST Y/N</code>).</p>
-            <div id="dlg-gst-list" class="gst-pref-list"></div>
+            <label class="field">
+              <span class="field-lbl">Snapshot Name</span>
+              <input id="dlg-snap-name" type="text" class="input" maxlength="60" placeholder="e.g. Base Case, Upside +5% Prices, Slow Sales 6/mth" />
+            </label>
+            <label class="field">
+              <span class="field-lbl">Notes / Assumptions</span>
+              <input id="dlg-snap-notes" type="text" class="input" maxlength="140" placeholder="e.g. Civil OPC rev 3, BBSY 4.35%, 24-month Stage 2" />
+            </label>
             <div class="row-actions">
-              <button id="dlg-gst-all-ex" class="btn btn-ghost btn-sm" type="button">All Ex GST</button>
-              <button id="dlg-gst-all-inc" class="btn btn-ghost btn-sm" type="button">All Inc GST</button>
+              <button id="dlg-snap-save" class="btn btn-primary btn-sm" type="button">+ Save Snapshot</button>
+              <button id="dlg-snap-clear" class="btn btn-ghost btn-sm btn-danger-ghost" type="button">Clear All</button>
             </div>
           </section>
 
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">ACQUISITION GST</span>
-              <span class="meta-text">Setup</span>
+              <span class="section-label">SAVED SNAPSHOTS</span>
+              <span class="meta-text">Baseline drives live sidebar deltas</span>
             </div>
-            <div class="kv-row">
-              <span class="meta-text">Treatment</span>
-              <span id="dlg-gst-treat" class="mono">&mdash;</span>
-            </div>
-            <div class="kv-row">
-              <span class="meta-text">GST Rate</span>
-              <span id="dlg-gst-rate" class="mono">10.0%</span>
-            </div>
+            <div id="dlg-snap-list" class="view-stack"></div>
           </section>
         </div>
 
-        <!-- TAB 4: TEMPLATES & LINKS -->
+        <!-- TAB 5: TEMPLATES & LINKS -->
         <div id="tab-links" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
               <span class="section-label">STANDARD FEES &rarr; COSTS</span>
               <span class="meta-text">Mint-Green Formula Links</span>
             </div>
-            <p class="hint-text">Copies GL &amp; Description as plain text and links Qty Basis, Qty, Rate, S-Curve &amp; Escalate as live formulas (overtype any cell to revert to cream manual input).</p>
+            <p class="hint-text">Copies GL &amp; Description as plain text and links Qty Basis, Qty, Rate, S-Curve &amp; Escalate as live formulas.</p>
             <div class="field">
               <span class="field-lbl">Sync Scope</span>
               <div class="seg seg-3 seg-wide">
@@ -327,58 +415,41 @@
           </section>
         </div>
 
-        <!-- TAB 5: IMPORT / EXPORT -->
+        <!-- TAB 6: IMPORT / EXPORT & TOOLS -->
         <div id="tab-io" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">EXPORT DEAL JSON</span>
-              <span class="meta-text">Schema v1.10</span>
+              <span class="section-label">DEAL JSON (SCHEMA v1.14)</span>
+              <span class="meta-text">Portable</span>
             </div>
-            <p class="hint-text">Saves every input, formula, stage, lot, loan, and JV Waterfall setting from this workbook into a single portable <code>.json</code> file for backups, version upgrades, or sharing with consultants and AI assistants.</p>
-            <button id="dlg-io-export" class="btn btn-primary btn-sm btn-action" type="button">Export Deal JSON...</button>
+            <div class="row-actions">
+              <button id="dlg-io-export" class="btn btn-primary btn-sm" type="button">Export Deal JSON...</button>
+              <button id="dlg-io-import" class="btn btn-secondary btn-sm" type="button">Import Deal JSON...</button>
+            </div>
+            <button id="dlg-io-ai-prompt" class="btn btn-ghost btn-sm btn-action" type="button">Copy AI Import Prompt (Schema v1.14)</button>
           </section>
 
-          <section class="card">
-            <div class="card-hdr">
-              <span class="section-label">IMPORT EXISTING DEAL JSON</span>
-              <span class="meta-text">Pre-Import Diff</span>
-            </div>
-            <p class="hint-text">Opens the sidebar Import chooser so you can drop or select a <code>.json</code> deal file. Runs automatic schema validation and a section-by-section Pre-Import Diff before touching your workbook.</p>
-            <button id="dlg-io-import" class="btn btn-secondary btn-sm btn-action" type="button">Import Existing Deal JSON...</button>
-          </section>
-
-          <section class="card">
-            <div class="card-hdr">
-              <span class="section-label">COPY AI IMPORT PROMPT</span>
-              <span class="meta-text">Estate Master &rarr; JSON</span>
-            </div>
-            <p class="hint-text">Copies a structured prompt to your clipboard describing the exact Schema <code>v1.10</code> contract so you can feed an Estate Master export, QS OPC, or PDF term sheet to any AI assistant and get back a ready-to-import <code>.json</code>.</p>
-            <button id="dlg-io-ai-prompt" class="btn btn-secondary btn-sm btn-action" type="button">Copy AI Import Prompt (Schema v1.10)</button>
-          </section>
-        </div>
-
-        <!-- TAB 6: DATA & SYNC -->
-        <div id="tab-sync" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
               <span class="section-label">WORKBOOK MAINTENANCE</span>
               <span class="meta-text">Layout &amp; Links</span>
             </div>
-            <button id="dlg-sync-layout" class="btn btn-secondary btn-sm btn-action" type="button">Sync All Rows &amp; Columns</button>
-            <button id="dlg-relink-parcels" class="btn btn-ghost btn-sm btn-action" type="button">Re-link Unlinked Parent Parcels on Revenue</button>
-            <p class="hint-text">Re-link resets any orphaned or blank <code>Revenue!V</code> (<code>v39+</code>) / <code>U</code> (<code>v31&ndash;v38</code>) Parent Parcel cell back to live <code>=Costs!$C$35</code> (Parcel 1).</p>
+            <div class="row-actions">
+              <button id="dlg-sync-layout" class="btn btn-secondary btn-sm" type="button">Sync All Rows &amp; Columns</button>
+              <button id="dlg-relink-parcels" class="btn btn-ghost btn-sm" type="button">Re-link Parent Parcels</button>
+            </div>
           </section>
 
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">SIDEBAR &amp; SUPPORT</span>
+              <span class="section-label">SIDEBAR &amp; DIAGNOSTICS</span>
               <span class="meta-text">xFEASO</span>
             </div>
             <div class="row-actions">
               <button id="dlg-reload-sidebar" class="btn btn-secondary btn-sm" type="button">Reload Sidebar</button>
               <a class="btn btn-ghost btn-sm" href="support.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">Get Support &rarr;</a>
             </div>
-            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.29</span></div>
+            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.32</span></div>
             <div class="kv-row"><span class="meta-text">Template Detected</span><span id="dlg-diag-tpl" class="mono">&mdash;</span></div>
             <div class="kv-row"><span class="meta-text">Network / Cache</span><span id="dlg-diag-net" class="mono">&mdash;</span></div>
           </section>
@@ -392,6 +463,6 @@
     </footer>
   </div>
 
-  <script src="settings.js?v=0.29"></script>
+  <script src="settings.js?v=0.32"></script>
 </body>
 </html>

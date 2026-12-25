@@ -12,7 +12,7 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.31";
+const SIDEBAR_VERSION = "0.32";
 
 function parseTemplateVersion(rawTag) {
   const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
@@ -49,6 +49,18 @@ let isV42 = true;
 let isV43 = true;
 let isV44 = true;
 let isV45 = true;
+let isV46 = true;
+let currentJvVisible = false;
+let currentDebtPreferred = "Y";
+let currentBaseRate = 0.0485;
+let currentFinOverride = "N";
+let currentLoanCostScope = { prof: true, civ: true, cont: true, stat: true, mkt: true, hold: true, bond: true, cust: true };
+let baselineSnapId = localStorage.getItem("xfeaso_snap_base_id") || "";
+function getLoanCtrl(v46 = isV46) {
+  return v46
+    ? { nLoans: "AI4", refi: "AJ4", baseRate: "D9", baseRef: "=$D$9", scopeRange: "AA4:AH4" }
+    : { nLoans: "D4",  refi: "D5",  baseRate: "D6", baseRef: "=$D$6", scopeRange: null };
+}
 let custSections = [
   { idx: 1, name: "Custom Section 1", rows: 0, stageRows: 0, gstBasis: "Ex GST" },
   { idx: 2, name: "Custom Section 2", rows: 0, stageRows: 0, gstBasis: "Ex GST" },
@@ -253,7 +265,16 @@ Office.onReady((info) => {
 
   if (inExcel) {
     checkSidebarVersion();
-    refreshDashboard();
+    const ribCmd = new URLSearchParams(location.search).get("cmd");
+    refreshDashboard().then(() => {
+      if (!ribCmd) return;
+      if (ribCmd === "settings") openPreferencesDialog("model");
+      else if (ribCmd === "report") openBoardReportDialog();
+      else if (ribCmd === "import") $("import-modal")?.classList.remove("hidden");
+      else if (ribCmd === "export") exportDealJSON();
+      else if (ribCmd === "rlv") solveRLV("margin");
+      else if (ribCmd === "scenarios") openPreferencesDialog("scenarios");
+    }).catch(() => {});
     attachWorkbookListeners();
     window.addEventListener("focus", () => syncActiveTabQuick());
   } else {
@@ -314,12 +335,6 @@ function wireUI() {
   $("btn-solve-rlv-def").addEventListener("click", () => solveRLV("margin"));
   $("rlv-irr-proj")?.addEventListener("click", () => applyRlvIrrBasis("Project IRR"));
   $("rlv-irr-eq")?.addEventListener("click", () => applyRlvIrrBasis("Equity IRR"));
-  $("btn-more-metrics")?.addEventListener("click", () => {
-    const p = $("kpi-more-panel");
-    if (!p) return;
-    const open = p.classList.toggle("hidden") === false;
-    $("btn-more-metrics").textContent = open ? "− Hide extra metrics" : "+ More metrics (Project IRR, NPV, Breakeven)";
-  });
   $("btn-toggle-gs")?.addEventListener("click", () => {
     const p = $("goal-seek-panel");
     if (!p) return;
@@ -433,29 +448,6 @@ function wireUI() {
     applyHorizon(Math.max(1, Math.min(20, parseInt($("in-hy-cnt").value, 10) || 10)) * 12);
   });
   $("btn-copy-ai-prompt").addEventListener("click", () => copyAiImportPrompt());
-  $("snap-toggle").addEventListener("click", () => {
-    const body = $("snap-body");
-    const open = body.classList.toggle("hidden") === false;
-    $("snap-toggle").setAttribute("aria-expanded", String(open));
-    $("snap-chevron").classList.toggle("open", open);
-    if (open) renderScenarioSnaps();
-  });
-  $("btn-snap-save").addEventListener("click", () => saveScenarioSnap());
-  $("btn-snap-clear").addEventListener("click", () => {
-    const btn = $("btn-snap-clear");
-    if (!snapClearArmed) {
-      snapClearArmed = true;
-      btn.textContent = "Confirm Clear?";
-      clearTimeout(snapClearTimer);
-      snapClearTimer = setTimeout(() => { snapClearArmed = false; btn.textContent = "Clear All"; }, 4000);
-      return;
-    }
-    snapClearArmed = false;
-    clearTimeout(snapClearTimer);
-    btn.textContent = "Clear All";
-    clearScenarioSnaps();
-    renderKpiDeltas();
-  });
   $("btn-cmd-k")?.addEventListener("click", () => openCommandPalette());
   $("btn-reconcile-renames")?.addEventListener("click", async () => {
     $("offline-rename-banner")?.classList.add("hidden");
@@ -1112,6 +1104,15 @@ function buildSettingsSnapshot(initialTab = null) {
     gstTreat: currentGstTreat,
     gstRateText: fmtPercent(currentGstRate),
     tieToLots: isRevenueTiedToLots,
+    isV46,
+    jvVisible: currentJvVisible,
+    nLoans: currentNLoans,
+    debtPreferred: currentDebtPreferred,
+    baseRate: currentBaseRate,
+    finOverride: currentFinOverride,
+    loanCostScope: currentLoanCostScope,
+    scenarios: scenarioSnaps,
+    baselineSnapId,
     swCached: Boolean(navigator.serviceWorker && navigator.serviceWorker.controller),
     status: $("status-text").textContent || "Ready",
     statusKind: ($("status-bar")?.className || "").includes("ok") ? "ok" : ($("status-bar")?.className || "").includes("err") ? "err" : "",
@@ -1135,6 +1136,13 @@ async function handleDialogAction(msg) {
       setStatus(`Auto-expand horizon ${autoExpandHorizon ? "enabled" : "disabled"}.`, "ok");
       break;
     case "projectMode": await applyProjectMode(msg.val); break;
+    case "setJvVisible": await applyJvVisibility(Boolean(msg.val)); break;
+    case "loanCount": await applyLoans(msg.val); break;
+    case "loanSettings": await applyLoanSettings(msg.patch || {}); break;
+    case "saveNamedSnapshot": saveNamedScenarioSnap(msg.name, msg.notes); break;
+    case "setSnapshotBaseline": setBaselineScenarioSnap(msg.id); break;
+    case "deleteSnapshot": deleteScenarioSnap(msg.id); break;
+    case "clearSnapshots": clearScenarioSnaps(); renderKpiDeltas(); break;
     case "escMode": await applyEscalationMode(msg.val); break;
     case "copyEscMatrix": await copySimpleToEscalationMatrix(); break;
     case "targetMargin": await applyTargetMargin(msg.val); break;
@@ -1418,8 +1426,8 @@ function syncSetupEscCols(wsSet, escMode, horizon) {
   if (!isV23ProtoA) return;
   const isComplex = String(escMode || "Simple").trim().toLowerCase() === "complex";
   if (isV35Cashflow) {
-    // v35: 10-year Complex Escalation Matrix (H:Q); R:AA (Yr 11-20) permanently hidden
-    wsSet.getRange("N:Q").columnHidden = !isComplex;
+    // v46+: keep full 10-year Complex Escalation Matrix (H:Q) permanently visible (CF greys it in Simple mode)
+    wsSet.getRange("N:Q").columnHidden = isV46 ? false : !isComplex;
     wsSet.getRange("R:AA").columnHidden = true;
     return;
   }
@@ -1649,14 +1657,13 @@ function renderKpisAndChecks(lots, nrv, costs, profit, margin, irr, checksLbl, c
   $("kpi-profit").textContent = fmtCurrency(profit);
   $("kpi-margin").textContent = fmtPercent(margin);
   $("kpi-irr").textContent = fmtPercent(irr);
-  if (Array.isArray(moreKpis) && moreKpis.length >= 5) {
+  if (Array.isArray(moreKpis) && moreKpis.length >= 2) {
+    lastKpis.projIrr = typeof moreKpis[0] === "number" ? moreKpis[0] : null;
+    lastKpis.npv = Number.isFinite(Number(moreKpis[1])) ? Number(moreKpis[1]) : 0;
     if ($("kpi-proj-irr")) $("kpi-proj-irr").textContent = typeof moreKpis[0] === "number" ? fmtPercent(moreKpis[0]) : String(moreKpis[0] || "—");
     if ($("kpi-proj-npv")) $("kpi-proj-npv").textContent = fmtCurrency(moreKpis[1]);
-    if ($("kpi-breakeven")) $("kpi-breakeven").textContent = String(moreKpis[3] || "—");
-    if ($("kpi-gearing")) $("kpi-gearing").textContent = typeof moreKpis[4] === "number" ? `${(moreKpis[4] * 100).toFixed(1)}%` : "—";
   }
   renderKpiDeltas();
-  if (!$("snap-body").classList.contains("hidden")) renderScenarioSnaps();
 
   let passed = 0;
   const items = [];
@@ -1779,6 +1786,13 @@ async function refreshDashboard(silent = false) {
 
       const rSuper = wsR.getRange("F60").load("values");
       const rLoans = wsLn.getRange("D4").load("values");
+      const rLoansV46 = wsLn.getRange("AA4:AJ4").load("values");
+      const rLoanBaseD6 = wsLn.getRange("D6").load("values");
+      const rLoanBaseD9 = wsLn.getRange("D9").load("values");
+      const rLoanRefiD5 = wsLn.getRange("D5").load("values");
+      const rLoanOvrD174 = wsLn.getRange("D174").load("values");
+      const wsJVChk = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
+      wsJVChk.load(["isNullObject", "visibility"]);
       const srInit = getSumRows(isV45);
       const rLots = wsSum.getRange(srInit.lots).load("values");
       const rNrv = wsSum.getRange(srInit.nrv).load("values");
@@ -1861,6 +1875,7 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const tv = parseTemplateVersion(rProbeV1.values[0][0]);
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV46 = isV27InlineLand && tv >= 46;
       isV45 = isV27InlineLand && tv >= 45;
       isV44 = isV27InlineLand && tv >= 44;
       isV43 = isV27InlineLand && tv >= 43;
@@ -1953,7 +1968,17 @@ async function refreshDashboard(silent = false) {
       const rChecksLbl = isV23ProtoA ? rChecksLblNew : rChecksLblOld;
       const rChecksVal = isV23ProtoA ? rChecksValNew : rChecksValOld;
       const nSuper = Number(rSuper.values[0][0]) || 0;
-      const nLoans = Number(rLoans.values[0][0]) || 0;
+      const nLoans = isV46 ? (Number(rLoansV46.values[0][8]) || 0) : (Number(rLoans.values[0][0]) || 0);
+      currentDebtPreferred = String(isV46 ? (rLoansV46.values[0][9] || "Y") : (rLoanRefiD5.values[0][0] || "Y")).toUpperCase() === "N" ? "N" : "Y";
+      const brRaw = Number(isV46 ? rLoanBaseD9.values[0][0] : rLoanBaseD6.values[0][0]);
+      if (Number.isFinite(brRaw)) currentBaseRate = brRaw;
+      currentFinOverride = String(rLoanOvrD174.values[0][0] || "N").toUpperCase() === "Y" ? "Y" : "N";
+      if (isV46) {
+        const sv = rLoansV46.values[0];
+        const yn = (x) => String(x || "Y").toUpperCase() !== "N";
+        currentLoanCostScope = { prof: yn(sv[0]), civ: yn(sv[1]), cont: yn(sv[2]), stat: yn(sv[3]), mkt: yn(sv[4]), hold: yn(sv[5]), bond: yn(sv[6]), cust: yn(sv[7]) };
+      }
+      currentJvVisible = !wsJVChk.isNullObject && wsJVChk.visibility === Excel.SheetVisibility.visible;
 
       currentNStages = nStages;
       cachedStageList = Array.from({ length: Math.min(50, nStages) }, (_, i) => {
@@ -2539,6 +2564,7 @@ async function handleSetupStageRename() {
       const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
       const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
       const wsLn = ctx.workbook.worksheets.getItem("Loans");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
 
       const rN = wsSet.getRange("H20").load("values");
       const rHL = wsSet.getRange("H22:L71").load("values");
@@ -2596,6 +2622,8 @@ async function handleSetupStageRename() {
       const rCf5 = wsCF.getRange("C5:E5").load("values");
       const rCrD7 = wsCR.getRange("D7").load(["values", "formulas"]);
       const rLnE = wsLn.getRange("E14:E33").load(["values", "formulas"]);
+      const cFundEnd = isV45 ? 1769 : isV44 ? 1706 : 1553;
+      const rCostsR = wsC.getRange(`R260:R${cFundEnd}`).load(["values", "formulas"]);
       await ctx.sync();
 
       const renameMap = new Map(renames.map((rn) => [rn.oldName.toLowerCase(), rn]));
@@ -2620,6 +2648,8 @@ async function handleSetupStageRename() {
 
       const lotPatch = mapCol(rLotB, () => { lotHits++; });
       const actPatch = mapCol(rActE, () => { actHits++; });
+      let costsRHits = 0;
+      const costsRPatch = mapCol(rCostsR, () => { costsRHits++; });
 
       const curLotB8 = String(rLotB8.values[0][0] || "").trim();
       const lotB8Hit = renameMap.get(curLotB8.toLowerCase());
@@ -2652,6 +2682,7 @@ async function handleSetupStageRename() {
       if (cfHit) toUnprotect.push("Cashflow");
       if (crHit) toUnprotect.push("Cost Report");
       if (lnChanged) toUnprotect.push("Loans");
+      if (costsRPatch.changed) toUnprotect.push("Costs");
 
       const prot = await unprotectSheets(ctx, toUnprotect);
       await runWithManualCalc(ctx, async (app, wasManual) => {
@@ -2662,6 +2693,7 @@ async function handleSetupStageRename() {
         if (cfHit) { wsCF.getRange("C5").values = [[cfHit.newName]]; extraHits++; }
         if (crHit) { wsCR.getRange("D7").values = [[crHit.newName]]; extraHits++; }
         if (lnChanged) wsLn.getRange("E14:E33").formulas = lnOut;
+        if (costsRPatch.changed) { wsC.getRange(`R260:R${cFundEnd}`).formulas = costsRPatch.out; extraHits += costsRHits; }
         wsLi.getRange("AH4:AH53").values = newNames50.map((nm) => [nm]);
         if (wasManual) app.calculate(Excel.CalculationType.recalculate);
       });
@@ -5198,9 +5230,10 @@ async function applyLoans(rawVal) {
   try {
     await Excel.run(async (ctx) => {
       const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const lc = getLoanCtrl();
       await runWithManualCalc(ctx, async () => {
         try { wsL.protection.unprotect(); } catch (_) {}
-        wsL.getRange("D4").values = [[nextVal]];
+        wsL.getRange(lc.nLoans).values = [[nextVal]];
         for (const base of [14, 39, 66, 91]) hideBlockRange(wsL, base, nextVal, 20);
         try { wsL.protection.protect(protectOptsFor("Loans")); } catch (_) {}
       });
@@ -5907,6 +5940,7 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+  const v46 = v27 && tv >= 46;
   const v45 = v27 && tv >= 45;
   const v44 = v27 && tv >= 44;
   const v43 = v27 && tv >= 43;
@@ -6009,7 +6043,10 @@ async function readWorkbookDeal(ctx) {
   const rCPAlign = v34 ? wsCP.getRange("M105:M154").load("values") : null;
   const rCPOvr = v34 ? null : wsCP.getRange("F19:G68").load("formulas");
 
+  const lcRead = getLoanCtrl(v46);
   const rLnHead = wsL.getRange("D4:D6").load("formulas");
+  const rLnV46Head = v46 ? wsL.getRange("AA4:AJ4").load("values") : null;
+  const rLnBaseD9 = v46 ? wsL.getRange("D9").load("formulas") : null;
   const rLnBase = wsL.getRange("K9:IP9").load("formulas");
   const rLnTop = wsL.getRange("C14:S33").load("formulas");
   const rLnBot = wsL.getRange("D39:R58").load("formulas");
@@ -6378,7 +6415,7 @@ async function readWorkbookDeal(ctx) {
   const suLay = getSetupLayout(v32, contOnCosts, protoA);
   return {
     meta: {
-      schema_version: v45 ? "1.13" : v44 ? "1.12" : v43 ? "1.11" : v40 ? "1.10" : v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v46 ? "1.14" : v45 ? "1.13" : v44 ? "1.12" : v43 ? "1.11" : v40 ? "1.10" : v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -6515,8 +6552,22 @@ async function readWorkbookDeal(ctx) {
       ? { assumptions: cpAssump, sales_by_year: cpSalesByYear, stage_matrix: cpStageMatrix, qps_aligned_lead: cpQpsAligned, overrides: cpOvrs }
       : { assumptions: cpAssump, overrides: cpOvrs },
     loans: {
-      num_loans: nLoans, debt_preferred: clean(rLnHead.formulas[1][0]),
-      default_base_rate: clean(rLnHead.formulas[2][0]), use_override: clean(rLnUseOvr.formulas[0][0]),
+      num_loans: v46 && rLnV46Head ? (Number(rLnV46Head.values[0][8]) || 0) : nLoans,
+      debt_preferred: v46 && rLnV46Head ? String(rLnV46Head.values[0][9] || "Y") : clean(rLnHead.formulas[1][0]),
+      default_base_rate: v46 && rLnBaseD9 ? clean(rLnBaseD9.formulas[0][0]) : clean(rLnHead.formulas[2][0]),
+      use_override: clean(rLnUseOvr.formulas[0][0]),
+      ...(v46 && rLnV46Head ? {
+        cost_scope: {
+          prof: String(rLnV46Head.values[0][0] || "Y").toUpperCase() !== "N",
+          civ:  String(rLnV46Head.values[0][1] || "Y").toUpperCase() !== "N",
+          cont: String(rLnV46Head.values[0][2] || "Y").toUpperCase() !== "N",
+          stat: String(rLnV46Head.values[0][3] || "Y").toUpperCase() !== "N",
+          mkt:  String(rLnV46Head.values[0][4] || "Y").toUpperCase() !== "N",
+          hold: String(rLnV46Head.values[0][5] || "Y").toUpperCase() !== "N",
+          bond: String(rLnV46Head.values[0][6] || "Y").toUpperCase() !== "N",
+          cust: String(rLnV46Head.values[0][7] || "Y").toUpperCase() !== "N",
+        },
+      } : {}),
       base_rate_overrides: baseRateOvrs, facilities, finance_overrides: finOvrs,
     },
     lots,
@@ -6820,6 +6871,7 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const tv = parseTemplateVersion(pV1.values[0][0]);
+      const v46 = v27 && tv >= 46;
       const v45 = v27 && tv >= 45;
       const v44 = v27 && tv >= 44;
       const v43 = v27 && tv >= 43;
@@ -6831,6 +6883,7 @@ async function importDealJSON(deal) {
       const v33 = v27 && tv >= 33;
       const v32 = v27 && tv >= 32;
       const v31 = v27 && tv >= 31;
+      isV46 = v46;
       isV45 = v45;
       isV44 = v44;
       isV43 = v43;
@@ -7463,12 +7516,18 @@ async function importDealJSON(deal) {
       setStatus("4/6 Importing Loans...");
       const ln = deal.loans || {};
       const nLoans = Number(ln.num_loans) || 0;
-      setOne(wsL, "D4", nLoans); setOne(wsL, "D5", ln.debt_preferred || "Y");
-      setOne(wsL, "D6", ln.default_base_rate ?? 0.0485); setOne(wsL, "D174", ln.use_override || "N");
+      const lcImp = getLoanCtrl(v46);
+      setOne(wsL, lcImp.nLoans, nLoans); setOne(wsL, lcImp.refi, ln.debt_preferred || "Y");
+      setOne(wsL, lcImp.baseRate, ln.default_base_rate ?? 0.0485); setOne(wsL, "D174", ln.use_override || "N");
+      if (v46 && ln.cost_scope) {
+        const sc = ln.cost_scope;
+        const flag = (k) => (sc[k] === false ? "N" : "Y");
+        wsL.getRange("AA4:AH4").values = [[flag("prof"), flag("civ"), flag("cont"), flag("stat"), flag("mkt"), flag("hold"), flag("bond"), flag("cust")]];
+      }
 
       wsL.getRange("K9:IP9").formulas = [Array.from({ length: 240 }, (_, i) => {
         const ov = (ln.base_rate_overrides || {})[String(i + 1)];
-        return ov !== undefined && ov !== null ? ov : "=$D$6";
+        return ov !== undefined && ov !== null ? ov : lcImp.baseRef;
       })];
 
       const lnCI = Array.from({ length: 20 }, () => ["", "", "", "", "", "", ""]);
@@ -7755,7 +7814,7 @@ async function syncLayoutOnly() {
       const rS = wsSet.getRange("H20").load("values");
       const rH = wsSet.getRange("C17").load("values");
       const rE = wsSet.getRange("L4").load("values");
-      const rN = wsL.getRange("D4").load("values");
+      const rN = wsL.getRange(getLoanCtrl().nLoans).load("values");
       await ctx.sync();
 
       const targets = ["Setup", "Costs", "Revenue", "Critical Path", "Cost Report", "Gantt", "Loans", "Stage Summary", "Calc", "Funding", "Cashflow"];
@@ -7846,85 +7905,119 @@ async function copyAiImportPrompt() {
   }
 }
 
-function renderScenarioSnaps() {
-  const badge = $("snap-badge");
-  const listEl = $("snap-list");
-  if (!badge || !listEl) return;
-  badge.textContent = String(scenarioSnaps.length);
-  if (!scenarioSnaps.length) {
-    listEl.innerHTML = `<span class="hint-text">Save up to 4 snapshots to compare Profit, Margin &amp; IRR deltas live.</span>`;
-    return;
-  }
-  const fmtDeltaCurr = (d) => {
-    if (!Number.isFinite(d) || Math.abs(d) < 500) return `<span class="mono">$0</span>`;
-    const cls = d > 0 ? "snap-delta-pos" : "snap-delta-neg";
-    return `<span class="${cls}">${d > 0 ? "+" : "-"}${fmtCurrency(Math.abs(d))}</span>`;
-  };
-  const fmtDeltaPct = (d) => {
-    if (!Number.isFinite(d) || Math.abs(d) < 0.0005) return `<span class="mono">0.0%</span>`;
-    const cls = d > 0 ? "snap-delta-pos" : "snap-delta-neg";
-    return `<span class="${cls}">${d > 0 ? "+" : "-"}${(Math.abs(d) * 100).toFixed(1)}pp</span>`;
-  };
-  const baseSnap = scenarioSnaps.length >= 2 ? scenarioSnaps[scenarioSnaps.length - 1] : null;
-  listEl.innerHTML = "";
-  for (let i = 0; i < scenarioSnaps.length; i++) {
-    const s = scenarioSnaps[i];
-    const dProfit = (lastKpis.profit || 0) - (s.profit || 0);
-    const dMargin = (lastKpis.margin || 0) - (s.margin || 0);
-    const dIrr = (lastKpis.irr !== null && s.irr !== null) ? (lastKpis.irr - s.irr) : NaN;
-    const isBase = baseSnap && i === scenarioSnaps.length - 1;
-    const bMargin = (baseSnap && !isBase) ? ((s.margin || 0) - (baseSnap.margin || 0)) : NaN;
-    const baseTag = isBase
-      ? `<span class="snap-base-tag">BASE</span>`
-      : (Number.isFinite(bMargin) && Math.abs(bMargin) >= 0.0005 ? ` <span class="snap-base-tag">vs Base ${bMargin > 0 ? "+" : "-"}${(Math.abs(bMargin) * 100).toFixed(1)}pp</span>` : "");
-    const row = document.createElement("div");
-    row.className = "snap-row";
-    row.innerHTML = `
-      <div class="snap-row-top">
-        <span>${escapeHtml(s.label)}${baseTag}</span>
-        <span class="meta-text">${escapeHtml(s.ts || "")}</span>
-      </div>
-      <div class="snap-row-vals">
-        <span>P: ${fmtCurrency(s.profit)} (${fmtDeltaCurr(dProfit)})</span>
-        <span>M: ${fmtPercent(s.margin)} (${fmtDeltaPct(dMargin)})</span>
-        <span>IRR: ${fmtPercent(s.irr)}${Number.isFinite(dIrr) ? ` (${fmtDeltaPct(dIrr)})` : ""}</span>
-      </div>
-    `;
-    listEl.appendChild(row);
-  }
-}
-
-function saveScenarioSnap() {
-  const name = `S${scenarioSnaps.length + 1} · ${currentNStages}stg/${Math.round(selectedHorizon / 12)}y`;
-  const ts = new Date().toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" });
+function saveNamedScenarioSnap(rawName, rawNotes) {
+  const id = `snap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const name = String(rawName || "").trim() || `Scenario ${scenarioSnaps.length + 1} (${currentNStages}stg/${Math.round(selectedHorizon / 12)}y)`;
+  const notes = String(rawNotes || "").trim();
+  const ts = new Date().toLocaleString("en-AU", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
   const snap = {
-    label: name,
-    ts,
-    lots: lastKpis.lots,
-    nrv: lastKpis.nrv,
-    costs: lastKpis.costs,
-    profit: lastKpis.profit,
-    margin: lastKpis.margin,
-    irr: lastKpis.irr,
+    id, name, label: name, notes, ts,
+    lots: lastKpis.lots, nrv: lastKpis.nrv, costs: lastKpis.costs,
+    profit: lastKpis.profit, margin: lastKpis.margin,
+    npv: lastKpis.npv || 0, projIrr: lastKpis.projIrr ?? null, irr: lastKpis.irr,
   };
   scenarioSnaps.unshift(snap);
-  if (scenarioSnaps.length > 4) scenarioSnaps = scenarioSnaps.slice(0, 4);
-  try { localStorage.setItem("xfeaso_snaps", JSON.stringify(scenarioSnaps)); } catch (_) {}
-  const body = $("snap-body");
-  if (body && body.classList.contains("hidden")) {
-    body.classList.remove("hidden");
-    $("snap-toggle").setAttribute("aria-expanded", "true");
-    $("snap-chevron").classList.add("open");
+  if (scenarioSnaps.length > 10) scenarioSnaps = scenarioSnaps.slice(0, 10);
+  if (!baselineSnapId) {
+    baselineSnapId = id;
+    try { localStorage.setItem("xfeaso_snap_base_id", baselineSnapId); } catch (_) {}
   }
-  renderScenarioSnaps();
-  setStatus(`Saved snapshot "${name}"`, "ok");
+  try { localStorage.setItem("xfeaso_snaps", JSON.stringify(scenarioSnaps)); } catch (_) {}
+  renderKpiDeltas();
+  setStatus(`Saved snapshot "${name}".`, "ok");
 }
+
+function setBaselineScenarioSnap(id) {
+  baselineSnapId = String(id || "");
+  try { localStorage.setItem("xfeaso_snap_base_id", baselineSnapId); } catch (_) {}
+  renderKpiDeltas();
+  setStatus("Updated baseline snapshot for sidebar deltas.", "ok");
+}
+
+function deleteScenarioSnap(id) {
+  scenarioSnaps = scenarioSnaps.filter((s) => s.id !== id);
+  if (baselineSnapId === id) {
+    baselineSnapId = scenarioSnaps[0]?.id || "";
+    try { localStorage.setItem("xfeaso_snap_base_id", baselineSnapId); } catch (_) {}
+  }
+  try { localStorage.setItem("xfeaso_snaps", JSON.stringify(scenarioSnaps)); } catch (_) {}
+  renderKpiDeltas();
+  setStatus("Deleted scenario snapshot.");
+}
+
+function renderScenarioSnaps() { pushSettingsSnapshot(); }
+
+function saveScenarioSnap() { saveNamedScenarioSnap("", ""); }
 
 function clearScenarioSnaps() {
   scenarioSnaps = [];
-  try { localStorage.removeItem("xfeaso_snaps"); } catch (_) {}
-  renderScenarioSnaps();
+  baselineSnapId = "";
+  try { localStorage.removeItem("xfeaso_snaps"); localStorage.removeItem("xfeaso_snap_base_id"); } catch (_) {}
+  renderKpiDeltas();
   setStatus("Cleared scenario snapshots.");
+}
+
+async function applyJvVisibility(visible) {
+  if (!inExcel || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsJV = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
+      wsJV.load("isNullObject");
+      await ctx.sync();
+      if (wsJV.isNullObject) throw new Error("JV Waterfall tab not found (requires v39+).");
+      wsJV.visibility = visible ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
+      if (visible) wsJV.activate();
+      await ctx.sync();
+    });
+    currentJvVisible = visible;
+    setStatus(`JV Waterfall tab ${visible ? "shown" : "hidden"}.`, "ok");
+  } catch (err) {
+    setStatus(`JV toggle failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyLoanSettings(patch) {
+  if (!inExcel || busy) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const lc = getLoanCtrl();
+      const prot = await unprotectSheets(ctx, ["Loans"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        if (patch.debtPreferred === "Y" || patch.debtPreferred === "N") {
+          wsL.getRange(lc.refi).values = [[patch.debtPreferred]];
+          currentDebtPreferred = patch.debtPreferred;
+        }
+        if (Number.isFinite(Number(patch.baseRate))) {
+          wsL.getRange(lc.baseRate).values = [[Number(patch.baseRate)]];
+          currentBaseRate = Number(patch.baseRate);
+        }
+        if (patch.costScope && isV46) {
+          const sc = patch.costScope;
+          const yn = (k) => (sc[k] === false ? "N" : "Y");
+          wsL.getRange("AA4:AH4").values = [[yn("prof"), yn("civ"), yn("cont"), yn("stat"), yn("mkt"), yn("hold"), yn("bond"), yn("cust")]];
+          currentLoanCostScope = { prof: sc.prof !== false, civ: sc.civ !== false, cont: sc.cont !== false, stat: sc.stat !== false, mkt: sc.mkt !== false, hold: sc.hold !== false, bond: sc.bond !== false, cust: sc.cust !== false };
+        }
+        if (patch.finOverride === "Y" || patch.finOverride === "N") {
+          wsL.getRange("D174").values = [[patch.finOverride]];
+          wsL.getRange("172:416").rowHidden = patch.finOverride !== "Y";
+          currentFinOverride = patch.finOverride;
+        }
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus("Updated Loans & Funding settings.", "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Loan settings failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
 }
 
 async function handleSetupStateChange() {
@@ -8392,32 +8485,33 @@ async function buildBoardReportSnapshot() {
     const wsCR = ctx.workbook.worksheets.getItem("Cost Report");
     const wsLn = ctx.workbook.worksheets.getItem("Loans");
     const wsSens = ctx.workbook.worksheets.getItem("Sensitivity");
-    const wsCF = ctx.workbook.worksheets.getItem("Cashflow");
 
     const v45 = isV45;
-    const rSumMeta = wsSum.getRange("D6:D12").load("values");
-    const rSumSite = wsSum.getRange("I9:I12").load("values");
-    const rSumRev = wsSum.getRange("H19:H24").load("values");
+    const v46 = isV46;
+    const rSumD = wsSum.getRange("D6:D7").load("values");
+    const rSumMeta10 = wsSum.getRange("E10:H12").load("values");
+    const rSumLots = wsSum.getRange("E19:E20").load("values");
+    const rSumRev = wsSum.getRange("H18:H24").load("values");
     const rSumCosts = wsSum.getRange(v45 ? "D27:H40" : "D27:H38").load("values");
     const rSumKpi = wsSum.getRange(v45 ? "H43:H46" : "H41:H44").load("values");
     const rSumInst = wsSum.getRange(v45 ? "D59:H64" : "D57:H62").load("values");
     const rSumFund = wsSum.getRange(v45 ? "D50:I54" : "D48:I52").load("values");
     const rPrep = wsSet.getRange("C12").load("values");
     const rSSHead = wsSS.getRange("F24").load("values");
-    const rSS = wsSS.getRange("B6:J24").load("values");
+    const rSS = wsSS.getRange("B6:K24").load("values");
     const rCR = wsCR.getRange("B10:K32").load("values");
+    const rLnN = wsLn.getRange(getLoanCtrl(v46).nLoans).load("values");
     const rLnTop = wsLn.getRange("C14:T33").load("values");
-    const rLnBot = wsLn.getRange("V39:W58").load("values");
-    const rLnPeak = wsCF.getRange("G947:G966").load("values");
+    const rLnBot = wsLn.getRange("D39:X58").load("values");
     const rSensHdr = wsSens.getRange("D19:J19").load("values");
     const rSensRows = wsSens.getRange("B20:J26").load("values");
     await ctx.sync();
 
-    const lots = Number(rSumRev.values[0][0]) || 0;
-    const grossRev = Number(rSumRev.values[1][0]) || 0;
-    const sellingCosts = Number(rSumRev.values[2][0]) || 0;
-    const gstPaid = Number(rSumRev.values[4][0]) || 0;
-    const totalRevAfterGst = Number(rSumRev.values[5][0]) || 0;
+    const lots = (Number(rSumLots.values[0][0]) || 0) + (Number(rSumLots.values[1][0]) || 0);
+    const grossRev = Number(rSumRev.values[0][0]) || 0;         // H18
+    const sellingCosts = Number(rSumRev.values[3][0]) || 0;     // H21
+    const gstPaid = Number(rSumRev.values[5][0]) || 0;          // H23
+    const totalRevAfterGst = Number(rSumRev.values[6][0]) || 0; // H24
     const costMat = rSumCosts.values;
     const totCostIdx = v45 ? 13 : 11;
     const totalCosts = Number(costMat[totCostIdx][4]) || 0;
@@ -8454,23 +8548,24 @@ async function buildBoardReportSnapshot() {
         else if (i === 3) disp = Number.isFinite(n) ? `${n.toFixed(2)}x` : String(v);
         else disp = String(v);
       }
-      return { label: instLabels[i] || String(r[0] || ""), value: disp, note: "" };
+      return { label: instLabels[i] || String(r[0] || ""), value: disp };
     });
 
+    // Stage Summary exact columns: B=stage#, C=name, D=lots, E=avgPrice, F=window, G=netRev, H=costs, I=finance, J=contribution, K=$/lot
     const stageRows = [];
     for (const r of rSS.values) {
-      const nm = String(r[0] || "").trim();
+      const nm = String(r[1] || "").trim();
       if (!nm) continue;
-      const isTot = nm.toUpperCase().includes("TOTAL");
+      const isTot = nm.toUpperCase().includes("SUBTOTAL") || nm.toUpperCase().includes("RECONCILED");
       stageRows.push({
         name: nm,
-        lots: Number(r[1]) || 0,
-        grossRev: Number(r[2]) || 0,
-        netRev: Number(r[4]) || 0,
+        lots: Number(r[2]) || 0,
+        avgPrice: Number(r[3]) || 0,
+        window: String(r[4] || ""),
+        netRev: Number(r[5]) || 0,
         costs: Number(r[6]) || 0,
         finance: Number(r[7]) || 0,
         profit: Number(r[8]) || 0,
-        margin: Number(r[9]) || 0,
         isTotal: isTot,
       });
     }
@@ -8492,22 +8587,25 @@ async function buildBoardReportSnapshot() {
       });
     }
 
+    // Loans exact columns: top C14:T33 (C=name[0], D=type[1], T=limit[17]); bot D39:X58 (D=rateType[0], F=allInRate[2], T=peak[16], V=interest[18], W=fees[19], X=term[20])
+    const nLoans = Number(rLnN.values[0][0]) || 0;
     const loans = [];
-    for (let i = 0; i < 20; i++) {
-      const row = rLnTop.values[i];
-      const name = String(row[0] || "").trim();
-      const lim = Number(row[17]) || 0;
+    for (let i = 0; i < Math.min(20, nLoans); i++) {
+      const top = rLnTop.values[i];
+      const bot = rLnBot.values[i];
+      const name = String(top[0] || "").trim();
+      const lim = Number(top[17]) || 0;
       if (!name && lim <= 0) continue;
-      const iFees = (Number(rLnBot.values[i][0]) || 0) + (Number(rLnBot.values[i][1]) || 0);
       loans.push({
         slot: i + 1,
         name: name || `Loan ${i + 1}`,
-        type: String(row[1] || ""),
-        rate: Number(row[8]) || 0,
+        type: String(top[1] || ""),
+        rateType: String(bot[0] || ""),
+        rate: Number(bot[2]) || 0,
         limit: lim,
-        peak: Number(rLnPeak.values[i][0]) || 0,
-        interestFees: iFees,
-        term: row[3] && row[4] ? `M${row[3]}–M${row[4]}` : "",
+        peak: Number(bot[16]) || 0,
+        interestFees: (Number(bot[18]) || 0) + (Number(bot[19]) || 0),
+        term: String(bot[20] || "—"),
       });
     }
 
@@ -8527,14 +8625,13 @@ async function buildBoardReportSnapshot() {
 
     return {
       meta: {
-        template: `v${v45 ? "45" : "44"}`,
-        projectName: String(rSumMeta.values[0][0] || "Untitled Project"),
-        location: String(rSumMeta.values[1][0] || ""),
+        template: `v${v46 ? "46" : v45 ? "45" : "44"}`,
+        projectName: String(rSumD.values[0][0] || "Untitled Project"),
+        location: String(rSumD.values[1][0] || ""),
         preparedBy: String(rPrep.values[0][0] || ""),
-        timespan: String(rSumMeta.values[3][0] || ""),
-        gstTreatment: String(rSumMeta.values[6][0] || ""),
-        siteHa: Number(rSumSite.values[0][0]) || 0,
-        ndaHa: Number(rSumSite.values[1][0]) || 0,
+        timespan: String(rSumMeta10.values[0][0] || ""),
+        siteText: String(rSumMeta10.values[0][3] || ""),
+        gstTreatment: String(rSumMeta10.values[2][0] || ""),
         lots,
         stages: currentNStages,
       },
@@ -9279,7 +9376,9 @@ async function clearCriticalPathQpsAlign() {
 // ---------- 14. v0.23 INLINE KPI DELTAS & COMMAND PALETTE (Ctrl+K) ----------
 
 function renderKpiDeltas() {
-  const base = Array.isArray(scenarioSnaps) && scenarioSnaps.length > 0 ? scenarioSnaps[0] : null;
+  const base = Array.isArray(scenarioSnaps) && scenarioSnaps.length > 0
+    ? (scenarioSnaps.find((s) => s.id && s.id === baselineSnapId) || scenarioSnaps[0])
+    : null;
   const setD = (id, text, cls, title) => {
     const el = $(id);
     if (!el) return;
@@ -9359,7 +9458,9 @@ function getCommandItems() {
     { label: "Import Deal JSON...", cat: "Action", run: () => { $("import-modal")?.classList.remove("hidden"); } },
     { label: "Export Deal JSON", cat: "Action", run: () => exportDealJSON() },
     { label: "Board Report Pack (PDF)", cat: "Action", run: () => openBoardReportDialog() },
-    { label: "Copy AI Import Prompt (Schema v1.13)", cat: "Action", run: () => copyAiImportPrompt() },
+    { label: "Scenarios & Snapshots", cat: "Action", run: () => openPreferencesDialog("scenarios") },
+    { label: "Loans & Funding Settings", cat: "Action", run: () => openPreferencesDialog("loans") },
+    { label: "Copy AI Import Prompt (Schema v1.14)", cat: "Action", run: () => copyAiImportPrompt() },
     { label: "Toggle Delivery Tracking (Actuals & Cost Report)", cat: "Action", run: () => applyProjectMode(String(selectedMode).toUpperCase() === "LIVE" ? "FEASIBILITY" : "LIVE") },
     { label: "Link Standard Fees -> Costs", cat: "Action", run: () => openPreferencesDialog("links") },
     { label: "Link Timing from Critical Path", cat: "Action", run: () => linkTimingFromCriticalPath("all") },

@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.31" />
+  <link rel="stylesheet" href="styles.css?v=0.32" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v45</span>
+            <span id="tpl-ver" class="ver-tag">v46</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -79,7 +79,7 @@
         <div class="dz-sub">Drop a <code>.json</code> deal file here or click to browse</div>
       </div>
       <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-        Copy AI Import Prompt (Schema v1.13)
+        Copy AI Import Prompt (Schema v1.14)
       </button>
     </section>
 
@@ -242,7 +242,7 @@
       <div id="health-list" class="health-list hidden"></div>
     </section>
 
-    <!-- PINNED TOP: 2. KEY METRICS (ONLY 5 INDICATORS: NRV, Costs, Net Profit, Dev Margin, Equity IRR) -->
+    <!-- PINNED TOP: 2. KEY METRICS (8 permanent KPI tiles) -->
     <section class="card">
       <div class="card-hdr">
         <span class="section-label">KEY METRICS</span>
@@ -274,28 +274,17 @@
           <div id="kpi-margin-delta" class="kpi-delta mono hidden"></div>
         </div>
         <div class="kpi">
-          <div class="kpi-lbl">Equity IRR</div>
-          <div id="kpi-irr" class="kpi-val mono">—</div>
-          <div id="kpi-irr-delta" class="kpi-delta mono hidden"></div>
-        </div>
-      </div>
-      <button id="btn-more-metrics" class="link-btn kpi-more-toggle" type="button">+ More metrics (Project IRR, NPV, Breakeven)</button>
-      <div id="kpi-more-panel" class="kpi-grid hidden">
-        <div class="kpi kpi-sub">
-          <div class="kpi-lbl">Project IRR</div>
-          <div id="kpi-proj-irr" class="kpi-val mono">—</div>
-        </div>
-        <div class="kpi kpi-sub">
           <div class="kpi-lbl">Project NPV</div>
           <div id="kpi-proj-npv" class="kpi-val mono">—</div>
         </div>
-        <div class="kpi kpi-sub">
-          <div class="kpi-lbl">Breakeven</div>
-          <div id="kpi-breakeven" class="kpi-val mono">—</div>
+        <div class="kpi">
+          <div class="kpi-lbl">Project IRR</div>
+          <div id="kpi-proj-irr" class="kpi-val mono">—</div>
         </div>
-        <div class="kpi kpi-sub">
-          <div class="kpi-lbl">Peak Gearing</div>
-          <div id="kpi-gearing" class="kpi-val mono">—</div>
+        <div class="kpi">
+          <div class="kpi-lbl">Equity IRR</div>
+          <div id="kpi-irr" class="kpi-val mono">—</div>
+          <div id="kpi-irr-delta" class="kpi-delta mono hidden"></div>
         </div>
       </div>
     </section>
@@ -902,25 +891,6 @@
       </section>
     </div>
 
-    <!-- PINNED BOTTOM: SCENARIO SNAPSHOTS (COLLAPSIBLE) -->
-    <section class="card">
-      <button id="snap-toggle" class="health-bar" type="button" aria-expanded="false">
-        <div class="health-left">
-          <span class="section-label">SCENARIO SNAPSHOTS</span>
-        </div>
-        <div class="health-right">
-          <span id="snap-badge" class="badge badge-muted">0</span>
-          <span id="snap-chevron" class="chev">&#9662;</span>
-        </div>
-      </button>
-      <div id="snap-body" class="view-stack hidden">
-        <div class="row-actions">
-          <button id="btn-snap-save" class="btn btn-secondary btn-sm" type="button">+ Save Snapshot</button>
-          <button id="btn-snap-clear" class="btn btn-ghost btn-sm" type="button">Clear All</button>
-        </div>
-        <div id="snap-list" class="snap-list"><span class="hint-text">Save up to 4 snapshots to compare Profit, Margin &amp; IRR deltas live.</span></div>
-      </div>
-    </section>
     </div>
 
     </div> <!-- /#workbook-main -->
@@ -935,7 +905,7 @@
     </div>
 
     <footer class="ftr">
-      <span id="footer-ver">xFEASO v0.31</span>
+      <span id="footer-ver">xFEASO v0.32</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -945,6 +915,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.31"></script>
+  <script src="app.js?v=0.32"></script>
 </body>
 </html>
