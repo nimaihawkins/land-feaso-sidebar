@@ -214,7 +214,13 @@ try {
   [void]$report.AppendLine("- **Cells Scanned:** $($scan.TotalCells)")
   [void]$report.AppendLine("- **Formula Errors:** $($scan.Errors.Count)")
   [void]$report.AppendLine("- **Model Health (`Setup!L1`):** $(Safe-Val $wsSet 'L1')")
-  [void]$report.AppendLine("- **Summary KPIs:** NRV=$(Safe-Val $wsSum 'H24') | Costs=$(Safe-Val $wsSum 'H39') | NetProfit=$(Safe-Val $wsSum 'H41') | Margin=$(Safe-Val $wsSum 'H43') | IRR=$(Safe-Val $wsSum 'H44') | RLV=$(Safe-Val $wsRlv 'E14')")
+  $tvStr = [string](Safe-Val $wsC 'V1')
+  $tvNum = 0; if ($tvStr -match '(\d+)') { $tvNum = [int]$Matches[1] }
+  $tcCell = if ($tvNum -ge 45) { 'H40' } else { 'H38' }
+  $npCell = if ($tvNum -ge 45) { 'H43' } else { 'H41' }
+  $dmCell = if ($tvNum -ge 45) { 'H44' } else { 'H42' }
+  $irCell = if ($tvNum -ge 45) { 'H46' } else { 'H44' }
+  [void]$report.AppendLine("- **Summary KPIs:** NRV=$(Safe-Val $wsSum 'H24') | Costs=$(Safe-Val $wsSum $tcCell) | NetProfit=$(Safe-Val $wsSum $npCell) | Margin=$(Safe-Val $wsSum $dmCell) | IRR=$(Safe-Val $wsSum $irCell) | RLV=$(Safe-Val $wsRlv 'E14')")
   if ($scan.Errors.Count -gt 0) {
     [void]$report.AppendLine("")
     [void]$report.AppendLine("### Blank Template Error Details")
@@ -358,7 +364,7 @@ try {
     [void]$report.AppendLine("- **Cells Scanned:** $($popScan.TotalCells)")
     [void]$report.AppendLine("- **Formula Errors:** $($popScan.Errors.Count)")
     [void]$report.AppendLine("- **Model Health (`Setup!L1`):** $(Safe-Val $wsSet 'L1')")
-    [void]$report.AppendLine("- **Summary KPIs:** NRV=$(Safe-Val $wsSum 'H24') | Costs=$(Safe-Val $wsSum 'H39') | NetProfit=$(Safe-Val $wsSum 'H41') | Margin=$(Safe-Val $wsSum 'H43') | IRR=$(Safe-Val $wsSum 'H44')")
+    [void]$report.AppendLine("- **Summary KPIs:** NRV=$(Safe-Val $wsSum 'H24') | Costs=$(Safe-Val $wsSum $tcCell) | NetProfit=$(Safe-Val $wsSum $npCell) | Margin=$(Safe-Val $wsSum $dmCell) | IRR=$(Safe-Val $wsSum $irCell)")
     if ($popScan.Errors.Count -gt 0) {
       [void]$report.AppendLine("### Populated Deal Errors")
       foreach ($e in $popScan.Errors) { [void]$report.AppendLine("- $e") }

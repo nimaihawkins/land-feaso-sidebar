@@ -458,3 +458,9 @@ html, body {
 .csv-map-grid { display: grid; grid-template-columns: 72px 1fr; gap: 4px 6px; align-items: center; }
 .csv-map-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
 .csv-map-sel { height: 24px; font-size: 10.5px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); width: 100%; }
+
+/* v0.31 Custom Cost Section row layout (prevents Hide button clipping) */
+.cust-sec-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.cust-sec-row .input { min-width: 0; width: 100%; }
+.cust-sec-row .btn-cust-hide { width: auto; flex-shrink: 0; padding: 4px 10px; white-space: nowrap; }
+

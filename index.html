@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.30" />
+  <link rel="stylesheet" href="styles.css?v=0.31" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v44</span>
+            <span id="tpl-ver" class="ver-tag">v45</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -79,7 +79,7 @@
         <div class="dz-sub">Drop a <code>.json</code> deal file here or click to browse</div>
       </div>
       <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-        Copy AI Import Prompt (Schema v1.12)
+        Copy AI Import Prompt (Schema v1.13)
       </button>
     </section>
 
@@ -345,6 +345,7 @@
             Solve RLV (IRR)
           </button>
         </div>
+        <button id="btn-board-report-setup" class="btn btn-primary btn-sm" type="button">Board Report Pack (PDF)</button>
         <div class="field">
           <span class="field-lbl">RLV Target IRR Basis</span>
           <div class="seg seg-wide">
@@ -897,6 +898,7 @@
           <button id="btn-open-prefs-def" class="btn btn-secondary btn-sm" type="button">Preferences &#9881;</button>
           <button id="btn-goto-setup" class="btn btn-ghost btn-sm" type="button">Setup &amp; JSON &rarr;</button>
         </div>
+        <button id="btn-board-report-def" class="btn btn-primary btn-sm" type="button">Board Report Pack (PDF)</button>
       </section>
     </div>
 
@@ -933,7 +935,7 @@
     </div>
 
     <footer class="ftr">
-      <span id="footer-ver">xFEASO v0.30</span>
+      <span id="footer-ver">xFEASO v0.31</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -943,6 +945,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.30"></script>
+  <script src="app.js?v=0.31"></script>
 </body>
 </html>

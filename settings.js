@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Pop-Up Preferences Dialog Controller (v0.30)
+ * xFEASO — Pop-Up Preferences Dialog Controller (v0.31)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -59,9 +59,9 @@ function applySnapshot(s) {
   if (!s) return;
   curSnap = s;
   if (s.initialTab) switchTab(s.initialTab);
-  $("dlg-tpl-ver").textContent = s.templateLabel || "v44";
-  $("dlg-diag-tpl").textContent = s.templateLabel || "v44";
-  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.30";
+  $("dlg-tpl-ver").textContent = s.templateLabel || "v45";
+  $("dlg-diag-tpl").textContent = s.templateLabel || "v45";
+  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.31";
   $("dlg-diag-net").textContent = `${navigator.onLine ? "Online" : "Offline"} · ${s.swCached ? "SW Cached" : "Live"}`;
 
   const hYrs = Math.max(1, Math.min(20, Math.round((Number(s.horizon) || 120) / 12)));

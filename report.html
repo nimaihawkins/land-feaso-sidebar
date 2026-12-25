@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>xFEASO — Board Report Pack</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <style>
+    :root {
+      --ink: #111827;
+      --muted: #6b7280;
+      --line: #d1d5db;
+      --line-soft: #e5e7eb;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --accent: #14532d;
+      --accent-bg: #dcfce7;
+      --navy: #1f2937;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #111111;
+      color: #ffffff;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    }
+    .tb-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; letter-spacing: 0.02em; }
+    .tb-mark {
+      width: 24px; height: 24px; border-radius: 4px; background: #1f2937;
+      display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    }
+    .tb-mark span { color: #4ade80; }
+    .tb-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 11px; color: #e5e7eb; }
+    .tb-toggles label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+    .tb-actions { display: flex; align-items: center; gap: 8px; }
+    .tb-btn {
+      border: 1px solid #374151; background: #1f2937; color: #fff;
+      padding: 6px 12px; border-radius: 5px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .tb-btn:hover { background: #374151; }
+    .tb-btn-primary { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .tb-btn-primary:hover { background: #15803d; }
+
+    .pack-wrap {
+      max-width: 980px;
+      margin: 16px auto 32px;
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .page {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 20px 24px 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 600px;
+    }
+    .page.hidden { display: none; }
+    .pg-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #111111;
+      padding-bottom: 8px;
+      gap: 12px;
+    }
+    .pg-brand { display: flex; align-items: center; gap: 9px; }
+    .pg-logo {
+      width: 28px; height: 28px; border-radius: 4px; background: #111111; color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 14px; letter-spacing: -0.04em;
+    }
+    .pg-logo span { color: #4ade80; }
+    .pg-title { font-size: 15px; font-weight: 700; color: #111; line-height: 1.15; }
+    .pg-sub { font-size: 10.5px; color: var(--muted); }
+    .pg-right { text-align: right; font-size: 10.5px; color: var(--muted); }
+    .pg-right strong { display: block; color: var(--ink); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; }
+
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px 14px;
+      background: #f9fafb;
+      border: 1px solid var(--line-soft);
+      padding: 7px 10px;
+      border-radius: 3px;
+      font-size: 10px;
+    }
+    .meta-item .lbl { color: var(--muted); display: block; text-transform: uppercase; font-size: 8.5px; letter-spacing: 0.04em; }
+    .meta-item .val { font-weight: 600; color: var(--ink); }
+
+    .kpi-band {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+    .kpi-box {
+      border: 1px solid var(--line-soft);
+      border-top: 2.5px solid #111827;
+      padding: 7px 8px;
+      border-radius: 2px;
+      background: #fff;
+    }
+    .kpi-box.accent { border-top-color: #15803d; background: #f0fdf4; }
+    .kpi-box .k-lbl { font-size: 8.5px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    .kpi-box .k-val { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; color: #111; }
+    .kpi-box .k-sub { font-size: 9px; color: var(--muted); margin-top: 1px; }
+
+    .two-col { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 14px; align-items: start; }
+    .sec-bar {
+      background: #1f2937;
+      color: #fff;
+      font-weight: 700;
+      font-size: 9.5px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      margin-bottom: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line-soft);
+      padding: 3.2px 6px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #f3f4f6;
+      font-weight: 700;
+      color: #374151;
+      font-size: 8.8px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      border-bottom: 1px solid var(--line);
+    }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    tr.sub-row td { font-weight: 700; background: #f9fafb; border-top: 1px solid #9ca3af; border-bottom: 1.5px solid #374151; }
+    tr.hi-row td { font-weight: 700; background: #ecfdf5; color: #14532d; }
+    tr.muted-row td { color: var(--muted); font-style: italic; }
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+      border: 1px solid rgba(0,0,0,0.18);
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .badge-ok { background: #dcfce7; color: #14532d; }
+    .badge-warn { background: #fee2e2; color: #991b1b; }
+    .badge-muted { background: #f3f4f6; color: #4b5563; }
+
+    .chart-box {
+      border: 1px solid var(--line-soft);
+      padding: 8px 10px;
+      border-radius: 3px;
+      background: #fff;
+    }
+    .chart-title { font-size: 9.5px; font-weight: 700; color: #1f2937; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .pg-ftr {
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid var(--line-soft);
+      display: flex;
+      justify-content: space-between;
+      font-size: 8.5px;
+      color: var(--muted);
+    }
+    .empty-note { padding: 14px; color: var(--muted); font-style: italic; border: 1px dashed var(--line); border-radius: 3px; text-align: center; }
+    .neg { color: var(--bad); }
+    .pos { color: var(--accent); }
+
+    @media print {
+      @page { size: A4 landscape; margin: 9mm 10mm; }
+      body { background: #fff; font-size: 9.5px; }
+      .toolbar { display: none !important; }
+      .pack-wrap { max-width: none; margin: 0; padding: 0; gap: 0; }
+      .page {
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 2mm 1mm;
+        min-height: auto;
+        page-break-after: always;
+        break-after: page;
+      }
+      .page:last-of-type { page-break-after: auto; break-after: auto; }
+      .page.hidden { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="tb-brand">
+      <div class="tb-mark"><span>x</span>F</div>
+      <span>Board Report Pack</span>
+      <span id="tb-proj" style="font-weight:400;color:#9ca3af;font-size:11px;">Loading snapshot...</span>
+    </div>
+    <div class="tb-toggles">
+      <label><input type="checkbox" id="chk-pg-exec" checked /> Executive Summary</label>
+      <label><input type="checkbox" id="chk-pg-var" checked /> Variance &amp; Stages</label>
+      <label><input type="checkbox" id="chk-pg-loans" checked /> Loans &amp; Sensitivity</label>
+    </div>
+    <div class="tb-actions">
+      <button id="btn-print" class="tb-btn tb-btn-primary" type="button">Print / Save PDF</button>
+      <button id="btn-close" class="tb-btn" type="button">Close</button>
+    </div>
+  </div>
+
+  <main id="pack-wrap" class="pack-wrap">
+    <div id="loading-msg" class="empty-note">Preparing live feasibility snapshot from Excel...</div>
+
+    <!-- PAGE 1: EXECUTIVE SUMMARY -->
+    <section id="pg-exec" class="page hidden">
+      <div class="pg-hdr">
+        <div class="pg-brand">
+          <div class="pg-logo"><span>x</span>F</div>
+          <div>
+            <div class="pg-title" id="exec-title">Project Overview</div>
+            <div class="pg-sub" id="exec-sub">Residential Land Subdivision</div>
+          </div>
+        </div>
+        <div class="pg-right">
+          <strong>Executive Summary</strong>
+          <span id="exec-meta-right">Board Report Pack</span>
+        </div>
+      </div>
+
+      <div id="exec-meta-strip" class="meta-strip"></div>
+      <div id="exec-kpi-band" class="kpi-band"></div>
+
+      <div class="two-col">
+        <div>
+          <div class="sec-bar">Revenue &amp; Development Costs (AUD, Ex GST Basis)</div>
+          <table id="tbl-exec-pl"></table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="chart-box">
+            <div class="chart-title">Peak Funding &amp; Capital Exposure ($M)</div>
+            <div id="svg-peak-chart"></div>
+          </div>
+          <div>
+            <div class="sec-bar">Institutional Return Metrics</div>
+            <table id="tbl-exec-inst"></table>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-ftr">
+        <span id="ftr-left-1">xFEASO v45  |  Board Report Pack</span>
+        <span>Page 1</span>
+      </div>
+    </section>
+
+    <!-- PAGE 2: FORECAST VARIATION / COST REPORT & STAGE SUMMARY -->
+    <section id="pg-var" class="page hidden">
+      <div class="pg-hdr">
+        <div class="pg-brand">
+          <div class="pg-logo"><span>x</span>F</div>
+          <div>
+            <div class="pg-title" id="var-title">Project Overview</div>
+            <div class="pg-sub">Cost Control, Variance &amp; Stage Contribution</div>
+          </div>
+        </div>
+        <div class="pg-right">
+          <strong>Variance &amp; Stage Summary</strong>
+          <span id="var-recon-wrap"></span>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-bar">Stage Economics &amp; Reconciliation</div>
+        <div id="stage-table-wrap"></div>
+      </div>
+
+      <div>
+        <div class="sec-bar">Cost Report / Variance to Original Budget</div>
+        <div id="var-table-wrap"></div>
+      </div>
+
+      <div class="pg-ftr">
+        <span id="ftr-left-2">xFEASO v45  |  Board Report Pack</span>
+        <span>Page 2</span>
+      </div>
+    </section>
+
+    <!-- PAGE 3: LOAN FACILITIES & SENSITIVITY -->
+    <section id="pg-loans" class="page hidden">
+      <div class="pg-hdr">
+        <div class="pg-brand">
+          <div class="pg-logo"><span>x</span>F</div>
+          <div>
+            <div class="pg-title" id="ln-title">Project Overview</div>
+            <div class="pg-sub">Debt Stack (Colour-Matched to Loans Tab) &amp; Key Risk Sensitivities</div>
+          </div>
+        </div>
+        <div class="pg-right">
+          <strong>Loans &amp; Sensitivity</strong>
+          <span id="ln-meta-right"></span>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-bar">Active Debt Facilities</div>
+        <div id="loans-table-wrap"></div>
+      </div>
+
+      <div>
+        <div class="sec-bar">Two-Way Sensitivity Matrix — Development Margin (%)</div>
+        <div id="sens-table-wrap"></div>
+      </div>
+
+      <div class="pg-ftr">
+        <span id="ftr-left-3">xFEASO v45  |  Board Report Pack</span>
+        <span>Page 3</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="report.js?v=0.31"></script>
+</body>
+</html>
