@@ -1,5 +1,5 @@
 /* ============================================================================
- * xFEASO — Pop-Up Preferences Dialog Controller (v0.32)
+ * xFEASO - Pop-Up Preferences Dialog Controller (v0.33)
  * Communicates with parent taskpane (app.js) via Office.context.ui.messageParent.
  * ============================================================================ */
 
@@ -8,7 +8,17 @@ const $ = (id) => document.getElementById(id);
 let curSnap = null;
 let curTab = "model";
 let sfScope = "both";
-const TABS = ["model", "loans", "gst", "scenarios", "links", "io"];
+let curLogoDataUrl = "";
+const TABS = ["model", "loans", "gst", "scenarios", "links", "branding", "io"];
+
+const DEFAULT_BRANDING = {
+  companyName: "xFEASO",
+  preparedByDefault: "",
+  accentHex: "#15803D",
+  disclaimer: "",
+  logoDataUrl: "",
+  pages: { pgExec: true, pgStage: true, pgVar: true, pgLoans: true, pgSens: true, pgScen: true },
+};
 
 function sendParent(payload) {
   try { Office.context.ui.messageParent(JSON.stringify(payload)); } catch (_) {}
@@ -22,7 +32,7 @@ function setDlgStatus(msg, kind = "") {
 }
 
 function switchTab(tab) {
-  const mapOld = { land: "gst", sync: "io", logos: "model" };
+  const mapOld = { land: "gst", sync: "io", logos: "branding", report: "branding" };
   const target = mapOld[tab] || tab;
   curTab = TABS.includes(target) ? target : "model";
   for (const t of TABS) {
@@ -56,7 +66,73 @@ function fmtCurr(v) {
 
 function fmtPct(v) {
   const n = Number(v);
-  return Number.isFinite(n) ? `${(n * 100).toFixed(1)}%` : "—";
+  return Number.isFinite(n) ? `${(n * 100).toFixed(1)}%` : "-";
+}
+
+function loadBrandingLocal() {
+  try {
+    const raw = localStorage.getItem("xfeaso_report_branding");
+    if (!raw) return DEFAULT_BRANDING;
+    const p = JSON.parse(raw);
+    return { ...DEFAULT_BRANDING, ...p, pages: { ...DEFAULT_BRANDING.pages, ...(p.pages || {}) } };
+  } catch (_) {
+    return DEFAULT_BRANDING;
+  }
+}
+
+function renderBrandingUI(brand) {
+  const b = brand || loadBrandingLocal();
+  $("dlg-br-company").value = b.companyName || "xFEASO";
+  $("dlg-br-prep").value = b.preparedByDefault || "";
+  $("dlg-br-disc").value = b.disclaimer || "";
+  const hex = /^#[0-9a-f]{6}$/i.test(b.accentHex || "") ? b.accentHex.toUpperCase() : "#15803D";
+  $("dlg-br-hex").value = hex;
+  document.querySelectorAll(".color-chip").forEach((ch) => {
+    ch.classList.toggle("active", String(ch.dataset.brColor || "").toUpperCase() === hex);
+  });
+  curLogoDataUrl = b.logoDataUrl || "";
+  const prev = $("dlg-br-logo-prev");
+  if (curLogoDataUrl) { prev.src = curLogoDataUrl; prev.classList.remove("hidden"); }
+  else { prev.removeAttribute("src"); prev.classList.add("hidden"); }
+
+  const p = b.pages || DEFAULT_BRANDING.pages;
+  $("dlg-bp-exec").checked = p.pgExec !== false;
+  $("dlg-bp-stage").checked = p.pgStage !== false;
+  $("dlg-bp-var").checked = p.pgVar !== false;
+  $("dlg-bp-loans").checked = p.pgLoans !== false;
+  $("dlg-bp-sens").checked = p.pgSens !== false;
+  $("dlg-bp-scen").checked = p.pgScen !== false;
+}
+
+function readBrandingForm() {
+  const hexRaw = String($("dlg-br-hex").value || "").trim();
+  const accentHex = /^#[0-9a-f]{6}$/i.test(hexRaw) ? hexRaw.toUpperCase() : "#15803D";
+  return {
+    companyName: String($("dlg-br-company").value || "").trim() || "xFEASO",
+    preparedByDefault: String($("dlg-br-prep").value || "").trim(),
+    disclaimer: String($("dlg-br-disc").value || "").trim(),
+    accentHex,
+    logoDataUrl: curLogoDataUrl || "",
+    pages: {
+      pgExec: Boolean($("dlg-bp-exec").checked),
+      pgStage: Boolean($("dlg-bp-stage").checked),
+      pgVar: Boolean($("dlg-bp-var").checked),
+      pgLoans: Boolean($("dlg-bp-loans").checked),
+      pgSens: Boolean($("dlg-bp-sens").checked),
+      pgScen: Boolean($("dlg-bp-scen").checked),
+    },
+  };
+}
+
+function renderHouseDefaultsMeta() {
+  try {
+    const raw = localStorage.getItem("xfeaso_house_defaults");
+    if (!raw) { $("dlg-hd-meta").textContent = "Not saved"; return; }
+    const d = JSON.parse(raw);
+    $("dlg-hd-meta").textContent = d && d.savedAt ? `Saved ${d.savedAt}` : "Saved";
+  } catch (_) {
+    $("dlg-hd-meta").textContent = "Not saved";
+  }
 }
 
 function renderScenarios(snaps, baseId) {
@@ -97,9 +173,9 @@ function applySnapshot(s) {
   if (!s) return;
   curSnap = s;
   if (s.initialTab) switchTab(s.initialTab);
-  $("dlg-tpl-ver").textContent = s.templateLabel || "v46";
-  $("dlg-diag-tpl").textContent = s.templateLabel || "v46";
-  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.32";
+  $("dlg-tpl-ver").textContent = s.templateLabel || "v47";
+  $("dlg-diag-tpl").textContent = s.templateLabel || "v47";
+  $("dlg-proj-sub").textContent = s.projectTitle || "xFEASO v0.33";
   $("dlg-diag-net").textContent = `${navigator.onLine ? "Online" : "Offline"} · ${s.swCached ? "SW Cached" : "Live"}`;
 
   // Tab 1: Model & Modules
@@ -108,6 +184,12 @@ function applySnapshot(s) {
   $("dlg-auto-horiz").checked = s.autoExpandHorizon !== false;
   setActiveSeg("dlg-mode-feas", "dlg-mode-live", String(s.projectMode || "").toUpperCase() !== "LIVE");
   setActiveSeg("dlg-jv-hide", "dlg-jv-show", !s.jvVisible);
+  const mv = s.moduleVis || {};
+  setActiveSeg("dlg-mod-lots-hide", "dlg-mod-lots-show", mv.Lots === false);
+  setActiveSeg("dlg-mod-sf-hide", "dlg-mod-sf-show", mv["Standard Fees"] === false);
+  setActiveSeg("dlg-mod-sens-hide", "dlg-mod-sens-show", mv.Sensitivity === false);
+  setActiveSeg("dlg-mod-gantt-hide", "dlg-mod-gantt-show", mv.Gantt === false);
+
   const isEscComplex = String(s.escMode || "Simple").toLowerCase() === "complex";
   setActiveSeg("dlg-esc-simple", "dlg-esc-complex", !isEscComplex);
   $("dlg-copy-esc-mat").classList.toggle("hidden", !isEscComplex);
@@ -131,6 +213,10 @@ function applySnapshot(s) {
   setActiveSeg("dlg-finovr-off", "dlg-finovr-on", String(s.finOverride || "N").toUpperCase() !== "Y");
 
   // Tab 3: Land & GST
+  if (s.state && [...$("dlg-state").options].some((o) => o.value === s.state)) $("dlg-state").value = s.state;
+  if (s.gstTreat && [...$("dlg-gst-treat-sel").options].some((o) => o.value === s.gstTreat)) $("dlg-gst-treat-sel").value = s.gstTreat;
+  $("dlg-gst-rate").textContent = s.gstRateText || "10.0%";
+
   const isLandComplex = String(s.landMode || "Simple").toLowerCase() === "complex";
   setActiveSeg("dlg-land-simple", "dlg-land-complex", !isLandComplex);
   $("dlg-land-complex-opts").classList.toggle("hidden", !isLandComplex);
@@ -168,8 +254,6 @@ function applySnapshot(s) {
       gList.appendChild(row);
     }
   }
-  $("dlg-gst-treat").textContent = s.gstTreat || "—";
-  $("dlg-gst-rate").textContent = s.gstRateText || "10.0%";
 
   if (s.contMethod && [...$("dlg-cont-meth").options].some((o) => o.value === s.contMethod)) $("dlg-cont-meth").value = s.contMethod;
   $("dlg-cont-cats-wrap").classList.toggle("hidden", String(s.contMethod || "") !== "Custom category mix");
@@ -187,12 +271,20 @@ function applySnapshot(s) {
   $("dlg-comm-split-wrap").classList.toggle("hidden", ca !== "Split");
   if (Number.isFinite(Number(s.resiCommPrePct))) $("dlg-comm-pre-pct").value = (Number(s.resiCommPrePct) * 100).toFixed(0);
 
-  // Tab 4: Scenarios & Snapshots
+  // Tab 4: Scenarios & Goal Seek
   renderScenarios(s.scenarios, s.baselineSnapId);
+  if (s.goalSeekPreviewText) {
+    $("dlg-gs-result-txt").textContent = s.goalSeekPreviewText;
+    $("dlg-gs-result-box").classList.remove("hidden");
+  } else {
+    $("dlg-gs-result-box").classList.add("hidden");
+  }
 
   // Tab 5: Links
   setActiveSeg("dlg-tie-off", "dlg-tie-on", !s.tieToLots);
 
+  // Tab 6 & 7 local states
+  renderHouseDefaultsMeta();
   if (s.status) setDlgStatus(s.status, s.statusKind || "");
 }
 
@@ -215,6 +307,15 @@ function wireDialogUI() {
   $("dlg-mode-live").addEventListener("click", () => sendParent({ type: "action", cmd: "projectMode", val: "LIVE" }));
   $("dlg-jv-hide").addEventListener("click", () => sendParent({ type: "action", cmd: "setJvVisible", val: false }));
   $("dlg-jv-show").addEventListener("click", () => sendParent({ type: "action", cmd: "setJvVisible", val: true }));
+  const bindMod = (hId, sId, sheet) => {
+    $(hId).addEventListener("click", () => sendParent({ type: "action", cmd: "setSheetVisible", sheet, val: false }));
+    $(sId).addEventListener("click", () => sendParent({ type: "action", cmd: "setSheetVisible", sheet, val: true }));
+  };
+  bindMod("dlg-mod-lots-hide", "dlg-mod-lots-show", "Lots");
+  bindMod("dlg-mod-sf-hide", "dlg-mod-sf-show", "Standard Fees");
+  bindMod("dlg-mod-sens-hide", "dlg-mod-sens-show", "Sensitivity");
+  bindMod("dlg-mod-gantt-hide", "dlg-mod-gantt-show", "Gantt");
+
   $("dlg-esc-simple").addEventListener("click", () => sendParent({ type: "action", cmd: "escMode", val: "Simple" }));
   $("dlg-esc-complex").addEventListener("click", () => sendParent({ type: "action", cmd: "escMode", val: "Complex" }));
   $("dlg-copy-esc-mat").addEventListener("click", () => sendParent({ type: "action", cmd: "copyEscMatrix" }));
@@ -247,6 +348,8 @@ function wireDialogUI() {
   $("dlg-finovr-on").addEventListener("click", () => sendParent({ type: "action", cmd: "loanSettings", patch: { finOverride: "Y" } }));
 
   // Tab 3: Land & GST
+  $("dlg-state").addEventListener("change", () => sendParent({ type: "action", cmd: "setState", val: $("dlg-state").value }));
+  $("dlg-gst-treat-sel").addEventListener("change", () => sendParent({ type: "action", cmd: "setGstTreat", val: $("dlg-gst-treat-sel").value }));
   $("dlg-land-simple").addEventListener("click", () => sendParent({ type: "action", cmd: "landMode", val: "Simple" }));
   $("dlg-land-complex").addEventListener("click", () => sendParent({ type: "action", cmd: "landMode", val: "Complex" }));
   $("dlg-lp-minus").addEventListener("click", () => { $("dlg-lp-cnt").value = String(Math.max(1, Math.min(8, (parseInt($("dlg-lp-cnt").value, 10) || 2) - 1))); });
@@ -280,7 +383,15 @@ function wireDialogUI() {
   $("dlg-comm-split").addEventListener("click", () => { $("dlg-comm-split-wrap").classList.remove("hidden"); sendParent({ type: "action", cmd: "resiCommAt", val: "Split" }); });
   $("dlg-apply-comm-split").addEventListener("click", () => { const p = parseFloat($("dlg-comm-pre-pct").value); if (Number.isFinite(p) && p >= 0 && p <= 100) sendParent({ type: "action", cmd: "resiCommPrePct", val: p / 100 }); });
 
-  // Tab 4: Scenarios & Snapshots
+  // Tab 4: Scenarios & Goal Seek
+  $("dlg-gs-solve").addEventListener("click", () => {
+    const tgt = parseFloat($("dlg-gs-target").value);
+    if (!Number.isFinite(tgt)) { setDlgStatus("Enter a valid numeric Goal Seek target.", "err"); return; }
+    setDlgStatus("Running Goal Seek preview...");
+    sendParent({ type: "action", cmd: "goalSeekPreview", variable: $("dlg-gs-var").value, metric: $("dlg-gs-metric").value, rawTgt: tgt });
+  });
+  $("dlg-gs-apply").addEventListener("click", () => sendParent({ type: "action", cmd: "goalSeekApply" }));
+  $("dlg-gs-discard").addEventListener("click", () => sendParent({ type: "action", cmd: "goalSeekDiscard" }));
   $("dlg-snap-save").addEventListener("click", () => {
     const name = String($("dlg-snap-name").value || "").trim();
     const notes = String($("dlg-snap-notes").value || "").trim();
@@ -320,13 +431,71 @@ function wireDialogUI() {
   $("dlg-tie-off").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: false }));
   $("dlg-tie-on").addEventListener("click", () => sendParent({ type: "action", cmd: "tieLots", val: true }));
 
-  // Tab 6: Import / Export & Tools
+  // Tab 6: Board Report & Branding
+  renderBrandingUI(loadBrandingLocal());
+  document.querySelectorAll(".color-chip").forEach((ch) => {
+    ch.addEventListener("click", () => {
+      const c = String(ch.dataset.brColor || "#15803D").toUpperCase();
+      $("dlg-br-hex").value = c;
+      document.querySelectorAll(".color-chip").forEach((x) => x.classList.toggle("active", x === ch));
+    });
+  });
+  $("dlg-br-logo-file").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 200 * 1024) { setDlgStatus("Logo must be smaller than 200 KB.", "err"); e.target.value = ""; return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      curLogoDataUrl = String(reader.result || "");
+      const prev = $("dlg-br-logo-prev");
+      prev.src = curLogoDataUrl;
+      prev.classList.remove("hidden");
+      setDlgStatus("Logo loaded. Click Save Branding.", "ok");
+    };
+    reader.readAsDataURL(file);
+  });
+  $("dlg-br-logo-clear").addEventListener("click", () => {
+    curLogoDataUrl = "";
+    $("dlg-br-logo-file").value = "";
+    const prev = $("dlg-br-logo-prev");
+    prev.removeAttribute("src");
+    prev.classList.add("hidden");
+    setDlgStatus("Logo cleared. Click Save Branding.");
+  });
+  $("dlg-br-save").addEventListener("click", () => {
+    const b = readBrandingForm();
+    try { localStorage.setItem("xfeaso_report_branding", JSON.stringify(b)); } catch (_) {}
+    setDlgStatus("Board Report branding saved.", "ok");
+  });
+  $("dlg-br-reset").addEventListener("click", () => {
+    try { localStorage.removeItem("xfeaso_report_branding"); } catch (_) {}
+    renderBrandingUI(DEFAULT_BRANDING);
+    setDlgStatus("Reset branding to xFEASO defaults.", "ok");
+  });
+  $("dlg-open-report").addEventListener("click", () => {
+    const b = readBrandingForm();
+    try { localStorage.setItem("xfeaso_report_branding", JSON.stringify(b)); } catch (_) {}
+    sendParent({ type: "action", cmd: "openBoardReport" });
+  });
+
+  // Tab 7: Import / Export & Defaults
   $("dlg-io-export").addEventListener("click", () => sendParent({ type: "action", cmd: "exportDeal" }));
   $("dlg-io-import").addEventListener("click", () => sendParent({ type: "action", cmd: "openImport" }));
   $("dlg-io-ai-prompt").addEventListener("click", () => sendParent({ type: "action", cmd: "copyAiPrompt" }));
+  $("dlg-hd-save").addEventListener("click", () => {
+    sendParent({ type: "action", cmd: "saveHouseDefaults" });
+    setTimeout(renderHouseDefaultsMeta, 250);
+  });
+  $("dlg-hd-apply").addEventListener("click", () => sendParent({ type: "action", cmd: "applyHouseDefaults" }));
+  $("dlg-hd-clear").addEventListener("click", () => {
+    try { localStorage.removeItem("xfeaso_house_defaults"); } catch (_) {}
+    renderHouseDefaultsMeta();
+    setDlgStatus("Cleared saved house defaults.");
+  });
   $("dlg-reload-sidebar").addEventListener("click", () => sendParent({ type: "action", cmd: "reloadSidebar" }));
   $("dlg-sync-layout").addEventListener("click", () => sendParent({ type: "action", cmd: "syncLayout" }));
   $("dlg-relink-parcels").addEventListener("click", () => sendParent({ type: "action", cmd: "relinkParcels" }));
+  renderHouseDefaultsMeta();
 }
 
 Office.onReady(() => {

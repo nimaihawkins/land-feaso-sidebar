@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>xFEASO — Glass Box Sidebar</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.32" />
+  <link rel="stylesheet" href="styles.css?v=0.33" />
 </head>
 <body>
   <div class="app">
@@ -26,7 +26,7 @@
         <div class="brand-text">
           <div class="brand-title">
             <span class="brand-wordmark">xFEASO</span>
-            <span id="tpl-ver" class="ver-tag">v46</span>
+            <span id="tpl-ver" class="ver-tag">v47</span>
             <span id="active-tab-pill" class="tab-pill">Setup</span>
           </div>
           <div id="project-subtitle" class="brand-sub">Connecting to workbook...</div>
@@ -79,7 +79,7 @@
         <div class="dz-sub">Drop a <code>.json</code> deal file here or click to browse</div>
       </div>
       <button id="btn-copy-ai-prompt" class="btn btn-secondary btn-sm" type="button">
-        Copy AI Import Prompt (Schema v1.14)
+        Copy AI Import Prompt (Schema v1.15)
       </button>
     </section>
 
@@ -129,100 +129,6 @@
         <button id="btn-lot-del-confirm" class="btn btn-danger btn-sm" type="button">Delete Lot Rows</button>
         <button id="btn-lot-del-cancel" class="btn btn-ghost btn-sm" type="button">Cancel &amp; Revert</button>
       </div>
-    </div>
-
-    <!-- SETTINGS VIEW (toggled via gear icon or Cost Line Manager shortcut) -->
-    <div id="settings-view" class="view-stack hidden">
-      <div class="settings-hdr">
-        <button id="btn-settings-back" class="btn btn-ghost btn-sm btn-back" type="button">&larr; Back</button>
-        <span class="section-label">MODEL SETTINGS</span>
-      </div>
-
-      <section class="card">
-        <div class="card-hdr">
-          <span class="section-label">MODEL PREFERENCES</span>
-          <span class="meta-text">Global</span>
-        </div>
-
-        <div class="inline-stages">
-          <span class="stepper-lbl">Horizon (yrs, 1&ndash;20)</span>
-          <div class="stepper-btns">
-            <button id="btn-hy-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
-            <input id="in-hy-cnt" type="number" min="1" max="20" step="1" value="10" class="stepper-input mono" aria-label="Horizon Years" />
-            <button id="btn-hy-plus" class="btn btn-ghost btn-xs" type="button">+</button>
-          </div>
-          <button id="btn-apply-hy" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
-        </div>
-        <div class="field">
-          <span class="field-lbl">Delivery Tracking (Actuals &amp; Cost Report)</span>
-          <div class="seg">
-            <button id="btn-mode-feas" class="seg-btn" type="button">Hidden</button>
-            <button id="btn-mode-live" class="seg-btn" type="button">Visible</button>
-          </div>
-        </div>
-
-        <div id="esc-mode-wrap" class="field">
-          <span class="field-lbl">Escalation Mode</span>
-          <div class="seg">
-            <button id="btn-esc-simple" class="seg-btn active" type="button">Simple</button>
-            <button id="btn-esc-complex" class="seg-btn" type="button">Complex (Matrix)</button>
-          </div>
-        </div>
-        <button id="btn-copy-esc-mat" class="btn btn-ghost btn-sm hidden" type="button">
-          Fill Matrix from Simple Rates
-        </button>
-
-        <div id="land-mode-wrap" class="field">
-          <span class="field-lbl">Land Acquisition</span>
-          <div class="seg">
-            <button id="btn-land-simple" class="seg-btn active" type="button">Simple</button>
-            <button id="btn-land-complex" class="seg-btn" type="button">Complex (Parcels)</button>
-          </div>
-        </div>
-
-        <label id="legacy-cont-wrap" class="field hidden">
-          <span class="field-lbl">Contingency Method</span>
-          <select id="sel-cont-meth" class="input">
-            <option value="% of project costs (excl. land)">% of project costs (excl. land)</option>
-            <option value="% of remaining project costs (excl. land)">% of remaining project costs (excl. land)</option>
-            <option value="% of civil &amp; landscaping">% of civil &amp; landscaping</option>
-            <option value="% of remaining civil &amp; landscaping">% of remaining civil &amp; landscaping</option>
-            <option value="Manual">Manual (enter $ in Costs!G65)</option>
-          </select>
-        </label>
-      </section>
-
-      <section class="card">
-        <div class="card-hdr">
-          <span class="section-label">COST ENTRY GST BASIS</span>
-          <span class="meta-text">Estate Master Style</span>
-        </div>
-        <p class="hint-text">Choose whether unit rates in each category are entered <strong>Ex GST</strong> or <strong>Inc GST</strong>. Individual lines use Col <strong>M</strong> (<code>GST Y/N</code>).</p>
-        <div id="gst-pref-legacy-note" class="hint-text hidden">Per-category GST basis requires template <strong>v24+</strong>.</div>
-        <div id="gst-pref-body" class="view-stack">
-          <div id="gst-pref-list" class="gst-pref-list"></div>
-          <div class="row-actions">
-            <button id="btn-gst-all-ex" class="btn btn-ghost btn-sm" type="button">All Ex GST</button>
-            <button id="btn-gst-all-inc" class="btn btn-ghost btn-sm" type="button">All Inc GST</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-hdr">
-          <span class="section-label">ACQUISITION GST</span>
-          <span class="meta-text">Setup</span>
-        </div>
-        <div class="kv-row">
-          <span class="meta-text">Treatment</span>
-          <span id="set-gst-treat" class="mono">&mdash;</span>
-        </div>
-        <div class="kv-row">
-          <span class="meta-text">GST Rate</span>
-          <span id="set-gst-rate" class="mono">10.0%</span>
-        </div>
-        <button id="btn-settings-goto-setup" class="btn btn-ghost btn-sm" type="button">Open Setup Tab &rarr;</button>
-      </section>
     </div>
 
     <!-- MAIN VIEW -->
@@ -334,54 +240,6 @@
             Solve RLV (IRR)
           </button>
         </div>
-        <button id="btn-board-report-setup" class="btn btn-primary btn-sm" type="button">Board Report Pack (PDF)</button>
-        <div class="field">
-          <span class="field-lbl">RLV Target IRR Basis</span>
-          <div class="seg seg-wide">
-            <button id="rlv-irr-proj" class="seg-btn active" type="button">Project IRR</button>
-            <button id="rlv-irr-eq" class="seg-btn" type="button">Equity IRR</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card" id="goal-seek-card">
-        <button id="btn-toggle-gs" class="health-bar" type="button" aria-expanded="false">
-          <div class="health-left"><span class="section-label">GOAL SEEK SOLVER</span></div>
-          <div class="health-right"><span id="gs-chev" class="chev">&#9662;</span></div>
-        </button>
-        <div id="goal-seek-panel" class="view-stack hidden">
-          <label class="field">
-            <span class="field-lbl">Change Input</span>
-            <select id="sel-gs-var" class="input">
-              <option value="land">Land Price (ex GST)</option>
-              <option value="rev">Avg Lot Price (scale all stages)</option>
-              <option value="civil">Civil Costs (scale all lines)</option>
-            </select>
-          </label>
-          <div class="toggle-grid">
-            <label class="field">
-              <span class="field-lbl">Target Metric</span>
-              <select id="sel-gs-metric" class="input">
-                <option value="margin">Dev Margin (%)</option>
-                <option value="proj_irr">Project IRR (%)</option>
-                <option value="eq_irr">Equity IRR (%)</option>
-                <option value="profit">Net Profit ($M)</option>
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-lbl">Target Value</span>
-              <input id="in-gs-target" type="number" step="0.5" value="20" class="input mono" />
-            </label>
-          </div>
-          <button id="btn-gs-solve" class="btn btn-primary btn-sm" type="button">Run Goal Seek (Preview)</button>
-          <div id="gs-result-box" class="confirm-box hidden">
-            <div id="gs-result-txt" class="confirm-text mono"></div>
-            <div class="confirm-actions">
-              <button id="btn-gs-apply" class="btn btn-primary btn-sm" type="button">Apply</button>
-              <button id="btn-gs-discard" class="btn btn-ghost btn-sm" type="button">Discard</button>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section class="card" id="stage-mgr-card">
@@ -475,17 +333,6 @@
         <button id="btn-apply-cost-lines" class="btn btn-primary btn-sm" type="button">
           Apply Row Counts
         </button>
-        <div id="complex-land-controls" class="view-stack hidden">
-          <div class="inline-stages">
-            <span class="stepper-lbl">Parcels (1&ndash;8)</span>
-            <div class="stepper-btns">
-              <button id="btn-lp-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
-              <input id="in-lp-cnt" type="number" min="1" max="8" step="1" class="stepper-input mono" aria-label="No. of Land Parcels" />
-              <button id="btn-lp-plus" class="btn btn-ghost btn-xs" type="button">+</button>
-            </div>
-            <button id="btn-apply-lp" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
-          </div>
-        </div>
         <div id="cust-sec-wrap" class="view-stack hidden">
           <div class="card-hdr" style="margin-top:6px;">
             <span class="section-label">CUSTOM COST SECTIONS</span>
@@ -498,24 +345,6 @@
           </div>
         </div>
       </section>
-
-      <section class="card">
-        <div class="card-hdr">
-          <span class="section-label">LINKS &amp; TEMPLATES</span>
-          <span class="meta-text">Green = Linked</span>
-        </div>
-        <div class="row-actions">
-          <button id="btn-open-links-settings" class="btn btn-secondary btn-sm" type="button">Links &amp; GST &#9881;</button>
-          <button id="btn-timing-costs" class="btn btn-ghost btn-sm" type="button">Link Timing (CP)</button>
-        </div>
-        <div id="confirm-timing-costs" class="confirm-box hidden">
-          <div class="confirm-text">Replace Start/Span on active Prof, Civil, Statutory &amp; Revenue rows with live Critical Path links?</div>
-          <div class="confirm-actions">
-            <button id="btn-timing-costs-yes" class="btn btn-primary btn-sm" type="button">Yes, Link Timing</button>
-            <button id="btn-timing-costs-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
-          </div>
-        </div>
-      </section>
     </div>
 
     <!-- CONTEXT: STANDARD FEES -->
@@ -523,26 +352,9 @@
       <section class="card">
         <div class="card-hdr">
           <span class="section-label">STANDARD FEES LINKER</span>
-          <span class="meta-text">Costs</span>
+          <button id="btn-sf-open-settings" class="link-btn" type="button">Scope &#9881;</button>
         </div>
-        <p class="hint-text">Copies GL &amp; Description as text and links Qty, Rate, S-Curve &amp; Escalate as live <strong>mint-green</strong> formulas.</p>
-        <div class="field">
-          <span class="field-lbl">Sync Scope</span>
-          <div class="seg seg-3">
-            <button id="btn-sf-scope-g" class="seg-btn" type="button">Global</button>
-            <button id="btn-sf-scope-s" class="seg-btn" type="button">Stages</button>
-            <button id="btn-sf-scope-both" class="seg-btn active" type="button">Both</button>
-          </div>
-        </div>
-        <div class="chk-grid">
-          <label class="chk-item"><input id="chk-sf-prof" type="checkbox" checked /> Prof</label>
-          <label class="chk-item"><input id="chk-sf-civil" type="checkbox" checked /> Civil</label>
-          <label class="chk-item"><input id="chk-sf-stat" type="checkbox" checked /> Stat</label>
-          <label class="chk-item"><input id="chk-sf-mkt" type="checkbox" checked /> Mkt</label>
-          <label class="chk-item"><input id="chk-sf-hold" type="checkbox" checked /> Hold</label>
-          <label class="chk-item"><input id="chk-sf-bond" type="checkbox" checked /> Bonds</label>
-        </div>
-        <label class="chk-item"><input id="chk-sf-rows" type="checkbox" checked /> Match Costs row counts to Standard Fees</label>
+        <p class="hint-text">Pushes active Standard Fees rows to <strong>Costs</strong> as live mint-green links (configure categories &amp; scope in Settings &rarr; Templates &amp; Links).</p>
         <button id="btn-sf-link" class="btn btn-primary btn-sm" type="button">Link Standard Fees &rarr; Costs</button>
       </section>
     </div>
@@ -625,17 +437,18 @@
     <div id="ctx-revenue" class="ctx-panel hidden">
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">LOT TABLE LINK</span>
-          <span id="tie-lots-meta" class="meta-text">Manual</span>
+          <span class="section-label">SUPERLOTS &amp; LOT COPY</span>
+          <button id="btn-rev-open-settings" class="link-btn" type="button">Links &#9881;</button>
         </div>
-        <div class="field">
-          <span class="field-lbl">Tie Revenue to Lot Table (Live Formulas)</span>
-          <div class="seg">
-            <button id="btn-tie-off" class="seg-btn active" type="button">Off (Manual)</button>
-            <button id="btn-tie-on" class="seg-btn" type="button">On (Live Sync)</button>
+        <div class="inline-stages">
+          <span class="stepper-lbl">Superlots (0&ndash;50)</span>
+          <div class="stepper-btns">
+            <button id="btn-sup-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
+            <input id="in-sup-cnt" type="number" min="0" max="50" step="1" class="stepper-input mono" aria-label="No. of Superlots" />
+            <button id="btn-sup-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
+          <button id="btn-apply-sup" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
         </div>
-        <p id="tie-lots-hint" class="hint-text">When <strong>On</strong>, Lots, Avg Size &amp; Avg Price stay permanently live-linked (mint green) to the Lots tab.</p>
         <button id="btn-pop-rev-lots" class="btn btn-secondary btn-sm" type="button">
           One-Off Copy from Lots
         </button>
@@ -643,21 +456,18 @@
 
       <section class="card">
         <div class="card-hdr">
-          <span class="section-label">SUPERLOTS &amp; TIMING</span>
-          <span class="meta-text">Revenue</span>
+          <span class="section-label">BATCH PRICE ADJUST</span>
+          <span class="meta-text">Active Stages</span>
         </div>
-        <div class="stepper">
-          <span class="stepper-lbl">No. of Superlots (0&ndash;50)</span>
-          <div class="stepper-btns">
-            <button id="btn-sup-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
-            <input id="in-sup-cnt" type="number" min="0" max="50" step="1" class="stepper-input mono" aria-label="No. of Superlots" />
-            <button id="btn-sup-plus" class="btn btn-ghost btn-xs" type="button">+</button>
-          </div>
+        <div class="inline-stages">
+          <span class="stepper-lbl">Scale Avg Prices (%)</span>
+          <input id="in-rev-adj-pct" type="number" step="0.5" value="2.5" class="stepper-input mono" style="width:60px;" aria-label="Price adjust percent" />
+          <button id="btn-rev-adj-apply" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
         </div>
-        <button id="btn-apply-sup" class="btn btn-primary btn-sm" type="button">Apply Superlots</button>
-        <button id="btn-timing-rev" class="btn btn-ghost btn-sm" type="button">
-          Link Revenue Timing to Critical Path
-        </button>
+        <div class="row-actions">
+          <button id="btn-rev-adj-dn" class="btn btn-ghost btn-sm" type="button">&minus;2.5%</button>
+          <button id="btn-rev-adj-up" class="btn btn-ghost btn-sm" type="button">+2.5%</button>
+        </div>
       </section>
     </div>
 
@@ -666,17 +476,38 @@
       <section class="card">
         <div class="card-hdr">
           <span class="section-label">FACILITY MANAGER</span>
-          <span class="meta-text">Loans</span>
+          <button id="btn-ln-open-settings" class="link-btn" type="button">Funding &#9881;</button>
         </div>
-        <div class="stepper">
-          <span class="stepper-lbl">No. of Debt Facilities (0&ndash;20)</span>
+        <div class="inline-stages">
+          <span class="stepper-lbl">Facilities (0&ndash;20)</span>
           <div class="stepper-btns">
             <button id="btn-ln-minus" class="btn btn-ghost btn-xs" type="button">&minus;</button>
             <input id="in-ln-cnt" type="number" min="0" max="20" step="1" class="stepper-input mono" aria-label="No. of Debt Facilities" />
             <button id="btn-ln-plus" class="btn btn-ghost btn-xs" type="button">+</button>
           </div>
+          <button id="btn-apply-ln" class="btn btn-primary btn-sm btn-fit" type="button">Apply</button>
         </div>
-        <button id="btn-apply-ln" class="btn btn-primary btn-sm" type="button">Apply Facilities</button>
+        <label class="field">
+          <span class="field-lbl">Selected Facility</span>
+          <select id="sel-active-loan" class="input"></select>
+        </label>
+        <div class="row-actions">
+          <button id="btn-ln-up" class="btn btn-secondary btn-sm" type="button">&uarr; Move Up</button>
+          <button id="btn-ln-down" class="btn btn-secondary btn-sm" type="button">&darr; Move Down</button>
+        </div>
+        <div class="row-actions">
+          <button id="btn-ln-clone" class="btn btn-ghost btn-sm" type="button">+ Clone</button>
+          <button id="btn-ln-clear" class="btn btn-ghost btn-sm btn-danger-ghost" type="button">&times; Clear</button>
+        </div>
+        <button id="btn-ln-autobuild" class="btn btn-secondary btn-sm" type="button">Auto-Build 1 Loan per Stage</button>
+        <div id="confirm-ln-autobuild" class="warn-box hidden">
+          <div class="warn-title">Replace Existing Facilities?</div>
+          <div class="confirm-text">Rebuilds Loans as 1 Land Facility (50% LVR) + 1 Construction Loan per active stage (75% LCR / 65% LVR).</div>
+          <div class="confirm-actions">
+            <button id="btn-ln-autobuild-yes" class="btn btn-danger btn-sm" type="button">Build Stack</button>
+            <button id="btn-ln-autobuild-no" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -905,7 +736,7 @@
     </div>
 
     <footer class="ftr">
-      <span id="footer-ver">xFEASO v0.32</span>
+      <span id="footer-ver">xFEASO v0.33</span>
       <span>&middot;</span>
       <button id="btn-refresh" class="ftr-link" type="button" title="Refresh KPIs &amp; Checks">&#8635; Refresh</button>
       <span>&middot;</span>
@@ -915,6 +746,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=0.32"></script>
+  <script src="app.js?v=0.33"></script>
 </body>
 </html>

@@ -6,9 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>xFEASO — Preferences</title>
+  <title>xFEASO - Preferences</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=0.32" />
+  <link rel="stylesheet" href="styles.css?v=0.33" />
   <style>
     body { margin: 0; background: var(--bg); color: var(--ink); }
     .dlg-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
@@ -24,7 +24,7 @@
     }
     .dlg-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
     .dlg-nav {
-      width: 196px; flex-shrink: 0; background: var(--surface);
+      width: 204px; flex-shrink: 0; background: var(--surface);
       border-right: 1px solid var(--line); padding: 10px 8px;
       display: flex; flex-direction: column; gap: 4px;
     }
@@ -53,6 +53,15 @@
     .snap-card-notes { font-size: 11px; color: var(--muted); font-style: italic; }
     .snap-card-kpis { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 10.5px; }
     .snap-card-acts { display: flex; gap: 6px; margin-top: 2px; }
+    .swatch-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .color-chip {
+      width: 22px; height: 22px; border-radius: 4px; border: 2px solid transparent; cursor: pointer;
+    }
+    .color-chip.active { border-color: #111; box-shadow: 0 0 0 1px #fff inset; }
+    .logo-preview {
+      max-height: 36px; max-width: 140px; object-fit: contain;
+      border: 1px solid var(--line); border-radius: 4px; padding: 3px; background: #fff;
+    }
     .dlg-ftr {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding: 8px 14px; background: var(--surface); border-top: 1px solid var(--line);
@@ -76,8 +85,8 @@
           </svg>
         </div>
         <div>
-          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v46</span></div>
-          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.32</div>
+          <div class="dlg-brand-heading">xFEASO PREFERENCES <span id="dlg-tpl-ver" class="ver-tag">v47</span></div>
+          <div id="dlg-proj-sub" class="brand-sub">xFEASO v0.33</div>
         </div>
       </div>
       <button id="btn-dlg-close" class="btn btn-ghost btn-sm btn-fit" type="button">Done</button>
@@ -88,9 +97,10 @@
         <button id="tab-btn-model" class="dlg-nav-btn active" data-tab="model" type="button">1. Model &amp; Modules</button>
         <button id="tab-btn-loans" class="dlg-nav-btn" data-tab="loans" type="button">2. Loans &amp; Funding</button>
         <button id="tab-btn-gst" class="dlg-nav-btn" data-tab="gst" type="button">3. Land &amp; GST</button>
-        <button id="tab-btn-scenarios" class="dlg-nav-btn" data-tab="scenarios" type="button">4. Scenarios &amp; Snapshots</button>
+        <button id="tab-btn-scenarios" class="dlg-nav-btn" data-tab="scenarios" type="button">4. Scenarios &amp; Goal Seek</button>
         <button id="tab-btn-links" class="dlg-nav-btn" data-tab="links" type="button">5. Templates &amp; Links</button>
-        <button id="tab-btn-io" class="dlg-nav-btn" data-tab="io" type="button">6. Import / Export &amp; Tools</button>
+        <button id="tab-btn-branding" class="dlg-nav-btn" data-tab="branding" type="button">6. Board Report &amp; Branding</button>
+        <button id="tab-btn-io" class="dlg-nav-btn" data-tab="io" type="button">7. Import / Export &amp; Defaults</button>
       </nav>
 
       <main class="dlg-main">
@@ -125,6 +135,34 @@
                 <div class="seg seg-wide">
                   <button id="dlg-jv-hide" class="seg-btn active" type="button">Hidden</button>
                   <button id="dlg-jv-show" class="seg-btn" type="button">Visible</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-lbl">Lots Schedule Tab</span>
+                <div class="seg seg-wide">
+                  <button id="dlg-mod-lots-hide" class="seg-btn" type="button">Hidden</button>
+                  <button id="dlg-mod-lots-show" class="seg-btn active" type="button">Visible</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-lbl">Standard Fees Tab</span>
+                <div class="seg seg-wide">
+                  <button id="dlg-mod-sf-hide" class="seg-btn" type="button">Hidden</button>
+                  <button id="dlg-mod-sf-show" class="seg-btn active" type="button">Visible</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-lbl">Sensitivity Tab</span>
+                <div class="seg seg-wide">
+                  <button id="dlg-mod-sens-hide" class="seg-btn" type="button">Hidden</button>
+                  <button id="dlg-mod-sens-show" class="seg-btn active" type="button">Visible</button>
+                </div>
+              </div>
+              <div class="field">
+                <span class="field-lbl">Gantt Chart Tab</span>
+                <div class="seg seg-wide">
+                  <button id="dlg-mod-gantt-hide" class="seg-btn" type="button">Hidden</button>
+                  <button id="dlg-mod-gantt-show" class="seg-btn active" type="button">Visible</button>
                 </div>
               </div>
             </div>
@@ -252,6 +290,37 @@
         <div id="tab-gst" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
+              <span class="section-label">STATE &amp; ACQUISITION GST SCHEME</span>
+              <span class="meta-text">Setup!C7, C22</span>
+            </div>
+            <div class="toggle-grid">
+              <label class="field">
+                <span class="field-lbl">State / Territory</span>
+                <select id="dlg-state" class="input">
+                  <option value="QLD">QLD</option>
+                  <option value="NSW">NSW</option>
+                  <option value="VIC">VIC</option>
+                  <option value="WA">WA</option>
+                  <option value="SA">SA</option>
+                  <option value="TAS">TAS</option>
+                  <option value="ACT">ACT</option>
+                  <option value="NT">NT</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-lbl">Acquisition GST Treatment</span>
+                <select id="dlg-gst-treat-sel" class="input">
+                  <option value="Taxable Supply (Full GST)">Taxable Supply (Full GST)</option>
+                  <option value="Margin Scheme">Margin Scheme</option>
+                  <option value="GST-Free (Going Concern / Farmland)">GST-Free (Going Concern / Farmland)</option>
+                </select>
+              </label>
+            </div>
+            <div class="kv-row"><span class="meta-text">GST Rate</span><span id="dlg-gst-rate" class="mono">10.0%</span></div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
               <span class="section-label">MULTI-PARCEL LAND ACQUISITION</span>
               <span class="meta-text">Costs &amp; Revenue</span>
             </div>
@@ -293,8 +362,6 @@
               <button id="dlg-gst-all-ex" class="btn btn-ghost btn-sm" type="button">All Ex GST</button>
               <button id="dlg-gst-all-inc" class="btn btn-ghost btn-sm" type="button">All Inc GST</button>
             </div>
-            <div class="kv-row" style="margin-top:4px;"><span class="meta-text">Acquisition GST Treatment</span><span id="dlg-gst-treat" class="mono">&mdash;</span></div>
-            <div class="kv-row"><span class="meta-text">GST Rate</span><span id="dlg-gst-rate" class="mono">10.0%</span></div>
           </section>
 
           <section class="card">
@@ -341,8 +408,46 @@
           </section>
         </div>
 
-        <!-- TAB 4: SCENARIOS & SNAPSHOTS -->
+        <!-- TAB 4: SCENARIOS & GOAL SEEK -->
         <div id="tab-scenarios" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">GOAL SEEK SOLVER</span>
+              <span class="meta-text">Preview &rarr; Apply</span>
+            </div>
+            <label class="field">
+              <span class="field-lbl">Change Input</span>
+              <select id="dlg-gs-var" class="input">
+                <option value="land">Land Price (ex GST)</option>
+                <option value="rev">Avg Lot Price (scale all stages)</option>
+                <option value="civil">Civil Costs (scale all lines)</option>
+              </select>
+            </label>
+            <div class="toggle-grid">
+              <label class="field">
+                <span class="field-lbl">Target Metric</span>
+                <select id="dlg-gs-metric" class="input">
+                  <option value="margin">Dev Margin (%)</option>
+                  <option value="proj_irr">Project IRR (%)</option>
+                  <option value="eq_irr">Equity IRR (%)</option>
+                  <option value="profit">Net Profit ($M)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-lbl">Target Value</span>
+                <input id="dlg-gs-target" type="number" step="0.5" value="20" class="input mono" />
+              </label>
+            </div>
+            <button id="dlg-gs-solve" class="btn btn-primary btn-sm btn-action" type="button">Run Goal Seek (Preview)</button>
+            <div id="dlg-gs-result-box" class="confirm-box hidden">
+              <div id="dlg-gs-result-txt" class="confirm-text mono"></div>
+              <div class="confirm-actions">
+                <button id="dlg-gs-apply" class="btn btn-primary btn-sm" type="button">Apply Solution</button>
+                <button id="dlg-gs-discard" class="btn btn-ghost btn-sm" type="button">Discard</button>
+              </div>
+            </div>
+          </section>
+
           <section class="card">
             <div class="card-hdr">
               <span class="section-label">SAVE NEW SCENARIO SNAPSHOT</span>
@@ -415,18 +520,93 @@
           </section>
         </div>
 
-        <!-- TAB 6: IMPORT / EXPORT & TOOLS -->
+        <!-- TAB 6: BOARD REPORT & BRANDING -->
+        <div id="tab-branding" class="dlg-tab hidden">
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">WHITE-LABEL BRANDING</span>
+              <span class="meta-text">Stored locally</span>
+            </div>
+            <div class="toggle-grid">
+              <label class="field">
+                <span class="field-lbl">Company / Firm Name</span>
+                <input id="dlg-br-company" type="text" class="input" maxlength="60" placeholder="e.g. Acme Developments" />
+              </label>
+              <label class="field">
+                <span class="field-lbl">Prepared By (Default)</span>
+                <input id="dlg-br-prep" type="text" class="input" maxlength="60" placeholder="e.g. Development Team" />
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-lbl">Footer Disclaimer</span>
+              <input id="dlg-br-disc" type="text" class="input" maxlength="140" placeholder="e.g. Confidential - Draft Feasibility Only" />
+            </label>
+            <div class="field">
+              <span class="field-lbl">Accent Colour</span>
+              <div class="swatch-row">
+                <button type="button" class="color-chip" data-br-color="#15803D" style="background:#15803D;" title="Forest Green"></button>
+                <button type="button" class="color-chip" data-br-color="#111827" style="background:#111827;" title="Charcoal"></button>
+                <button type="button" class="color-chip" data-br-color="#1E3A8A" style="background:#1E3A8A;" title="Navy"></button>
+                <button type="button" class="color-chip" data-br-color="#334155" style="background:#334155;" title="Slate"></button>
+                <input id="dlg-br-hex" type="text" class="input mono" maxlength="7" value="#15803D" style="width:86px;" aria-label="Accent hex colour" />
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-lbl">Custom Logo (PNG / JPG / SVG, &lt; 200 KB)</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input id="dlg-br-logo-file" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="font-size:11px;max-width:210px;" />
+                <button id="dlg-br-logo-clear" class="btn btn-ghost btn-sm btn-fit" type="button">Clear Logo</button>
+                <img id="dlg-br-logo-prev" class="logo-preview hidden" alt="Logo preview" />
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">BOARD PACK SECTIONS</span>
+              <span class="meta-text">PDF Pages</span>
+            </div>
+            <div class="chk-grid" style="grid-template-columns: 1fr 1fr;">
+              <label class="chk-item"><input id="dlg-bp-exec" type="checkbox" checked /> Executive Summary</label>
+              <label class="chk-item"><input id="dlg-bp-stage" type="checkbox" checked /> Stage Summary</label>
+              <label class="chk-item"><input id="dlg-bp-var" type="checkbox" checked /> Cost Variance</label>
+              <label class="chk-item"><input id="dlg-bp-loans" type="checkbox" checked /> Debt Facilities</label>
+              <label class="chk-item"><input id="dlg-bp-sens" type="checkbox" checked /> Sensitivity Matrix</label>
+              <label class="chk-item"><input id="dlg-bp-scen" type="checkbox" checked /> Scenario Comparison</label>
+            </div>
+            <div class="row-actions">
+              <button id="dlg-br-save" class="btn btn-primary btn-sm" type="button">Save Branding</button>
+              <button id="dlg-br-reset" class="btn btn-ghost btn-sm" type="button">Reset Default</button>
+            </div>
+            <button id="dlg-open-report" class="btn btn-secondary btn-sm btn-action" type="button">Open Board Report Pack (PDF)</button>
+          </section>
+        </div>
+
+        <!-- TAB 7: IMPORT / EXPORT & DEFAULTS -->
         <div id="tab-io" class="dlg-tab hidden">
           <section class="card">
             <div class="card-hdr">
-              <span class="section-label">DEAL JSON (SCHEMA v1.14)</span>
+              <span class="section-label">DEAL JSON (SCHEMA v1.15)</span>
               <span class="meta-text">Portable</span>
             </div>
             <div class="row-actions">
               <button id="dlg-io-export" class="btn btn-primary btn-sm" type="button">Export Deal JSON...</button>
               <button id="dlg-io-import" class="btn btn-secondary btn-sm" type="button">Import Deal JSON...</button>
             </div>
-            <button id="dlg-io-ai-prompt" class="btn btn-ghost btn-sm btn-action" type="button">Copy AI Import Prompt (Schema v1.14)</button>
+            <button id="dlg-io-ai-prompt" class="btn btn-ghost btn-sm btn-action" type="button">Copy AI Import Prompt (Schema v1.15)</button>
+          </section>
+
+          <section class="card">
+            <div class="card-hdr">
+              <span class="section-label">MY HOUSE DEFAULTS</span>
+              <span id="dlg-hd-meta" class="meta-text">Not saved</span>
+            </div>
+            <p class="hint-text">Save your firm's preferred GST basis, contingency %, commission timing, return hurdles, and loan cost scope locally to reuse on new deals.</p>
+            <div class="row-actions">
+              <button id="dlg-hd-save" class="btn btn-primary btn-sm" type="button">Save Current as Defaults</button>
+              <button id="dlg-hd-apply" class="btn btn-secondary btn-sm" type="button">Apply Defaults</button>
+            </div>
+            <button id="dlg-hd-clear" class="btn btn-ghost btn-sm btn-danger-ghost btn-action" type="button">Clear Saved Defaults</button>
           </section>
 
           <section class="card">
@@ -449,7 +629,7 @@
               <button id="dlg-reload-sidebar" class="btn btn-secondary btn-sm" type="button">Reload Sidebar</button>
               <a class="btn btn-ghost btn-sm" href="support.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">Get Support &rarr;</a>
             </div>
-            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.32</span></div>
+            <div class="kv-row"><span class="meta-text">Sidebar Version</span><span class="mono">v0.33</span></div>
             <div class="kv-row"><span class="meta-text">Template Detected</span><span id="dlg-diag-tpl" class="mono">&mdash;</span></div>
             <div class="kv-row"><span class="meta-text">Network / Cache</span><span id="dlg-diag-net" class="mono">&mdash;</span></div>
           </section>
@@ -463,6 +643,6 @@
     </footer>
   </div>
 
-  <script src="settings.js?v=0.32"></script>
+  <script src="settings.js?v=0.33"></script>
 </body>
 </html>

@@ -7,6 +7,34 @@ const LOAN_HEX = [
   "#334155","#047857","#86198F","#9A3412","#3730A3"
 ];
 
+const DEFAULT_BRANDING = {
+  companyName: "xFEASO",
+  preparedByDefault: "",
+  accentHex: "#15803D",
+  disclaimer: "",
+  logoDataUrl: "",
+  pages: { pgExec: true, pgStage: true, pgVar: true, pgLoans: true, pgSens: true, pgScen: true }
+};
+
+function loadBranding() {
+  try {
+    const raw = localStorage.getItem("xfeaso_report_branding");
+    if (!raw) return DEFAULT_BRANDING;
+    const p = JSON.parse(raw);
+    return {
+      ...DEFAULT_BRANDING,
+      ...p,
+      pages: { ...DEFAULT_BRANDING.pages, ...(p.pages || {}) }
+    };
+  } catch (_) {
+    return DEFAULT_BRANDING;
+  }
+}
+
+function defaultLogoSvg() {
+  return `<svg class="pg-logo-svg" viewBox="0 0 32 32" width="30" height="30" xmlns="http://www.w3.org/2000/svg"><rect width="32" height="32" rx="4.5" fill="#111111"/><text x="16" y="22.1" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="-0.4"><tspan fill="#4ade80" font-size="17.8">x</tspan><tspan fill="#ffffff">F</tspan></text></svg>`;
+}
+
 function $(id) { return document.getElementById(id); }
 
 function esc(s) {
@@ -70,28 +98,70 @@ function buildPeakBarSvg(items) {
   return svg;
 }
 
+function applyBrandingUI(brand) {
+  const accent = /^#[0-9a-f]{6}$/i.test(brand.accentHex || "") ? brand.accentHex : "#15803D";
+  document.documentElement.style.setProperty("--accent", accent);
+  const styleId = "xfeaso-brand-override";
+  let stEl = document.getElementById(styleId);
+  if (!stEl) { stEl = document.createElement("style"); stEl.id = styleId; document.head.appendChild(stEl); }
+  stEl.textContent = `.kpi-box.accent { border-top-color: ${accent} !important; } .sec-bar { border-left: 3px solid ${accent}; }`;
+
+  const logoHtml = brand.logoDataUrl
+    ? `<img src="${brand.logoDataUrl}" alt="Logo" style="max-height:30px;max-width:96px;object-fit:contain;display:block;" />`
+    : defaultLogoSvg();
+  document.querySelectorAll(".js-brand-logo").forEach((el) => { el.innerHTML = logoHtml; });
+  document.querySelectorAll(".js-disclaimer").forEach((el) => { el.textContent = brand.disclaimer || ""; });
+
+  const pgs = brand.pages || DEFAULT_BRANDING.pages;
+  $("chk-pg-exec").checked = pgs.pgExec !== false;
+  $("chk-pg-stage").checked = pgs.pgStage !== false;
+  $("chk-pg-var").checked = pgs.pgVar !== false;
+  $("chk-pg-loans").checked = pgs.pgLoans !== false;
+  $("chk-pg-sens").checked = pgs.pgSens !== false;
+  $("chk-pg-scen").checked = pgs.pgScen !== false;
+  syncPageVisibility();
+}
+
+function syncPageVisibility() {
+  const showExec = Boolean($("chk-pg-exec")?.checked);
+  const showStage = Boolean($("chk-pg-stage")?.checked);
+  const showVar = Boolean($("chk-pg-var")?.checked);
+  const showLoans = Boolean($("chk-pg-loans")?.checked);
+  const showSens = Boolean($("chk-pg-sens")?.checked);
+  const showScen = Boolean($("chk-pg-scen")?.checked);
+
+  $("pg-exec")?.classList.toggle("hidden", !showExec);
+  $("sec-stage-wrap")?.classList.toggle("hidden", !showStage);
+  $("sec-var-wrap")?.classList.toggle("hidden", !showVar);
+  $("pg-var")?.classList.toggle("hidden", !showStage && !showVar);
+  $("sec-loans-wrap")?.classList.toggle("hidden", !showLoans);
+  $("sec-sens-wrap")?.classList.toggle("hidden", !showSens);
+  $("sec-scen-wrap")?.classList.toggle("hidden", !showScen);
+  $("pg-loans")?.classList.toggle("hidden", !showLoans && !showSens && !showScen);
+}
+
 function renderReport(snap) {
+  const brand = snap.branding ? { ...DEFAULT_BRANDING, ...snap.branding, pages: { ...DEFAULT_BRANDING.pages, ...(snap.branding.pages || {}) } } : loadBranding();
   $("loading-msg").classList.add("hidden");
-  $("pg-exec").classList.remove("hidden");
-  $("pg-var").classList.remove("hidden");
-  $("pg-loans").classList.remove("hidden");
 
   const m = snap.meta || {};
   const k = snap.kpis || {};
-  const ver = m.template || "v46";
+  const ver = m.template || "v47";
+  const firm = brand.companyName || "xFEASO";
   const proj = m.projectName || "Untitled Project";
   const subtitle = m.location || "Residential Land Subdivision";
+  const prep = m.preparedBy || brand.preparedByDefault || "";
   const printed = new Date().toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" });
 
   $("tb-proj").textContent = `— ${proj}`;
   $("exec-title").textContent = proj;
   $("exec-sub").textContent = subtitle;
-  $("exec-meta-right").textContent = `${m.preparedBy ? m.preparedBy + "  |  " : ""}Printed ${printed}`;
+  $("exec-meta-right").textContent = `${prep ? prep + "  |  " : ""}Printed ${printed}`;
   $("var-title").textContent = proj;
   $("ln-title").textContent = proj;
-  $("ftr-left-1").textContent = `xFEASO ${ver}  |  ${proj}  |  Board Report Pack`;
-  $("ftr-left-2").textContent = `xFEASO ${ver}  |  ${proj}  |  Variance & Stage Summary`;
-  $("ftr-left-3").textContent = `xFEASO ${ver}  |  ${proj}  |  Loans & Sensitivity`;
+  $("ftr-left-1").textContent = `${firm}  |  xFEASO ${ver}  |  ${proj}`;
+  $("ftr-left-2").textContent = `${firm}  |  Variance & Stage Summary`;
+  $("ftr-left-3").textContent = `${firm}  |  Loans, Sensitivity & Scenarios`;
 
   // Meta strip
   const metaItems = [
@@ -104,7 +174,7 @@ function renderReport(snap) {
     `<div class="meta-item"><span class="lbl">${esc(l)}</span><span class="val">${esc(v)}</span></div>`
   ).join("");
 
-  // KPI band (never pass raw HTML entity string through esc())
+  // KPI band
   const perLotTxt = (val) => (k.lots > 0 && Number.isFinite(Number(val))) ? `${fmtMoney(val / k.lots)}/lot` : "—";
   const kpiCards = [
     ["Gross Revenue", fmtM(k.grossRev), perLotTxt(k.grossRev), false],
@@ -171,7 +241,7 @@ function renderReport(snap) {
     $("var-table-wrap").innerHTML = `<div class="empty-note">Enable Delivery Tracking &amp; lock an Original Budget on the Cost Report tab to populate live variances.</div>`;
   }
 
-  // Page 3: Loans (exact 20-colour palette match!)
+  // Page 3: Loans (exact 20-colour palette match)
   const lnRows = snap.loans || [];
   $("ln-meta-right").textContent = `${lnRows.length} active facilit${lnRows.length === 1 ? "y" : "ies"}`;
   if (lnRows.length) {
@@ -198,22 +268,25 @@ function renderReport(snap) {
   } else {
     $("sens-table-wrap").innerHTML = `<div class="empty-note">Sensitivity matrix unavailable.</div>`;
   }
+
+  // Page 3: Scenario Comparison
+  const scens = Array.isArray(snap.scenarios) ? snap.scenarios : [];
+  if (scens.length) {
+    const baseId = snap.baselineSnapId || "";
+    const liveRow = `<tr class="hi-row"><td><strong>Current Live Model</strong></td><td>Live workbook</td><td class="num">${fmtMoney(k.netProfit)}</td><td class="num">${fmtPct(k.devMargin, 1)}</td><td class="num">${fmtPct(k.projIrr, 1)}</td><td class="num">${fmtPct(k.eqIrr, 1)}</td></tr>`;
+    const sRows = scens.map((s) => `<tr><td><strong>${esc(s.name || s.label || "Snapshot")}</strong>${s.id === baseId ? ' <span class="badge badge-ok">BASE</span>' : ""}</td><td>${esc(s.notes || s.ts || "—")}</td><td class="num">${fmtMoney(s.profit)}</td><td class="num">${fmtPct(s.margin, 1)}</td><td class="num">${fmtPct(s.projIrr, 1)}</td><td class="num">${fmtPct(s.irr, 1)}</td></tr>`).join("");
+    $("scen-table-wrap").innerHTML = `<table><thead><tr><th>Scenario</th><th>Notes / Timestamp</th><th class="num">Net Profit</th><th class="num">Dev Margin</th><th class="num">Proj IRR</th><th class="num">Eq IRR</th></tr></thead><tbody>${liveRow}${sRows}</tbody></table>`;
+  } else {
+    $("scen-table-wrap").innerHTML = `<div class="empty-note">No saved scenario snapshots yet. Save scenarios in Settings &rarr; Scenarios &amp; Goal Seek.</div>`;
+  }
+
+  applyBrandingUI(brand);
 }
 
 function wireControls() {
-  const map = [
-    ["chk-pg-exec", "pg-exec"],
-    ["chk-pg-var", "pg-var"],
-    ["chk-pg-loans", "pg-loans"]
-  ];
-  map.forEach(([chkId, pgId]) => {
-    const chk = $(chkId);
-    const pg = $(pgId);
-    if (!chk || !pg) return;
-    chk.addEventListener("change", () => {
-      pg.classList.toggle("hidden", !chk.checked);
-    });
-  });
+  for (const id of ["chk-pg-exec", "chk-pg-stage", "chk-pg-var", "chk-pg-loans", "chk-pg-sens", "chk-pg-scen"]) {
+    $(id)?.addEventListener("change", syncPageVisibility);
+  }
   $("btn-print").addEventListener("click", () => window.print());
   $("btn-close").addEventListener("click", () => {
     try { Office.context.ui.messageParent(JSON.stringify({ type: "report:close" })); } catch (_) { window.close(); }

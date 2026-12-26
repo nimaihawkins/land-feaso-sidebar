@@ -226,9 +226,12 @@
       <span id="tb-proj" style="font-weight:400;color:#9ca3af;font-size:11px;">Loading snapshot...</span>
     </div>
     <div class="tb-toggles">
-      <label><input type="checkbox" id="chk-pg-exec" checked /> Executive Summary</label>
-      <label><input type="checkbox" id="chk-pg-var" checked /> Variance &amp; Stages</label>
-      <label><input type="checkbox" id="chk-pg-loans" checked /> Loans &amp; Sensitivity</label>
+      <label><input type="checkbox" id="chk-pg-exec" checked /> Exec Summary</label>
+      <label><input type="checkbox" id="chk-pg-stage" checked /> Stages</label>
+      <label><input type="checkbox" id="chk-pg-var" checked /> Variance</label>
+      <label><input type="checkbox" id="chk-pg-loans" checked /> Loans</label>
+      <label><input type="checkbox" id="chk-pg-sens" checked /> Sensitivity</label>
+      <label><input type="checkbox" id="chk-pg-scen" checked /> Scenarios</label>
     </div>
     <div class="tb-actions">
       <button id="btn-print" class="tb-btn tb-btn-primary" type="button">Print / Save PDF</button>
@@ -243,12 +246,7 @@
     <section id="pg-exec" class="page hidden">
       <div class="pg-hdr">
         <div class="pg-brand">
-          <svg class="pg-logo-svg" viewBox="0 0 32 32" width="30" height="30" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="4.5" fill="#111111"/>
-            <text x="16" y="22.1" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="-0.4">
-              <tspan fill="#4ade80" font-size="17.8">x</tspan><tspan fill="#ffffff">F</tspan>
-            </text>
-          </svg>
+          <span class="js-brand-logo"></span>
           <div>
             <div class="pg-title" id="exec-title">Project Overview</div>
             <div class="pg-sub" id="exec-sub">Residential Land Subdivision</div>
@@ -281,7 +279,8 @@
       </div>
 
       <div class="pg-ftr">
-        <span id="ftr-left-1">xFEASO v46  |  Board Report Pack</span>
+        <span id="ftr-left-1">xFEASO v47  |  Board Report Pack</span>
+        <span class="js-disclaimer"></span>
         <span>Page 1</span>
       </div>
     </section>
@@ -290,12 +289,7 @@
     <section id="pg-var" class="page hidden">
       <div class="pg-hdr">
         <div class="pg-brand">
-          <svg class="pg-logo-svg" viewBox="0 0 32 32" width="30" height="30" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="4.5" fill="#111111"/>
-            <text x="16" y="22.1" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="-0.4">
-              <tspan fill="#4ade80" font-size="17.8">x</tspan><tspan fill="#ffffff">F</tspan>
-            </text>
-          </svg>
+          <span class="js-brand-logo"></span>
           <div>
             <div class="pg-title" id="var-title">Project Overview</div>
             <div class="pg-sub">Cost Control, Variance &amp; Stage Contribution</div>
@@ -307,18 +301,19 @@
         </div>
       </div>
 
-      <div>
+      <div id="sec-stage-wrap">
         <div class="sec-bar">Stage Economics &amp; Reconciliation</div>
         <div id="stage-table-wrap"></div>
       </div>
 
-      <div>
+      <div id="sec-var-wrap">
         <div class="sec-bar">Cost Report / Variance to Original Budget</div>
         <div id="var-table-wrap"></div>
       </div>
 
       <div class="pg-ftr">
-        <span id="ftr-left-2">xFEASO v46  |  Board Report Pack</span>
+        <span id="ftr-left-2">xFEASO v47  |  Board Report Pack</span>
+        <span class="js-disclaimer"></span>
         <span>Page 2</span>
       </div>
     </section>
@@ -327,12 +322,7 @@
     <section id="pg-loans" class="page hidden">
       <div class="pg-hdr">
         <div class="pg-brand">
-          <svg class="pg-logo-svg" viewBox="0 0 32 32" width="30" height="30" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="4.5" fill="#111111"/>
-            <text x="16" y="22.1" text-anchor="middle" font-family="Bahnschrift, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="-0.4">
-              <tspan fill="#4ade80" font-size="17.8">x</tspan><tspan fill="#ffffff">F</tspan>
-            </text>
-          </svg>
+          <span class="js-brand-logo"></span>
           <div>
             <div class="pg-title" id="ln-title">Project Overview</div>
             <div class="pg-sub">Debt Stack (Colour-Matched to Loans Tab) &amp; Key Risk Sensitivities</div>
@@ -344,23 +334,29 @@
         </div>
       </div>
 
-      <div>
+      <div id="sec-loans-wrap">
         <div class="sec-bar">Active Debt Facilities</div>
         <div id="loans-table-wrap"></div>
       </div>
 
-      <div>
+      <div id="sec-sens-wrap">
         <div class="sec-bar">Two-Way Sensitivity Matrix — Development Margin (%)</div>
         <div id="sens-table-wrap"></div>
       </div>
 
+      <div id="sec-scen-wrap" class="hidden">
+        <div class="sec-bar">Scenario Comparison (Saved Snapshots vs Current Live)</div>
+        <div id="scen-table-wrap"></div>
+      </div>
+
       <div class="pg-ftr">
-        <span id="ftr-left-3">xFEASO v46  |  Board Report Pack</span>
+        <span id="ftr-left-3">xFEASO v47  |  Board Report Pack</span>
+        <span class="js-disclaimer"></span>
         <span>Page 3</span>
       </div>
     </section>
   </main>
 
-  <script src="report.js?v=0.32"></script>
+  <script src="report.js?v=0.33"></script>
 </body>
 </html>

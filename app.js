@@ -12,11 +12,23 @@
  * - Scenario Snapshots (up to 4) + Live Mode Actuals/Cost Report/Cashflow panels
  * ============================================================================ */
 
-const SIDEBAR_VERSION = "0.32";
+const SIDEBAR_VERSION = "0.33";
 
 function parseTemplateVersion(rawTag) {
   const m = String(rawTag || "").trim().match(/^v(\d+)$/i);
   return m ? parseInt(m[1], 10) : 0;
+}
+
+function cmpSemVer(a, b) {
+  const pa = String(a || "1.0").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "1.0").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va !== vb) return va < vb ? -1 : 1;
+  }
+  return 0;
 }
 let lastStageMoveUndo = null;
 let snapClearArmed = false;
@@ -50,6 +62,12 @@ let isV43 = true;
 let isV44 = true;
 let isV45 = true;
 let isV46 = true;
+let isV47 = true;
+let currentState = "QLD";
+let currentModuleVis = { Lots: true, "Standard Fees": true, Sensitivity: true, Gantt: true };
+let selectedLoanIdx = 1;
+let cachedLoanList = [];
+let goalSeekPreviewText = "";
 let currentJvVisible = false;
 let currentDebtPreferred = "Y";
 let currentBaseRate = 0.0485;
@@ -302,17 +320,11 @@ async function checkSidebarVersion() {
 }
 
 function wireUI() {
-  $("btn-settings").addEventListener("click", () => {
-    if (settingsOpen && !prefDialog) { setSettingsOpen(false); return; }
-    openPreferencesDialog("model");
-  });
-  $("btn-settings-back").addEventListener("click", () => setSettingsOpen(false));
-  $("btn-open-links-settings").addEventListener("click", () => openPreferencesDialog("links"));
-  $("btn-setup-open-settings").addEventListener("click", () => openPreferencesDialog("model"));
-  $("btn-settings-goto-setup").addEventListener("click", () => {
-    setSettingsOpen(false);
-    jumpToSheet("Setup");
-  });
+  $("btn-settings").addEventListener("click", () => openPreferencesDialog("model"));
+  $("btn-setup-open-settings")?.addEventListener("click", () => openPreferencesDialog("model"));
+  $("btn-sf-open-settings")?.addEventListener("click", () => openPreferencesDialog("links"));
+  $("btn-rev-open-settings")?.addEventListener("click", () => openPreferencesDialog("links"));
+  $("btn-ln-open-settings")?.addEventListener("click", () => openPreferencesDialog("loans"));
   $("btn-top-import").addEventListener("click", () => {
     const m = $("import-modal");
     if (m) m.classList.toggle("hidden");
@@ -322,29 +334,11 @@ function wireUI() {
   });
   $("btn-top-export").addEventListener("click", () => exportDealJSON());
   $("btn-welcome-retry")?.addEventListener("click", () => refreshDashboard());
-  $("gst-pref-list").addEventListener("click", (e) => {
-    const btn = e.target.closest(".seg-btn[data-gst-cat]");
-    if (btn) applyCategoryGstBasis(btn.dataset.gstCat, btn.dataset.gstVal);
-  });
-  $("btn-gst-all-ex").addEventListener("click", () => applyAllGstBasis("Ex GST"));
-  $("btn-gst-all-inc").addEventListener("click", () => applyAllGstBasis("Inc GST"));
 
   $("btn-refresh").addEventListener("click", () => refreshDashboard());
   $("btn-solve-rlv-setup").addEventListener("click", () => solveRLV("margin"));
   $("btn-solve-rlv-irr-setup")?.addEventListener("click", () => solveRLV("irr"));
   $("btn-solve-rlv-def").addEventListener("click", () => solveRLV("margin"));
-  $("rlv-irr-proj")?.addEventListener("click", () => applyRlvIrrBasis("Project IRR"));
-  $("rlv-irr-eq")?.addEventListener("click", () => applyRlvIrrBasis("Equity IRR"));
-  $("btn-toggle-gs")?.addEventListener("click", () => {
-    const p = $("goal-seek-panel");
-    if (!p) return;
-    const open = p.classList.toggle("hidden") === false;
-    $("btn-toggle-gs").setAttribute("aria-expanded", String(open));
-    $("gs-chev")?.classList.toggle("open", open);
-  });
-  $("btn-gs-solve")?.addEventListener("click", () => runGoalSeekPreview());
-  $("btn-gs-apply")?.addEventListener("click", () => applyGoalSeekPending());
-  $("btn-gs-discard")?.addEventListener("click", () => discardGoalSeekPending());
 
   $("health-toggle").addEventListener("click", () => {
     const list = $("health-list");
@@ -439,14 +433,6 @@ function wireUI() {
     $("stg-del-confirm").classList.add("hidden");
   });
 
-  $("btn-hy-minus").addEventListener("click", () => nudgeInput("in-hy-cnt", -1, 1, 20));
-  $("btn-hy-plus").addEventListener("click", () => nudgeInput("in-hy-cnt", +1, 1, 20));
-  $("in-hy-cnt").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") applyHorizon(Math.max(1, Math.min(20, parseInt($("in-hy-cnt").value, 10) || 10)) * 12);
-  });
-  $("btn-apply-hy").addEventListener("click", () => {
-    applyHorizon(Math.max(1, Math.min(20, parseInt($("in-hy-cnt").value, 10) || 10)) * 12);
-  });
   $("btn-copy-ai-prompt").addEventListener("click", () => copyAiImportPrompt());
   $("btn-cmd-k")?.addEventListener("click", () => openCommandPalette());
   $("btn-reconcile-renames")?.addEventListener("click", async () => {
@@ -465,20 +451,6 @@ function wireUI() {
     await transformStages(u.mode);
   });
   wireCommandPalette();
-  $("btn-mode-feas").addEventListener("click", () => applyProjectMode("FEASIBILITY"));
-  $("btn-mode-live").addEventListener("click", () => applyProjectMode("LIVE"));
-  $("btn-esc-simple").addEventListener("click", () => applyEscalationMode("Simple"));
-  $("btn-esc-complex").addEventListener("click", () => applyEscalationMode("Complex"));
-  $("btn-copy-esc-mat").addEventListener("click", () => copySimpleToEscalationMatrix());
-  $("btn-land-simple").addEventListener("click", () => applyLandMode("Simple"));
-  $("btn-land-complex").addEventListener("click", () => applyLandMode("Complex"));
-  $("sel-cont-meth").addEventListener("change", () => applyContingencyMethod($("sel-cont-meth").value));
-
-  // Complex Land Controls (inside Costs panel)
-  $("btn-lp-minus").addEventListener("click", () => { nudgeInput("in-lp-cnt", -1, 1, isV27InlineLand ? 8 : 10); applyLandParcelsCount(); });
-  $("btn-lp-plus").addEventListener("click", () => { nudgeInput("in-lp-cnt", +1, 1, isV27InlineLand ? 8 : 10); applyLandParcelsCount(); });
-  $("in-lp-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applyLandParcelsCount(); });
-  $("btn-apply-lp").addEventListener("click", () => applyLandParcelsCount());
 
   // Costs: Cost Line Manager (exact sheet order, typeable + -/+ + Apply)
   $("sel-cost-sec").addEventListener("change", () => renderCostMgrState());
@@ -526,27 +498,9 @@ function wireUI() {
     $("crow-del-confirm").classList.add("hidden");
   });
 
-  // Costs: Critical Path Timing
-  $("btn-timing-costs").addEventListener("click", () => $("confirm-timing-costs").classList.toggle("hidden"));
-  $("btn-timing-costs-no").addEventListener("click", () => $("confirm-timing-costs").classList.add("hidden"));
-  $("btn-timing-costs-yes").addEventListener("click", () => {
-    $("confirm-timing-costs").classList.add("hidden");
-    linkTimingFromCriticalPath("all");
-  });
-
-  // Standard Fees Tab
-  const setSfScope = (sc) => {
-    selectedSfScope = sc;
-    $("btn-sf-scope-g").classList.toggle("active", sc === "global");
-    $("btn-sf-scope-s").classList.toggle("active", sc === "stages");
-    $("btn-sf-scope-both").classList.toggle("active", sc === "both");
-  };
-  $("btn-sf-scope-g").addEventListener("click", () => setSfScope("global"));
-  $("btn-sf-scope-s").addEventListener("click", () => setSfScope("stages"));
-  $("btn-sf-scope-both").addEventListener("click", () => setSfScope("both"));
-  $("btn-sf-link").addEventListener("click", () => {
-    const cats = ["prof", "civil", "stat", "mkt", "hold", "bond"].filter((k) => $(`chk-sf-${k}`).checked);
-    linkStandardFeesToCosts({ scope: selectedSfScope, categories: cats, syncRowCounts: $("chk-sf-rows").checked });
+  // Standard Fees Tab (configure scope in Settings -> Templates & Links)
+  $("btn-sf-link")?.addEventListener("click", () => {
+    linkStandardFeesToCosts({ scope: selectedSfScope || "both", categories: ["prof", "civil", "stat", "mkt", "hold", "bond"], syncRowCounts: true });
   });
 
   // Critical Path Tab
@@ -574,16 +528,30 @@ function wireUI() {
   $("btn-sup-plus").addEventListener("click", () => { nudgeInput("in-sup-cnt", +1, 0, 50); applySuperlots($("in-sup-cnt").value); });
   $("in-sup-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applySuperlots($("in-sup-cnt").value); });
   $("btn-apply-sup").addEventListener("click", () => applySuperlots($("in-sup-cnt").value));
-  $("btn-tie-off").addEventListener("click", () => setTieRevenueToLots(false));
-  $("btn-tie-on").addEventListener("click", () => setTieRevenueToLots(true));
   $("btn-pop-rev-lots").addEventListener("click", () => populateRevenueFromLots());
-  $("btn-timing-rev").addEventListener("click", () => linkTimingFromCriticalPath("revenue"));
+  $("btn-rev-adj-apply")?.addEventListener("click", () => batchAdjustRevenuePrices(parseFloat($("in-rev-adj-pct")?.value)));
+  $("btn-rev-adj-dn")?.addEventListener("click", () => batchAdjustRevenuePrices(-2.5));
+  $("btn-rev-adj-up")?.addEventListener("click", () => batchAdjustRevenuePrices(2.5));
 
   // Loans Tab
   $("btn-ln-minus").addEventListener("click", () => { nudgeInput("in-ln-cnt", -1, 0, 20); applyLoans($("in-ln-cnt").value); });
   $("btn-ln-plus").addEventListener("click", () => { nudgeInput("in-ln-cnt", +1, 0, 20); applyLoans($("in-ln-cnt").value); });
   $("in-ln-cnt").addEventListener("keydown", (e) => { if (e.key === "Enter") applyLoans($("in-ln-cnt").value); });
   $("btn-apply-ln").addEventListener("click", () => applyLoans($("in-ln-cnt").value));
+  $("sel-active-loan")?.addEventListener("change", () => {
+    const v = parseInt($("sel-active-loan").value, 10);
+    if (Number.isFinite(v) && v >= 1) selectedLoanIdx = v;
+  });
+  $("btn-ln-up")?.addEventListener("click", () => moveLoanRow(-1));
+  $("btn-ln-down")?.addEventListener("click", () => moveLoanRow(1));
+  $("btn-ln-clone")?.addEventListener("click", () => cloneSelectedLoan());
+  $("btn-ln-clear")?.addEventListener("click", () => clearSelectedLoan());
+  $("btn-ln-autobuild")?.addEventListener("click", () => $("confirm-ln-autobuild")?.classList.toggle("hidden"));
+  $("btn-ln-autobuild-no")?.addEventListener("click", () => $("confirm-ln-autobuild")?.classList.add("hidden"));
+  $("btn-ln-autobuild-yes")?.addEventListener("click", () => {
+    $("confirm-ln-autobuild")?.classList.add("hidden");
+    autoBuildStageLoans();
+  });
 
   // Lots Tab (Row-8 Filter Reset + Incremental Setup Sync + Populate Lots from Revenue)
   $("btn-reset-lots-filter").addEventListener("click", () => resetLotsRow8Filters());
@@ -654,7 +622,6 @@ function wireUI() {
   // Default Panel & Board Report Pack PDF
   $("btn-open-prefs-def").addEventListener("click", () => openPreferencesDialog("model"));
   $("btn-goto-setup").addEventListener("click", () => jumpToSheet("Setup"));
-  $("btn-board-report-setup")?.addEventListener("click", () => openBoardReportDialog());
   $("btn-board-report-def")?.addEventListener("click", () => openBoardReportDialog());
 }
 
@@ -994,8 +961,8 @@ function normGstFlag(val, fallback = "Y") {
 
 function shiftRevColIdx(ci, srcVer, dstV31, dstV39) {
   let c = ci;
-  const srcV31 = srcVer >= 1.4;
-  const srcV39 = srcVer >= 1.9;
+  const srcV31 = cmpSemVer(srcVer, "1.4") >= 0;
+  const srcV39 = cmpSemVer(srcVer, "1.9") >= 0;
   // Forward shifts (older schema -> newer template)
   if (!srcV31 && dstV31 && c >= 16) c += 1;
   if (!srcV39 && dstV39 && c >= 8) c += 1;
@@ -1007,7 +974,7 @@ function shiftRevColIdx(ci, srcVer, dstV31, dstV39) {
 
 function shiftRevFormula(val, isOnRevSheet, srcVer, dstV31, dstV39) {
   if (typeof val !== "string" || !val.startsWith("=")) return val;
-  if ((srcVer >= 1.9) === Boolean(dstV39) && (srcVer >= 1.4) === Boolean(dstV31)) return val;
+  if ((cmpSemVer(srcVer, "1.9") >= 0) === Boolean(dstV39) && (cmpSemVer(srcVer, "1.4") >= 0) === Boolean(dstV31)) return val;
   const parts = val.split(/("[^"]*")/);
   const rx = /(?:'[^']+'|[A-Za-z_][A-Za-z0-9_.]*)!\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?|(?<![A-Za-z0-9_!'$])(\$?)([A-Z]{1,3})(\$?\d+)(?![A-Za-z0-9_!(])/g;
   for (let i = 0; i < parts.length; i += 2) {
@@ -1101,11 +1068,15 @@ function buildSettingsSnapshot(initialTab = null) {
     parcels: cachedParcelsSnapshot,
     gstCategories,
     isV24CostGST,
+    state: currentState,
     gstTreat: currentGstTreat,
     gstRateText: fmtPercent(currentGstRate),
     tieToLots: isRevenueTiedToLots,
     isV46,
+    isV47,
     jvVisible: currentJvVisible,
+    moduleVis: currentModuleVis,
+    goalSeekPreviewText,
     nLoans: currentNLoans,
     debtPreferred: currentDebtPreferred,
     baseRate: currentBaseRate,
@@ -1137,6 +1108,18 @@ async function handleDialogAction(msg) {
       break;
     case "projectMode": await applyProjectMode(msg.val); break;
     case "setJvVisible": await applyJvVisibility(Boolean(msg.val)); break;
+    case "setSheetVisible": await applyModuleSheetVisibility(msg.sheet, Boolean(msg.val)); break;
+    case "setState": await applySetupState(msg.val); break;
+    case "setGstTreat": await applySetupGstTreat(msg.val); break;
+    case "goalSeekPreview": await runGoalSeekPreview(msg.variable, msg.metric, msg.rawTgt); break;
+    case "goalSeekApply": await applyGoalSeekPending(); break;
+    case "goalSeekDiscard": discardGoalSeekPending(); break;
+    case "openBoardReport":
+      closePrefDialog();
+      await openBoardReportDialog();
+      break;
+    case "saveHouseDefaults": saveHouseDefaults(); break;
+    case "applyHouseDefaults": await applyHouseDefaults(); break;
     case "loanCount": await applyLoans(msg.val); break;
     case "loanSettings": await applyLoanSettings(msg.patch || {}); break;
     case "saveNamedSnapshot": saveNamedScenarioSnap(msg.name, msg.notes); break;
@@ -1156,8 +1139,7 @@ async function handleDialogAction(msg) {
     case "resiCommPrePct": await applyV43CostScalar("AA1180", msg.val, "Pre-sale Comm. Split", (v) => { currentResiCommPrePct = v; }); break;
     case "landMode": await applyLandMode(msg.val); break;
     case "landParcels":
-      $("in-lp-cnt").value = String(msg.val);
-      await applyLandParcelsCount();
+      await applyLandParcelsCount(msg.val);
       break;
     case "dutyAgg": await applyDutyAgg(msg.val); break;
     case "gstCat": await applyCategoryGstBasis(msg.cat, msg.val); break;
@@ -1247,56 +1229,11 @@ function openPreferencesDialog(initialTab = "model") {
 
 function setSettingsOpen(open) {
   settingsOpen = Boolean(open);
-  $("settings-view").classList.toggle("hidden", !settingsOpen);
-  $("main-view").classList.toggle("hidden", settingsOpen);
-  $("btn-settings").classList.toggle("active", settingsOpen);
-  if (settingsOpen) renderGstSettingsUI();
+  if (settingsOpen) openPreferencesDialog("model");
 }
 
 function renderGstSettingsUI() {
-  $("gst-pref-legacy-note").classList.toggle("hidden", isV24CostGST);
-  $("gst-pref-body").classList.toggle("hidden", !isV24CostGST);
-  $("set-gst-treat").textContent = currentGstTreat || "—";
-  $("set-gst-rate").textContent = fmtPercent(currentGstRate);
-
-  const list = $("gst-pref-list");
-  list.innerHTML = "";
-  for (const key of GST_CATEGORY_KEYS) {
-    if (key === "land" && !isV26MultiLand) continue;
-    const spec = getCostSections()[key];
-    const basis = currentGstBasis[key] || (key === "land" ? "Inc GST" : "Ex GST");
-    const row = document.createElement("div");
-    row.className = "gst-pref-row";
-
-    const lbl = document.createElement("span");
-    lbl.className = "gst-pref-lbl";
-    lbl.textContent = spec.label;
-
-    if (key === "land" && isV27InlineLand && selectedLandMode === "Complex") {
-      const note = document.createElement("span");
-      note.className = "meta-text";
-      note.textContent = "Per-parcel on Costs";
-      row.appendChild(lbl);
-      row.appendChild(note);
-      list.appendChild(row);
-      continue;
-    }
-
-    const seg = document.createElement("div");
-    seg.className = "seg seg-compact";
-    for (const val of ["Ex GST", "Inc GST"]) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "seg-btn" + (basis === val ? " active" : "");
-      btn.dataset.gstCat = key;
-      btn.dataset.gstVal = val;
-      btn.textContent = val;
-      seg.appendChild(btn);
-    }
-    row.appendChild(lbl);
-    row.appendChild(seg);
-    list.appendChild(row);
-  }
+  // Cost Entry GST Basis now lives inside Settings -> Land & GST pop-up dialog.
 }
 
 async function applyCategoryGstBasis(catKey, basis) {
@@ -1375,46 +1312,27 @@ function setHorizonToggle(h) {
   const m = Number(h) || 120;
   const yrs = Math.max(1, Math.min(20, Math.round(m / 12)));
   selectedHorizon = yrs * 12;
-  const el = $("in-hy-cnt");
-  if (el) el.value = String(yrs);
   updateSetupModeSummary();
 }
 
 function setModeToggle(m) {
   selectedMode = String(m || "FEASIBILITY").toUpperCase() === "LIVE" ? "LIVE" : "FEASIBILITY";
-  const isLive = selectedMode === "LIVE";
-  $("btn-mode-feas").classList.toggle("active", !isLive);
-  $("btn-mode-live").classList.toggle("active", isLive);
   updateSetupModeSummary();
 }
 
 function setTieToggleUI(tied) {
   isRevenueTiedToLots = Boolean(tied);
-  $("btn-tie-on").classList.toggle("active", isRevenueTiedToLots);
-  $("btn-tie-off").classList.toggle("active", !isRevenueTiedToLots);
-  $("tie-lots-meta").textContent = isRevenueTiedToLots ? "Live Sync" : "Manual";
-  $("btn-pop-rev-lots").classList.toggle("hidden", isRevenueTiedToLots);
-  $("setup-tie-banner").classList.toggle("hidden", !isRevenueTiedToLots);
-  $("tie-lots-hint").innerHTML = isRevenueTiedToLots
-    ? "<strong>Live-linked:</strong> Setup lots &amp; Revenue averages update automatically from the Lots tab."
-    : "When <strong>On</strong>, Lots, Avg Size &amp; Avg Price stay permanently live-linked (mint green) to the Lots tab.";
+  $("btn-pop-rev-lots")?.classList.toggle("hidden", isRevenueTiedToLots);
+  $("setup-tie-banner")?.classList.toggle("hidden", !isRevenueTiedToLots);
 }
 
 function setEscModeUI(mode) {
   selectedEscMode = String(mode || "Simple").trim().toLowerCase() === "complex" ? "Complex" : "Simple";
-  $("btn-esc-simple").classList.toggle("active", selectedEscMode === "Simple");
-  $("btn-esc-complex").classList.toggle("active", selectedEscMode === "Complex");
-  $("btn-copy-esc-mat").classList.toggle("hidden", !isV23ProtoA || selectedEscMode !== "Complex");
   updateSetupModeSummary();
 }
 
 function setLandModeUI(mode) {
   selectedLandMode = String(mode || "Simple").trim().toLowerCase() === "complex" ? "Complex" : "Simple";
-  const isComplex = (isV27InlineLand || isV26MultiLand) && selectedLandMode === "Complex";
-  $("btn-land-simple").classList.toggle("active", !isComplex);
-  $("btn-land-complex").classList.toggle("active", isComplex);
-  $("complex-land-controls").classList.toggle("hidden", !isComplex);
-  $("in-lp-cnt").max = isV27InlineLand ? "8" : "10";
   renderCostMgrState();
 }
 
@@ -1615,7 +1533,19 @@ async function refreshKpisOnly() {
       const rKpiMain = wsSum.getRange(sr.kpiMain).load("values");
       const rMore = isV43 ? wsSum.getRange(sr.more).load("values") : null;
       const rProjEnd = wsCalc.getRange("I1156").load("values");
+      const rUnsched = isV47 ? wsCalc.getRange("H1154").load("values") : null;
       await ctx.sync();
+
+      if (isV47 && rUnsched) {
+        const nU = Math.max(0, Math.round(Number(rUnsched.values[0][0]) || 0));
+        const baseChecks = (window.__xfeasoExtraChecks || []).filter((c) => !String(c.label || "").includes("cost line"));
+        baseChecks.push({
+          label: nU > 0 ? `${nU} unscheduled cost line${nU === 1 ? "" : "s"} (excluded from cashflow)` : "All priced cost lines scheduled",
+          ok: nU === 0,
+          sheet: "Costs",
+        });
+        window.__xfeasoExtraChecks = baseChecks;
+      }
 
       renderKpisAndChecks(
         Number(rLots.values[0][0]) || 0,
@@ -1768,6 +1698,7 @@ async function refreshDashboard(silent = false) {
       const rTieC4 = wsR.getRange("C4").load("values");
       const rTieD4 = wsR.getRange("D4").load(["values", "formulas"]);
       const rName = wsSet.getRange("C5").load("values");
+      const rState7 = wsSet.getRange("C7").load("values");
       const rGstTreat21 = wsSet.getRange("C21").load("values");
       const rGstTreat22 = wsSet.getRange("C22").load("values");
       const rGstRate = wsList.getRange("Z4").load("values");
@@ -1791,8 +1722,15 @@ async function refreshDashboard(silent = false) {
       const rLoanBaseD9 = wsLn.getRange("D9").load("values");
       const rLoanRefiD5 = wsLn.getRange("D5").load("values");
       const rLoanOvrD174 = wsLn.getRange("D174").load("values");
+      const rLoanNames20 = wsLn.getRange("C14:C33").load("values");
       const wsJVChk = ctx.workbook.worksheets.getItemOrNullObject("JV Waterfall");
       wsJVChk.load(["isNullObject", "visibility"]);
+      const modSheetNames = ["Lots", "Standard Fees", "Sensitivity", "Gantt"];
+      const modSheets = modSheetNames.map((nm) => {
+        const w = ctx.workbook.worksheets.getItemOrNullObject(nm);
+        w.load(["isNullObject", "visibility"]);
+        return { nm, w };
+      });
       const srInit = getSumRows(isV45);
       const rLots = wsSum.getRange(srInit.lots).load("values");
       const rNrv = wsSum.getRange(srInit.nrv).load("values");
@@ -1875,6 +1813,7 @@ async function refreshDashboard(silent = false) {
       isV23ContOnCosts = isV27InlineLand || fContProbe.includes("MATCH(C62");
       const tv = parseTemplateVersion(rProbeV1.values[0][0]);
       const fLoB5 = String(rProbeLoB5.formulas[0][0] || "");
+      isV47 = isV27InlineLand && tv >= 47;
       isV46 = isV27InlineLand && tv >= 46;
       isV45 = isV27InlineLand && tv >= 45;
       isV44 = isV27InlineLand && tv >= 44;
@@ -1913,7 +1852,7 @@ async function refreshDashboard(silent = false) {
       currentTargetMargin = Number.isFinite(tmNum) ? tmNum : 0.2;
 
       $("tpl-ver").textContent = (isV27InlineLand && tv >= 28) ? `v${tv}` : (isV27InlineLand ? "v27" : isV26MultiLand ? "v26" : isV25MarginCol ? "v25" : isV24CostGST ? "v24" : isV23ProtoA ? "v23" : isV22OverrideCont ? "v22" : isV20LinkedLots ? "v21" : isV19Decoupled ? "v19" : "v18");
-      $("land-mode-wrap").classList.toggle("hidden", !isV26MultiLand);
+      currentState = String(rState7.values[0][0] || "QLD").trim().toUpperCase() || "QLD";
       currentGstTreat = String((isV32Lga ? rGstTreat22 : rGstTreat21).values[0][0] || "—");
       const gstRateNum = Number(rGstRate.values[0][0]);
       currentGstRate = Number.isFinite(gstRateNum) && gstRateNum > 0 ? gstRateNum : 0.1;
@@ -1950,10 +1889,7 @@ async function refreshDashboard(silent = false) {
         currentNParcels = 2;
         setDutyAggUI("N");
       }
-      $("in-lp-cnt").value = String(currentNParcels);
       setLandModeUI(isV26MultiLand ? j3Val : "Simple");
-      $("esc-mode-wrap").classList.toggle("hidden", !isV23ProtoA);
-      $("legacy-cont-wrap").classList.toggle("hidden", isV23ContOnCosts);
 
       const tieRaw = isV23ContOnCosts ? rTieC4.values[0][0] : rTieD4.values[0][0];
       const tieVal = String(tieRaw || "").trim().toUpperCase();
@@ -1979,6 +1915,14 @@ async function refreshDashboard(silent = false) {
         currentLoanCostScope = { prof: yn(sv[0]), civ: yn(sv[1]), cont: yn(sv[2]), stat: yn(sv[3]), mkt: yn(sv[4]), hold: yn(sv[5]), bond: yn(sv[6]), cust: yn(sv[7]) };
       }
       currentJvVisible = !wsJVChk.isNullObject && wsJVChk.visibility === Excel.SheetVisibility.visible;
+      for (const ms of modSheets) {
+        if (!ms.w.isNullObject) currentModuleVis[ms.nm] = ms.w.visibility === Excel.SheetVisibility.visible;
+      }
+      cachedLoanList = Array.from({ length: Math.min(20, nLoans) }, (_, i) => ({
+        idx: i + 1,
+        name: String((rLoanNames20.values[i] && rLoanNames20.values[i][0]) || `Loan ${i + 1}`).trim(),
+      }));
+      renderLoanManagerUI();
 
       currentNStages = nStages;
       cachedStageList = Array.from({ length: Math.min(50, nStages) }, (_, i) => {
@@ -2028,9 +1972,7 @@ async function refreshDashboard(silent = false) {
       $("in-stages").value = String(nStages);
       setHorizonToggle(horizon);
       setModeToggle(mode);
-      const selCM = $("sel-cont-meth");
       currentContMethod = contMeth;
-      if ([...selCM.options].some((o) => o.value === contMeth)) selCM.value = contMeth;
 
       $("project-subtitle").textContent = projName || "Blank Template";
 
@@ -2051,6 +1993,16 @@ async function refreshDashboard(silent = false) {
           { label: dupNames.length === 0 ? "Stage names unique" : `Duplicate stage name: ${dupNames[0]}`, ok: dupNames.length === 0, sheet: "Setup" },
           { label: orphanLots === 0 ? "No orphaned lots" : `${orphanLots} orphaned lot row${orphanLots === 1 ? "" : "s"} (stage mismatch)`, ok: orphanLots === 0, sheet: "Lots" },
         ];
+        if (isV47) {
+          const rUnschedD = wsCalc.getRange("H1154").load("values");
+          await ctx.sync();
+          const nU = Math.max(0, Math.round(Number(rUnschedD.values[0][0]) || 0));
+          window.__xfeasoExtraChecks.push({
+            label: nU > 0 ? `${nU} unscheduled cost line${nU === 1 ? "" : "s"} (excluded from cashflow)` : "All priced cost lines scheduled",
+            ok: nU === 0,
+            sheet: "Costs",
+          });
+        }
         const prevAny = rPrevStg.values.some((r) => String(r[0] || "").trim() !== "");
         const offDiffs = [];
         if (prevAny) {
@@ -2147,7 +2099,6 @@ function renderPreviewSample() {
   for (const k of GST_CATEGORY_KEYS) currentGstBasis[k] = k === "land" ? "Inc GST" : "Ex GST";
   setLandModeUI("Simple");
   setDutyAggUI("N");
-  $("in-lp-cnt").value = "2";
   renderGstSettingsUI();
   setTieToggleUI(false);
   setEscModeUI("Simple");
@@ -2880,10 +2831,10 @@ async function relinkOrphanedRevenueParcels() {
   }
 }
 
-async function applyLandParcelsCount() {
+async function applyLandParcelsCount(overrideVal = null) {
   if (!inExcel || !isV26MultiLand || busy) return;
   const maxP = isV27InlineLand ? 8 : 10;
-  const nextVal = parseInt($("in-lp-cnt").value, 10);
+  const nextVal = parseInt(overrideVal !== null ? overrideVal : currentNParcels, 10);
   if (!Number.isFinite(nextVal) || nextVal < 1 || nextVal > maxP) {
     setStatus(`Land parcels must be between 1 and ${maxP}.`, "err");
     return;
@@ -2924,7 +2875,6 @@ async function applyLandParcelsCount() {
       }
     });
     currentNParcels = nextVal;
-    $("in-lp-cnt").value = String(nextVal);
     setStatus(`Land Parcels set to ${nextVal} in ${((performance.now() - t0) / 1000).toFixed(1)}s`, "ok");
     refreshKpisOnly();
   } catch (err) {
@@ -3025,9 +2975,7 @@ async function applyContingencyMethod(contMeth) {
 // ---------- TARGET MARGIN, STANDARD FEES LINKER & DUAL SUMMARY LOGOS ----------
 
 function renderRlvIrrBasisUI() {
-  const isEq = currentRlvIrrBasis === "Equity IRR";
-  $("rlv-irr-proj")?.classList.toggle("active", !isEq);
-  $("rlv-irr-eq")?.classList.toggle("active", isEq);
+  // RLV IRR Basis lives in Settings -> Model & Modules.
 }
 
 async function applySetupScalar(addr, val, label, onSaved) {
@@ -5624,18 +5572,17 @@ async function solveRLV(mode = "margin") {
 
 // ---------- 7B. GENERIC GOAL SEEK SOLVER (Preview -> Apply / Discard) ----------
 
-async function runGoalSeekPreview() {
+async function runGoalSeekPreview(argVar = null, argMetric = null, argRawTgt = null) {
   if (!inExcel || busy) return;
-  const variable = $("sel-gs-var")?.value || "land";
-  const metric = $("sel-gs-metric")?.value || "margin";
-  const rawTgt = parseFloat($("in-gs-target")?.value);
+  const variable = argVar || "land";
+  const metric = argMetric || "margin";
+  const rawTgt = Number.isFinite(Number(argRawTgt)) ? Number(argRawTgt) : NaN;
   if (!Number.isFinite(rawTgt)) { setStatus("Enter a valid numeric Goal Seek target.", "err"); return; }
   const target = metric === "profit" ? rawTgt * 1e6 : rawTgt / 100;
 
   busy = true;
-  $("btn-gs-solve").disabled = true;
   pendingGoalSeek = null;
-  $("gs-result-box")?.classList.add("hidden");
+  goalSeekPreviewText = "";
   setStatus("Running Goal Seek preview...");
   try {
     await Excel.run(async (ctx) => {
@@ -5711,15 +5658,13 @@ async function runGoalSeekPreview() {
         : `Civil Cost scale: ${(x1 * 100).toFixed(1)}% (${x1 >= 1 ? "+" : ""}${((x1 - 1) * 100).toFixed(1)}%)`;
       const ach = metric === "profit" ? fmtCurrency(m1) : `${(m1 * 100).toFixed(2)}%`;
       pendingGoalSeek = { variable, x1, baseNums, origVals };
-      $("gs-result-txt").textContent = `${desc}\nAchieves: ${ach} (target ${rawTgt}${metric === "profit" ? "M" : "%"})`;
-      $("gs-result-box").classList.remove("hidden");
+      goalSeekPreviewText = `${desc}\nAchieves: ${ach} (target ${rawTgt}${metric === "profit" ? "M" : "%"})`;
       setStatus("Goal Seek preview ready. Click Apply or Discard.", "ok");
     });
   } catch (err) {
     setStatus(`Goal Seek failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
-    $("btn-gs-solve").disabled = false;
   }
 }
 
@@ -5747,7 +5692,7 @@ async function applyGoalSeekPending() {
       await reprotectSheets(ctx, reprot);
     });
     pendingGoalSeek = null;
-    $("gs-result-box")?.classList.add("hidden");
+    goalSeekPreviewText = "";
     setStatus("Goal Seek solution applied.", "ok");
     await refreshDashboard(true);
   } catch (err) {
@@ -5759,7 +5704,7 @@ async function applyGoalSeekPending() {
 
 function discardGoalSeekPending() {
   pendingGoalSeek = null;
-  $("gs-result-box")?.classList.add("hidden");
+  goalSeekPreviewText = "";
   setStatus("Goal Seek preview discarded.");
 }
 
@@ -5940,6 +5885,7 @@ async function readWorkbookDeal(ctx) {
   const j3Val = String(rProbeJ3.values[0][0] || "").trim();
   const l3Num = Number(rProbeL3.values[0][0]);
   const v27 = (g256Val === "Ex GST" || g256Val === "Inc GST") && String(rProbeY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Val === "Simple" || j3Val === "Complex") && Number.isFinite(l3Num) && l3Num >= 1;
+  const v47 = v27 && tv >= 47;
   const v46 = v27 && tv >= 46;
   const v45 = v27 && tv >= 45;
   const v44 = v27 && tv >= 44;
@@ -6062,7 +6008,7 @@ async function readWorkbookDeal(ctx) {
   const getCD = (rn, colIdx = 0) => clean(sSetupCD.formulas[rn - 5][colIdx]);
   const nStages = Number(sSetupNStg.values[0][0]) || 10;
   const nSuper = Number(rNSup.values[0][0]) || 0;
-  const nLoans = Number(rLnHead.formulas[0][0]) || 0;
+  const nLoans = v46 && rLnV46Head ? (Number(rLnV46Head.values[0][8]) || 0) : (Number(rLnHead.formulas[0][0]) || 0);
 
   const sel = {
     land: Number(cSelCells[0].values[0][0]) || 2,
@@ -6284,7 +6230,8 @@ async function readWorkbookDeal(ctx) {
   const baseRateOvrs = {};
   for (let m = 0; m < 240; m++) {
     const v = rLnBase.formulas[0][m];
-    if (!isBlank(v) && String(v).toUpperCase() !== "=$D$6") baseRateOvrs[String(m + 1)] = v;
+    const up = String(v || "").trim().toUpperCase();
+    if (!isBlank(v) && up !== lcRead.baseRef && up !== "=$D$6" && up !== "=$D$9") baseRateOvrs[String(m + 1)] = v;
   }
 
   const facilities = [];
@@ -6415,7 +6362,7 @@ async function readWorkbookDeal(ctx) {
   const suLay = getSetupLayout(v32, contOnCosts, protoA);
   return {
     meta: {
-      schema_version: v46 ? "1.14" : v45 ? "1.13" : v44 ? "1.12" : v43 ? "1.11" : v40 ? "1.10" : v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
+      schema_version: v47 ? "1.15" : v46 ? "1.14" : v45 ? "1.13" : v44 ? "1.12" : v43 ? "1.11" : v40 ? "1.10" : v39 ? "1.9" : v35 ? "1.8" : v34 ? "1.7" : v33 ? "1.6" : v32 ? "1.5" : v31 ? "1.4" : v27 ? "1.3" : v26 ? "1.2" : v24 ? "1.1" : "1.0",
       exported_at: new Date().toISOString().slice(0, 19),
       source_workbook: wbProps.name || "Workbook.xlsx",
     },
@@ -6871,6 +6818,7 @@ async function importDealJSON(deal) {
       const l3Now = Number(pL3.values[0][0]);
       const v27 = (g256Now === "Ex GST" || g256Now === "Inc GST") && String(pY251.formulas[0][0] || "").toUpperCase().includes("MATCH(C251") && (j3Now === "Simple" || j3Now === "Complex") && Number.isFinite(l3Now) && l3Now >= 1;
       const tv = parseTemplateVersion(pV1.values[0][0]);
+      const v47 = v27 && tv >= 47;
       const v46 = v27 && tv >= 46;
       const v45 = v27 && tv >= 45;
       const v44 = v27 && tv >= 44;
@@ -6883,6 +6831,7 @@ async function importDealJSON(deal) {
       const v33 = v27 && tv >= 33;
       const v32 = v27 && tv >= 32;
       const v31 = v27 && tv >= 31;
+      isV47 = v47;
       isV46 = v46;
       isV45 = v45;
       isV44 = v44;
@@ -6896,10 +6845,11 @@ async function importDealJSON(deal) {
       isV32Lga = v32;
       isV31SpreadFreq = v31;
       const v24 = v27 || ["Ex GST", "Inc GST"].includes(String(pG67.values[0][0] || "").trim());
-      const cc = getCostCols(v24, v27);
+      const cc = getCostCols(v24, v27, v44, v45);
       const lay = getCostLayout(v27);
       const secs = getCostSections(v27, "Simple");
-      const srcSchemaV11 = parseFloat(deal?.meta?.schema_version || "1.0") >= 1.1 || Boolean(deal?.costs?.gst_basis);
+      const srcVer = String(deal?.meta?.schema_version || "1.0");
+      const srcSchemaV11 = cmpSemVer(srcVer, "1.1") >= 0 || Boolean(deal?.costs?.gst_basis);
       const f121Now = String((v24 ? pT121 : pC).formulas[0][0] || "");
       const decoupled = v27 || (f121Now.includes("$C$69") && !f121Now.includes("$C$68"));
       const linkedLots = String(pR.formulas[0][0] || "").toUpperCase().includes("SETUP!L22");
@@ -6918,8 +6868,7 @@ async function importDealJSON(deal) {
       isV26MultiLand = v26;
       isV27InlineLand = v27;
 
-      const srcVer = parseFloat(deal?.meta?.schema_version || "1.0") || 1.0;
-      const srcSchemaV13 = srcVer >= 1.3;
+      const srcSchemaV13 = cmpSemVer(srcVer, "1.3") >= 0;
       const shiftCostsRowV27 = (rn) => (rn <= 4 ? rn : rn <= 32 ? rn + 1 : rn <= 57 ? rn + 91 : rn + 189);
       const shiftCostsRefFormula = (val) => {
         if (!v27 || srcSchemaV13 || typeof val !== "string" || !val.startsWith("=") || !val.includes("Costs!")) return val;
@@ -7866,7 +7815,7 @@ async function copyAiImportPrompt() {
     "You are converting an Australian residential land subdivision feasibility (e.g. Estate Master export or QS/OPC schedule) into an xFEASO Deal JSON file compatible with xFEASO importer v1.10.",
     "",
     "Output ONLY valid JSON (no markdown fences, no commentary) using these exact top-level keys:",
-    "- meta: { schema_version: \"1.10\", exported_at: \"YYYY-MM-DDTHH:MM:SS\", source_workbook: \"Estate Master import\" }",
+    "- meta: { schema_version: \"1.15\", exported_at: \"YYYY-MM-DDTHH:MM:SS\", source_workbook: \"Estate Master import\" }",
     "- setup: { project_name, project_ref?, state (QLD|NSW|VIC|WA|SA|TAS|ACT|NT), lga?, address?, start_date (YYYY-MM-DD), site_area_ha, nda_ha, target_margin (decimal e.g. 0.20), horizon_months (12..240, default 120), project_mode (\"FEASIBILITY\"|\"LIVE\"), num_stages (1..50), cost_esc_rate, cost_esc_start_m, rev_esc_rate, rev_esc_start_m, escalation_mode (\"Simple\"|\"Complex\"), escalation_matrix (optional 6x10 matrix), gst_treatment (\"Taxable Supply (Full GST)\"|\"Margin Scheme\"|\"GST-Free (Going Concern / Farmland)\"), cont_method, cont_rate, stages: [{ idx (1-based), name, lots, nda? }] }",
     "- costs: { land_mode (\"Simple\"|\"Complex\"), land_price_inc_gst, gst_basis: { land, acq, prof, civil, stat, mkt, hold, bond } (each \"Ex GST\"|\"Inc GST\"), selectors: { land, acq, prof_g, prof_r, civil_g, civil_r, stat_g, stat_r, mkt, hold, bond_g, bond_r }, land_tranches: [{ idx, gl, desc, type, pct?, amt?, month }], acq_rows, prof_rows, civil_rows, stat_rows, mkt_rows, hold_rows, bond_rows, contingency: { method, rate, manual_override? } }",
     "  Each cost row in *_rows uses: { idx (1-based), gl, desc, qty_basis (\"Fixed\"|\"Per Lot\"|\"Per m2\"|\"% Rev\" etc.), qty, amt, start_m, span, scurve (\"M\"|\"Q\"|\"A\"|\"S\"|\"DS\"), esc (\"N\"|\"S\"|\"R\"), gst (\"Y\"|\"N\"), fund_stg?, notes? }. Negative amt allowed for ICP credits (use gst: \"N\").",
@@ -8015,6 +7964,364 @@ async function applyLoanSettings(patch) {
     await refreshKpisOnly();
   } catch (err) {
     setStatus(`Loan settings failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+function renderLoanManagerUI() {
+  const sel = $("sel-active-loan");
+  if (!sel) return;
+  const arr = cachedLoanList || [];
+  sel.innerHTML = "";
+  if (!arr.length) {
+    const opt = document.createElement("option");
+    opt.value = "1"; opt.textContent = "(No active facilities)";
+    sel.appendChild(opt);
+    return;
+  }
+  for (const ln of arr) {
+    const opt = document.createElement("option");
+    opt.value = String(ln.idx);
+    opt.textContent = `Loan ${ln.idx}: ${ln.name || "Untitled"}`;
+    sel.appendChild(opt);
+  }
+  selectedLoanIdx = Math.max(1, Math.min(arr.length, selectedLoanIdx || 1));
+  sel.value = String(selectedLoanIdx);
+}
+
+async function moveLoanRow(dir) {
+  if (!inExcel || busy) return;
+  const from = selectedLoanIdx;
+  const to = from + dir;
+  if (from < 1 || to < 1 || to > currentNLoans || from > currentNLoans) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const prot = await unprotectSheets(ctx, ["Loans"]);
+      const pairs = [
+        ["C", "I", 13 + from, 13 + to],
+        ["N", "N", 13 + from, 13 + to],
+        ["Q", "Q", 13 + from, 13 + to],
+        ["S", "S", 13 + from, 13 + to],
+        ["D", "E", 38 + from, 38 + to],
+        ["G", "M", 38 + from, 38 + to],
+        ["O", "R", 38 + from, 38 + to],
+      ];
+      const loaded = pairs.map(([c1, c2, rA, rB]) => ({
+        ra: wsL.getRange(`${c1}${rA}:${c2}${rA}`).load("formulas"),
+        rb: wsL.getRange(`${c1}${rB}:${c2}${rB}`).load("formulas"),
+      }));
+      await ctx.sync();
+      safeSuspend(ctx.workbook.application);
+      for (const p of loaded) {
+        const va = p.ra.formulas;
+        const vb = p.rb.formulas;
+        p.ra.formulas = vb;
+        p.rb.formulas = va;
+      }
+      await ctx.sync();
+      await reprotectSheets(ctx, prot);
+    });
+    selectedLoanIdx = to;
+    setStatus(`Moved Loan ${from} to position ${to}.`, "ok");
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Move loan failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function cloneSelectedLoan() {
+  if (!inExcel || busy) return;
+  if (currentNLoans >= 20) { setStatus("Maximum 20 loan facilities reached.", "err"); return; }
+  const src = Math.max(1, Math.min(Math.max(1, currentNLoans), selectedLoanIdx));
+  const dst = currentNLoans + 1;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const lc = getLoanCtrl();
+      const prot = await unprotectSheets(ctx, ["Loans"]);
+      const pairs = [
+        ["C", "I", 13 + src, 13 + dst],
+        ["N", "N", 13 + src, 13 + dst],
+        ["Q", "Q", 13 + src, 13 + dst],
+        ["S", "S", 13 + src, 13 + dst],
+        ["D", "E", 38 + src, 38 + dst],
+        ["G", "M", 38 + src, 38 + dst],
+        ["O", "R", 38 + src, 38 + dst],
+      ];
+      const loaded = pairs.map(([c1, c2, rA, rB]) => ({
+        ra: wsL.getRange(`${c1}${rA}:${c2}${rA}`).load("formulas"),
+        rb: wsL.getRange(`${c1}${rB}:${c2}${rB}`),
+      }));
+      await ctx.sync();
+      safeSuspend(ctx.workbook.application);
+      for (const p of loaded) p.rb.formulas = p.ra.formulas;
+      wsL.getRange(`C${13 + dst}`).values = [[`${String(loaded[0].ra.formulas[0][0] || `Loan ${src}`)} (Copy)`]];
+      wsL.getRange(lc.nLoans).values = [[dst]];
+      for (const base of [14, 39, 66, 91]) hideBlockRange(wsL, base, dst, 20);
+      await ctx.sync();
+      await reprotectSheets(ctx, prot);
+    });
+    selectedLoanIdx = dst;
+    currentNLoans = dst;
+    setStatus(`Cloned Loan ${src} as Loan ${dst}.`, "ok");
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Clone loan failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function clearSelectedLoan() {
+  if (!inExcel || busy || currentNLoans < 1) return;
+  const idx = Math.max(1, Math.min(currentNLoans, selectedLoanIdx));
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const prot = await unprotectSheets(ctx, ["Loans"]);
+      safeSuspend(ctx.workbook.application);
+      wsL.getRange(`C${13 + idx}:I${13 + idx}`).values = [[`Loan ${idx}`, "Construction Loan", "Stage 1", "Lower of LCR and LVR", "Area", "", "Y"]];
+      wsL.getRange(`N${13 + idx}`).values = [[""]];
+      wsL.getRange(`Q${13 + idx}`).values = [[""]];
+      wsL.getRange(`S${13 + idx}`).values = [[""]];
+      await ctx.sync();
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus(`Reset Loan ${idx} inputs.`, "ok");
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Clear loan failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function autoBuildStageLoans() {
+  if (!inExcel || busy) return;
+  const stgCnt = Math.min(19, Math.max(1, currentNStages));
+  const totalLoans = 1 + stgCnt;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const lc = getLoanCtrl();
+      const prot = await unprotectSheets(ctx, ["Loans"]);
+      safeSuspend(ctx.workbook.application);
+      const topCI = Array.from({ length: 20 }, (_, i) => {
+        if (i === 0) return ["Land Facility", "Land loan", "Land (purchase price)", "LVR only", "Area", "", "N"];
+        if (i <= stgCnt) {
+          const nm = (cachedStageList[i - 1] && cachedStageList[i - 1].name) || `Stage ${i}`;
+          return [`Construction - ${nm}`, "Construction Loan", nm, "Lower of LCR and LVR", "Area", "", "Y"];
+        }
+        return ["", "", "", "", "", "", ""];
+      });
+      const colN = Array.from({ length: 20 }, (_, i) => [i >= 1 && i <= stgCnt ? 0.75 : ""]);
+      const colQ = Array.from({ length: 20 }, (_, i) => [i === 0 ? 0.5 : i <= stgCnt ? 0.65 : ""]);
+      const colS = Array.from({ length: 20 }, () => [""]);
+      wsL.getRange("C14:I33").formulas = topCI;
+      wsL.getRange("N14:N33").formulas = colN;
+      wsL.getRange("Q14:Q33").formulas = colQ;
+      wsL.getRange("S14:S33").formulas = colS;
+      wsL.getRange(lc.nLoans).values = [[totalLoans]];
+      for (const base of [14, 39, 66, 91]) hideBlockRange(wsL, base, totalLoans, 20);
+      await ctx.sync();
+      await reprotectSheets(ctx, prot);
+    });
+    currentNLoans = totalLoans;
+    selectedLoanIdx = 1;
+    setStatus(`Built 1 Land + ${stgCnt} Stage Construction Loans.`, "ok");
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Auto-build failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function batchAdjustRevenuePrices(pctVal) {
+  if (!inExcel || busy) return;
+  const pct = Number(pctVal);
+  if (!Number.isFinite(pct) || pct === 0 || Math.abs(pct) > 100) {
+    setStatus("Enter a non-zero % adjustment between -100 and +100.", "err");
+    return;
+  }
+  const factor = 1 + pct / 100;
+  busy = true;
+  try {
+    let changed = 0;
+    await Excel.run(async (ctx) => {
+      const wsR = ctx.workbook.worksheets.getItem("Revenue");
+      const prot = await unprotectSheets(ctx, ["Revenue"]);
+      const n = Math.max(1, Math.min(50, currentNStages));
+      const rg = wsR.getRange(`G7:G${6 + n}`).load(["formulas", "values"]);
+      await ctx.sync();
+      safeSuspend(ctx.workbook.application);
+      const out = rg.formulas.map((r, i) => {
+        const f = r[0];
+        if (typeof f === "string" && f.startsWith("=")) return [f];
+        const v = Number(rg.values[i][0]);
+        if (Number.isFinite(v) && v > 0) { changed++; return [Math.round(v * factor)]; }
+        return [f];
+      });
+      if (changed > 0) {
+        wsR.getRange(`G7:G${6 + n}`).formulas = out;
+        await ctx.sync();
+      }
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus(changed > 0 ? `Scaled ${changed} stage avg price${changed === 1 ? "" : "s"} by ${pct > 0 ? "+" : ""}${pct}%.` : "No manual stage prices to scale (turn off Tie to Lots to edit).", changed > 0 ? "ok" : "");
+    if (changed > 0) await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`Price adjust failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applyModuleSheetVisibility(sheetName, visible) {
+  const allowed = ["Lots", "Standard Fees", "Sensitivity", "Gantt"];
+  if (!inExcel || busy || !allowed.includes(sheetName)) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const ws = ctx.workbook.worksheets.getItemOrNullObject(sheetName);
+      ws.load("isNullObject");
+      await ctx.sync();
+      if (ws.isNullObject) throw new Error(`${sheetName} tab not found.`);
+      ws.visibility = visible ? Excel.SheetVisibility.visible : Excel.SheetVisibility.hidden;
+      await ctx.sync();
+    });
+    currentModuleVis[sheetName] = visible;
+    setStatus(`${sheetName} tab ${visible ? "shown" : "hidden"}.`, "ok");
+  } catch (err) {
+    setStatus(`Tab toggle failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+async function applySetupState(stateCode) {
+  if (!inExcel || busy) return;
+  const st = String(stateCode || "QLD").trim().toUpperCase();
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const prot = await unprotectSheets(ctx, ["Setup"]);
+      wsSet.getRange("C7").values = [[st]];
+      await ctx.sync();
+      await reprotectSheets(ctx, prot);
+    });
+    currentState = st;
+    busy = false;
+    await handleSetupStateChange();
+    setStatus(`State set to ${st}.`, "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    busy = false;
+    setStatus(`State update failed: ${friendlyErr(err)}`, "err");
+  }
+}
+
+async function applySetupGstTreat(treat) {
+  if (!inExcel || busy) return;
+  const val = String(treat || "").trim();
+  if (!val) return;
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const su = getSetupLayout();
+      const prot = await unprotectSheets(ctx, ["Setup"]);
+      wsSet.getRange(`C${su.gstTreat}`).values = [[val]];
+      await ctx.sync();
+      await reprotectSheets(ctx, prot);
+    });
+    currentGstTreat = val;
+    setStatus(`Acquisition GST set to ${val}.`, "ok");
+    await refreshKpisOnly();
+  } catch (err) {
+    setStatus(`GST treatment update failed: ${friendlyErr(err)}`, "err");
+  } finally {
+    busy = false;
+  }
+}
+
+function saveHouseDefaults() {
+  const payload = {
+    savedAt: new Date().toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" }),
+    targetMargin: currentTargetMargin,
+    discRate: currentDiscRate,
+    targetIrr: currentTargetIrr,
+    rlvIrrBasis: currentRlvIrrBasis,
+    contMethod: currentContMethod,
+    contCustomCats: currentContCustomCats,
+    contCivRate: currentContCivRate,
+    resiCommAt: currentResiCommAt,
+    resiCommPrePct: currentResiCommPrePct,
+    gstBasis: currentGstBasis,
+    debtPreferred: currentDebtPreferred,
+    baseRate: currentBaseRate,
+    loanCostScope: currentLoanCostScope,
+  };
+  try { localStorage.setItem("xfeaso_house_defaults", JSON.stringify(payload)); } catch (_) {}
+  setStatus("Saved current settings as My House Defaults.", "ok");
+}
+
+async function applyHouseDefaults() {
+  if (!inExcel || busy) return;
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem("xfeaso_house_defaults") || "null"); } catch (_) {}
+  if (!d) { setStatus("No saved House Defaults found.", "err"); return; }
+  busy = true;
+  try {
+    await Excel.run(async (ctx) => {
+      const wsSet = ctx.workbook.worksheets.getItem("Setup");
+      const wsC = ctx.workbook.worksheets.getItem("Costs");
+      const wsL = ctx.workbook.worksheets.getItem("Loans");
+      const prot = await unprotectSheets(ctx, ["Setup", "Costs", "Loans"]);
+      await runWithManualCalc(ctx, async (app, wasManual) => {
+        if (Number.isFinite(Number(d.targetMargin))) { wsSet.getRange("C16").values = [[Number(d.targetMargin)]]; currentTargetMargin = Number(d.targetMargin); }
+        if (isV43 && Number.isFinite(Number(d.discRate))) { wsSet.getRange("C46").values = [[Number(d.discRate)]]; currentDiscRate = Number(d.discRate); }
+        if (isV43 && Number.isFinite(Number(d.targetIrr))) { wsSet.getRange("C47").values = [[Number(d.targetIrr)]]; currentTargetIrr = Number(d.targetIrr); }
+        if (isV43 && d.rlvIrrBasis) { wsSet.getRange("C48").values = [[d.rlvIrrBasis]]; currentRlvIrrBasis = d.rlvIrrBasis; }
+        if (d.gstBasis && isV24CostGST) {
+          const secs = getCostSections();
+          for (const k of GST_CATEGORY_KEYS) {
+            if (k === "land" && (!isV26MultiLand || selectedLandMode === "Complex")) continue;
+            if (d.gstBasis[k]) {
+              const b = normGstBasis(d.gstBasis[k]);
+              wsC.getRange(secs[k].gstBasisCell).values = [[b]];
+              currentGstBasis[k] = b;
+            }
+          }
+        }
+        if (d.contMethod && isV27InlineLand) { wsC.getRange("X251").values = [[d.contMethod]]; currentContMethod = d.contMethod; }
+        if (d.resiCommAt && isV27InlineLand) { wsC.getRange("E1180").values = [[d.resiCommAt]]; currentResiCommAt = d.resiCommAt; }
+        if (isV43 && Number.isFinite(Number(d.resiCommPrePct))) { wsC.getRange("AA1180").values = [[Number(d.resiCommPrePct)]]; currentResiCommPrePct = Number(d.resiCommPrePct); }
+        const lc = getLoanCtrl();
+        if (d.debtPreferred === "Y" || d.debtPreferred === "N") { wsL.getRange(lc.refi).values = [[d.debtPreferred]]; currentDebtPreferred = d.debtPreferred; }
+        if (Number.isFinite(Number(d.baseRate))) { wsL.getRange(lc.baseRate).values = [[Number(d.baseRate)]]; currentBaseRate = Number(d.baseRate); }
+        if (isV46 && d.loanCostScope) {
+          const yn = (k) => (d.loanCostScope[k] === false ? "N" : "Y");
+          wsL.getRange("AA4:AH4").values = [[yn("prof"), yn("civ"), yn("cont"), yn("stat"), yn("mkt"), yn("hold"), yn("bond"), yn("cust")]];
+          currentLoanCostScope = { ...d.loanCostScope };
+        }
+        if (wasManual) app.calculate(Excel.CalculationType.recalculate);
+      });
+      await reprotectSheets(ctx, prot);
+    });
+    setStatus("Applied My House Defaults to workbook.", "ok");
+    await refreshDashboard(true);
+  } catch (err) {
+    setStatus(`Apply defaults failed: ${friendlyErr(err)}`, "err");
   } finally {
     busy = false;
   }
@@ -8488,6 +8795,7 @@ async function buildBoardReportSnapshot() {
 
     const v45 = isV45;
     const v46 = isV46;
+    const v47 = isV47;
     const rSumD = wsSum.getRange("D6:D7").load("values");
     const rSumMeta10 = wsSum.getRange("E10:H12").load("values");
     const rSumLots = wsSum.getRange("E19:E20").load("values");
@@ -8623,9 +8931,12 @@ async function buildBoardReportSnapshot() {
       });
     }
 
+    let reportBrand = null;
+    try { const rawB = localStorage.getItem("xfeaso_report_branding"); if (rawB) reportBrand = JSON.parse(rawB); } catch (_) {}
+
     return {
       meta: {
-        template: `v${v46 ? "46" : v45 ? "45" : "44"}`,
+        template: `v${v47 ? "47" : v46 ? "46" : v45 ? "45" : "44"}`,
         projectName: String(rSumD.values[0][0] || "Untitled Project"),
         location: String(rSumD.values[1][0] || ""),
         preparedBy: String(rPrep.values[0][0] || ""),
@@ -8647,6 +8958,9 @@ async function buildBoardReportSnapshot() {
       stageRecon: String(rSSHead.values[0][0] || ""),
       stageRows, varRows, loans,
       sensitivity: { cols: sensCols, rows: sensRows },
+      branding: reportBrand,
+      scenarios: scenarioSnaps,
+      baselineSnapId,
     };
   });
 }
